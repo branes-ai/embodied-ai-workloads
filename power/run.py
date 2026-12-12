@@ -53,7 +53,7 @@ def _quiet(cmd):
 
 def _read(path):
     try:
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             return f.read().strip()
     except OSError:
         return None
@@ -202,7 +202,10 @@ def main(argv=None):
     cmd = cmd + ["--machine", args.machine]
 
     be = power.backend(args.power)
-    idle = power.measure_idle(be, args.idle, args.rate)
+    try:
+        idle, idle_error = power.measure_idle(be, args.idle, args.rate), None
+    except RuntimeError as e:
+        idle, idle_error = None, e
     sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
     try:
         stdout, t0, t1, wall_s = run_workload(cmd)
@@ -213,7 +216,8 @@ def main(argv=None):
 
     notes = [result.get("notes")] if result.get("notes") else []
     if sampler:
-        notes.append(add_power(result, be, sampler.window(t0, t1), idle, wall_s, sampler.error))
+        notes.append(add_power(result, be, sampler.window(t0, t1), idle, wall_s,
+                               idle_error or sampler.error))
     result["notes"] = "; ".join(notes) or None
 
     cond = result["conditions"]
@@ -229,7 +233,7 @@ def main(argv=None):
     folder = os.path.join(args.results, args.machine, args.session)
     os.makedirs(folder, exist_ok=True)
     path = unique_path(os.path.join(folder, safe_name(result)))
-    with open(path, "x") as f:
+    with open(path, "x", encoding="utf-8") as f:
         json.dump(result, f, indent=2)
         f.write("\n")
     print(path)

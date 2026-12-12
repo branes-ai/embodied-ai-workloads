@@ -60,8 +60,14 @@ struct schedule {
         s.updates = o.integer("updates", s.updates);
         s.duration_s = o.real("duration", s.duration_s);
         s.rate_hz = o.real("rate", s.rate_hz);
-        if (s.warmup < 0 || s.updates < 1 || s.duration_s < 0 || s.rate_hz < 0)
-            throw std::invalid_argument("--warmup >= 0, --updates >= 1, --duration and --rate >= 0");
+        if (s.warmup < 0 || s.updates < 1)
+            throw std::invalid_argument("--warmup >= 0 and --updates >= 1");
+        // Finite and within what the clock represents: at most a week, and a
+        // period of at most a day (0 is the default: no duration, no pacing).
+        if (!std::isfinite(s.duration_s) || s.duration_s < 0 || s.duration_s > 7 * 86400.0)
+            throw std::invalid_argument("--duration: 0 to 604800 seconds");
+        if (!std::isfinite(s.rate_hz) || s.rate_hz < 0 || (s.rate_hz > 0 && s.rate_hz < 1.0 / 86400))
+            throw std::invalid_argument("--rate: 0 (unpaced), or 1/86400 Hz or more");
         return s;
     }
 };
@@ -100,6 +106,8 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
         if (s.rate_hz > 0) {
             std::this_thread::sleep_until(next);
             next += period;
+            // sleep_until may return late: still start no update after the deadline.
+            if (s.duration_s > 0 && i > 0 && clock::now() >= deadline) break;
         }
         const auto t0 = clock::now();
         update();

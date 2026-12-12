@@ -42,7 +42,7 @@ def load(results_dir=RESULTS):
     for path in sorted(glob.glob(os.path.join(results_dir, "*", "*", "*.json"))):
         rel = os.path.relpath(path, results_dir)
         machine, session = rel.split(os.sep)[:2]
-        with open(path) as f:
+        with open(path, encoding="utf-8") as f:
             try:
                 data = json.load(f)
             except json.JSONDecodeError as e:
@@ -131,7 +131,7 @@ def main(argv=None):
     text = render(results)
     if args.check:
         try:
-            with open(args.page) as f:
+            with open(args.page, encoding="utf-8") as f:
                 current = f.read()
         except OSError:
             current = None
@@ -143,7 +143,7 @@ def main(argv=None):
         return 0
     if os.path.dirname(args.page):
         os.makedirs(os.path.dirname(args.page), exist_ok=True)
-    with open(args.page, "w") as f:
+    with open(args.page, "w", encoding="utf-8") as f:
         f.write(text)
     print("results_page: %d results -> %s" % (len(results), os.path.relpath(args.page, ROOT)))
     return 0

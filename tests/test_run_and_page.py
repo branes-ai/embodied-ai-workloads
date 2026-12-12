@@ -164,3 +164,24 @@ def test_page_in_the_current_directory(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     assert results_page.main(["--results", str(res), "--page", "page.md"]) == 0
     assert (tmp_path / "page.md").exists()
+
+
+def test_a_failed_idle_measurement_raises():
+    class FailsLater(power.Backend):
+        name, n = "fails-later", 0
+
+        def read(self):
+            self.n += 1
+            if self.n > 3:
+                raise OSError("rail vanished")
+            return 5.0, {}
+
+    with pytest.raises(RuntimeError, match="idle sampling failed"):
+        power.measure_idle(FailsLater(), 0.3, rate_hz=100)
+
+
+def test_page_is_utf8(tmp_path):
+    res, page = tmp_path / "results", tmp_path / "page.md"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
+    assert "–".encode("utf-8") in page.read_bytes()

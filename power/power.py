@@ -201,9 +201,15 @@ class Sampler(object):
 
 
 def measure_idle(be, seconds, rate_hz=50.0):
-    """Mean power over an idle window, or None without a backend."""
+    """Mean power over an idle window, or None without a backend.
+
+    Raises RuntimeError if sampling fails: a partial window's mean is not the idle power.
+    """
     if be.name == "none" or seconds <= 0:
         return None
     s = Sampler(be, rate_hz).start()
     time.sleep(seconds)
-    return s.stop().summary(trace_points=20)
+    s.stop()
+    if s.error is not None:
+        raise RuntimeError("idle sampling failed: %s" % s.error)
+    return s.summary(trace_points=20)
