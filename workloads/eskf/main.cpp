@@ -198,6 +198,9 @@ world make_world(std::size_t k, std::uint64_t seed) {
 // products, factorization and solves take; ref() is what the host side reads
 // and writes. In host and shared space they are one container; in device space
 // ref() is a host mirror, and push()/pull() copy it to and from the device.
+// Shared space needs no barrier between them: MTL5's device operations are
+// synchronous (interface/cuda.hpp, metal.hpp, vulkan.hpp: each returns after
+// the device has finished), so the host reads finished results.
 
 template <eaw::space S, typename C>
 struct slot {
