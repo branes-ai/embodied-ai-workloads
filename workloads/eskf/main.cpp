@@ -30,6 +30,13 @@
 // buffers. copy is not offered: device space already copies every operand the
 // host touches.
 //
+// Where the factorization runs is MTL5's policy, measured as it is: with
+// LAPACK linked, Metal factors orders below metal::cholesky_gpu_min_order
+// (6144) on the host, and Vulkan below vulkan::cholesky_gpu_min_order (never
+// on the GPU by default, #1036/#1022), copying S there and back; CUDA factors
+// on the device. At these sizes the Metal and Vulkan factorizations run on
+// the host.
+//
 // The trajectory is a periodic figure-eight with periodic attitude, so one
 // period of IMU samples and measurements (2000 steps at 200 Hz) is generated
 // before the timed loop and replayed: a run of any length sees a continuous
@@ -543,9 +550,11 @@ int run_eskf(eaw::options& o, eaw::description d, std::size_t k, std::uint64_t s
     o.check_all_used();
 
     const world W = make_world(k, seed);
-    eskf<T, S> f(W);
-    std::size_t i = 0;
-    const auto t = eaw::run(sched, [&] { f.step(i++); });
+    const auto t = [&] {  // the timed filter is freed before the precision run builds two more
+        eskf<T, S> f(W);
+        std::size_t i = 0;
+        return eaw::run(sched, [&] { f.step(i++); });
+    }();
     const auto p = error_of<T, S>(W, d.format);
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
