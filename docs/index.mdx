@@ -26,11 +26,12 @@ The control application of an autonomous robot runs a select few characteristic 
 - a QP step for model predictive control, 
 - a filter update for state estimation, and 
 - a sparse solve for its map. 
-This repository provides benchmarking facilities to help an autonomous robot product designer to identify the compute and energy requirements of each characteristic transformation as to gain insights into the impact different hw/sw systems have on the mission capabilities the autonomous system needs to deliver. 
+
+This repository provides benchmarking facilities to help an autonomous robot product designer or researcher identify the compute and energy requirements of each characteristic transformation, so they can understand how different hw/sw systems affect the mission capabilities the autonomous system needs to deliver. 
 
 The [MTL5](https://github.com/stillwater-sc/mtl5) library delivers the transformations across a broad range of hardware systems. MTL5 is designed as portable, high-performance, concurrent middleware for Embodied AI, including key services for DSP, HPC, Simulation, Optimization, and AI. The [Synapse](https://github.com/branes-ai/synapse) library aggregates quantization-aware Transformer services and measures them on every machine and backend MTL5 supports, from CPU builds to CUDA, HIP, Metal, Vulkan, and the KPU.
 
-Each run reports latency (p50, p99 and max), energy per update, memory footprint, and the error of each number format against a high-precision reference.
+Each run reports latency (p50, p99, and max), energy per update, memory footprint, and the error of each number format against a high-precision reference.
 
 ## Where to go next
 
