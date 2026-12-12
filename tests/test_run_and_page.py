@@ -320,3 +320,23 @@ def test_charts_use_each_machines_newest_session(tmp_path):
 def test_long_machine_names_wrap():
     assert charts._wrap("Jetson Orin Nano", 40) == ["Jetson", "Orin Nano"]
     assert charts._wrap("i7", 40) == ["i7"]
+
+
+def test_a_chart_skips_values_a_log_axis_cannot_show():
+    svg = charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": -1.0, "p99_ms": 0.0,
+                                                         "max_ms": 2.0})])
+    assert svg.count("<path") == 1 and "max 2 ms" in svg
+    assert charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": -1.0})]) == ""
+
+
+def test_many_groups_widen_the_chart_and_keep_columns_positive():
+    import re
+    groups = [("M%d" % i, "cpu · host", "tip", {"p50_ms": 1.0, "p99_ms": 2.0, "max_ms": 3.0})
+              for i in range(60)]
+    svg = charts.latency_chart("t", groups)
+    width = int(re.search(r'viewBox="0 0 (\d+) ', svg).group(1))
+    assert width >= 60 * charts.MIN_PITCH
+    for d in re.findall(r'<path class="s\d col" d="([^"]+)"', svg):
+        # the rounded end's radius is half the column width at most: positive, not negative
+        assert float(re.search(r"a(-?[\d.]+)", d).group(1)) > 0
+    assert svg.count("<path") == 180

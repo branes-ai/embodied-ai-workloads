@@ -33,7 +33,8 @@ STYLE = (
     ".eaw-chart .col:hover{opacity:.8}"
 )
 
-WIDTH = 680       # every chart the same width, so text renders at one size
+WIDTH = 680       # the chart's width, until MIN_PITCH widens it, so text renders at one size
+MIN_PITCH = 30.0  # narrowest group: 4 px columns; past it the chart widens instead
 LEFT, RIGHT, TOP, PLOT_H = 52, 8, 56, 220
 GAP = 2           # surface gap between a group's touching columns
 FONT_W = 6.2      # approximate advance of an 11 px character, for layout
@@ -61,6 +62,10 @@ def column_path(x, y, w, h, r=4):
             % (x, y + h, -(h - r), r, r, r, -r, w - 2 * r, r, r, r, r, h - r))
 
 
+def _plottable(v):
+    return isinstance(v, (int, float)) and math.isfinite(v) and v > 0
+
+
 def _wrap(text, width_px):
     """One line, or two split at the space nearest the middle when it does not fit."""
     if len(text) * BOLD_W <= width_px or " " not in text:
@@ -77,7 +82,10 @@ def latency_chart(title, groups):
     each machine's groups next to each other. The axis has two tiers: the group's label
     (backend and memory space) under each group, and the machine's name once under its run.
     """
-    values = [g[3][k] for g in groups for _, k in SERIES if g[3].get(k)]
+    # A log axis shows only positive, finite values; the raw-data tables keep the rest.
+    groups = [(m, label, tip, {k: v for k, v in vals.items() if _plottable(v)})
+              for m, label, tip, vals in groups]
+    values = [g[3][k] for g in groups for _, k in SERIES if k in g[3]]
     if not values:
         return ""
     # The floor sits at least 2x below the smallest value, so its column stays visible.
@@ -90,7 +98,8 @@ def latency_chart(title, groups):
     def y(v):
         return TOP + PLOT_H * (1 - math.log10(v / lo) / decades)
 
-    pitch = min(72.0, (WIDTH - LEFT - RIGHT) / len(groups))
+    pitch = max(MIN_PITCH, min(72.0, (WIDTH - LEFT - RIGHT) / len(groups)))
+    width = int(math.ceil(max(WIDTH, LEFT + RIGHT + pitch * len(groups))))
     bar = min(14.0, (pitch - 14 - 2 * GAP) / len(SERIES))   # <= 14 px, air between groups
     group_w = len(SERIES) * bar + (len(SERIES) - 1) * GAP
     base = TOP + PLOT_H
@@ -99,7 +108,7 @@ def latency_chart(title, groups):
     height = int(machine_y + 30)  # room for a machine name wrapped onto two lines
 
     out = ['<svg class="eaw-chart" role="img" viewBox="0 0 %d %d" width="%d" '
-           'xmlns="http://www.w3.org/2000/svg" aria-label="%s">' % (WIDTH, height, WIDTH,
+           'xmlns="http://www.w3.org/2000/svg" aria-label="%s">' % (width, height, width,
                                                                      escape(title))]
     out.append('<text class="title" x="%d" y="18">%s</text>' % (LEFT, escape(title)))
     lx = LEFT
@@ -113,7 +122,7 @@ def latency_chart(title, groups):
         v = lo * 10 ** d
         yy = y(v)
         out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                   % ("axis" if d == 0 else "grid", LEFT, WIDTH - RIGHT, yy, yy))
+                   % ("axis" if d == 0 else "grid", LEFT, width - RIGHT, yy, yy))
         out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>' % (LEFT - 6, yy + 4,
                                                                            _tick(v)))
     runs = []  # [machine, first index, last index]
@@ -125,7 +134,7 @@ def latency_chart(title, groups):
         gx = LEFT + gi * pitch + (pitch - group_w) / 2
         for si, (name, key) in enumerate(SERIES):
             v = vals.get(key)
-            if not v:
+            if v is None:
                 continue
             x = gx + si * (bar + GAP)
             top = y(v)
