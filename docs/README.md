@@ -5,6 +5,7 @@ These documents are published at <https://branes-ai.github.io/embodied-ai-worklo
 | Folder | Contents |
 |---|---|
 | [getting-started/](getting-started/introduction.md) | [Introduction](getting-started/introduction.md) |
+| [plan/](plan/workload-suite/README.md) | [The embodied AI workload suite](plan/workload-suite/README.md) (published on the architecture site) |
 | sessions/ | Dated session records (`YYYY-MM-DD-short-topic.md`), not published |
 
 A plan (`plan/`) or an architecture decision (`adr/`) is published on the [architecture site](https://branes-ai.github.io/architecture/), alongside every other repo's plans and decisions and their status, rather than here.

@@ -29,6 +29,7 @@ These are operator-level workloads, not mission capability measurements: they cl
 | Repository | Role |
 |---|---|
 | [MTL5](https://github.com/stillwater-sc/mtl5) | The linear algebra library and its backends. The device operations these workloads need are added there. |
+| [synapse](https://github.com/branes-ai/synapse) | The tensor-graph engine on MTL5: the transformer stage, its kernels, its quantization schemes and its memory planner. The mission stacks use it directly; this suite runs its transformer experiments on it. |
 | Embodied AI Workloads | The workloads, the runner, the measurements and the results. |
 | [graphs](https://github.com/branes-ai/graphs) | Models how a network maps onto hardware. Its workload-level validation compares its predictions with the measurements here. |
 | [mission-capability](https://github.com/branes-ai/mission-capability) | Mission capability cards. A measured latency distribution from here can be one input to a card. |

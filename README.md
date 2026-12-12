@@ -11,7 +11,7 @@ An autonomous robot runs a few kinds of linear algebra, each at a rate its loop 
 | State estimation | an EKF/UKF update, or a VIO sliding-window update | 100–400 Hz | small dense Cholesky and QR, Schur complements |
 | Pose-graph optimization | one SLAM back-end solve | 1–10 Hz | sparse Cholesky |
 
-This repository implements each workload once, on [MTL5](https://github.com/stillwater-sc/mtl5), and runs it on every machine and backend MTL5 supports: the CPU builds, CUDA, HIP, Metal, Vulkan, and the KPU. For each run it reports:
+This repository implements each workload once, on [MTL5](https://github.com/stillwater-sc/mtl5) (the transformer on [synapse](https://github.com/branes-ai/synapse), which is built on MTL5), and runs it on every machine and backend MTL5 supports: the CPU builds, CUDA, HIP, Metal, Vulkan, and the KPU. For each run it reports:
 
 - **latency:** p50, p99 and max per update, after warm-up;
 - **energy:** joules per update, and average power at the workload's rate;
@@ -25,6 +25,7 @@ These are **operator-level workloads**, sized as embodied AI uses them: batch si
 | Repository | Role |
 |---|---|
 | [MTL5](https://github.com/stillwater-sc/mtl5) | The linear algebra library and its backends. The device operations these workloads need, such as batched gemm, softmax and normalization, are added there. |
+| [synapse](https://github.com/branes-ai/synapse) | The tensor-graph engine on MTL5: the transformer stage, its kernels, its quantization schemes and its memory planner. The mission stacks use it directly; this suite runs its transformer experiments on it. |
 | **embodied-ai-workloads** | The workloads, the runner, the measurements and the results. |
 | [graphs](https://github.com/branes-ai/graphs) | Models how a network maps onto hardware. Its workload-level validation compares its predictions with the measurements here. |
 | [mission-capability](https://github.com/branes-ai/mission-capability) | Mission capability cards. A measured latency distribution from here can be one input to a card. |
