@@ -17,7 +17,7 @@ The suite covers four workloads. Each is implemented once on [MTL5](https://gith
 
 ## The workloads
 
-Every workload runs at batch size 1, at sizes taken from real systems. The sizes below are starting points; each workload's page records the final ones.
+Every workload runs at batch size 1. The sizes below are where real systems sit, not a fixed set. Each size parameter is swept on its own, with the others held at their middle value, and past the point where the workload misses its loop rate or its accuracy target. That shows what failure looks like, and where it starts, on each machine: a missed deadline, a p99 that grows faster than the median, or an error that leaves its tolerance.
 
 | Workload | Sizes | Loop rate | Linear algebra |
 |---|---|---|---|
@@ -64,11 +64,11 @@ One update takes well under a millisecond for most of these workloads, and a boa
 | x86 | Intel RAPL or AMD's equivalent: package power only, not the board |
 | Mac mini M2 | `powermetrics`, which needs root |
 | Adreno boards | to be determined; no root on either board today |
-| any | an external USB-C or DC power meter, for board-level numbers |
+| any | an external USB-C or DC power meter, for board-level numbers: not bought for now |
 
 ## The result format
 
-Results are JSON, one file per run, using `embodied_schemas.benchmarks` from [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas): `LatencyMetrics` (it has the percentiles), `PowerMetrics`, `MemoryMetrics`, `BenchmarkConditions` and `Reproducibility`. Two things it does not have yet will be proposed there:
+Results are JSON, one file per run, using `embodied_schemas.benchmarks` from [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas), the stack's one place for shared data formats, so every repo marshals results the same way: `LatencyMetrics` (it has the percentiles), `PowerMetrics`, `MemoryMetrics`, `BenchmarkConditions` and `Reproducibility`. Two things it does not have yet are added there, not extended locally:
 - **the error per number format,** since `AccuracyMetrics` is shaped for a dataset accuracy;
 - **the backend and memory space,** as fields rather than free text.
 
@@ -106,24 +106,26 @@ Without these, a transformer block on a GPU would run its softmax and normalizat
 | Phase | What | Done when |
 |---|---|---|
 | **0. The harness** | the runner, MTL5 through FetchContent, the result JSON, power sampling on the Jetson and on x86 | a trivial workload (one gemm) produces a valid result file on two machines |
-| **1. MPC and estimation** | both workloads, on every machine and backend available | the results page shows latency and energy for both, on at least the i7, the Jetson, the Mac mini and one Adreno board |
+| **1. Estimation, then MPC** | state estimation first, then the MPC step, on every machine and backend available | the results page shows latency and energy for both, on at least the i7, the Jetson, the Mac mini and one Adreno board |
 | **2. MTL5 device operations** | the prerequisites above, in MTL5 | each is in MTL5 with its tests, on CUDA, Metal and Vulkan at least |
 | **3. The transformer block** | the encoder block, then the decoder step with a KV cache | the results page shows both, against each machine's vendor-stack ceiling where one exists |
 | **4. The pose-graph solve** | the sparse workload, CPU builds only | results on the CPU of every machine |
 | **5. Comparison with graphs** | graphs' workload-level validation (its Hierarchy B) reads these results | graphs shows its estimate beside each measurement |
 
-Phase 1 comes first because its workloads run on today's backends, so the first results can be published before any MTL5 work. The expected finding is that small dense problems run fastest on the CPU, and its size tells robot builders when offloading stops paying. Phases 2 and 3 can overlap: the encoder block's gemms can be measured as soon as batched gemm lands.
+Phase 1 comes first because its workloads run on today's backends, and state estimation leads it because it builds on existing work (mp-dsp's EKF benchmark, stillwater-sc/mp-dsp#227), so the first results can be published before any MTL5 work. The expected finding is that small dense problems run fastest on the CPU, and its size tells robot builders when offloading stops paying. Phases 2 and 3 can overlap: the encoder block's gemms can be measured as soon as batched gemm lands.
 
 ## Risks
 
 - **The GPU loses at these sizes.** MTL5's own results already show the Adreno 623 slower than four CPU cores on dense factorizations. That is a useful result here, not a failure, but the pages must say clearly which side won and why.
 - **No f64 on the Apple and Adreno GPUs.** The estimation workloads are often written in double. They run there in f32 or in mixed precision, and the precision column shows what that costs.
-- **Power measurement is uneven.** Only the Jetson has board-level monitors today. Without an external meter, the x86 and Mac numbers are package-level only, and the pages must label them so.
+- **Power measurement is uneven.** Only the Jetson has board-level monitors. No external meter is planned for now, so the x86 and Mac numbers are package-level only, the Adreno boards may have none, and every energy number is labelled with its source.
 - **Prerequisites take longer than expected.** Phase 3 depends on MTL5 work; phase 1 and phase 4 do not, so the suite publishes results meanwhile.
 
-## Decisions needed
+## Decisions
 
-1. **The first workload of phase 1:** MPC or state estimation. MPC has the tighter loop rate; estimation is closer to existing work (mp-dsp's EKF benchmark, stillwater-sc/mp-dsp#227).
-2. **An external power meter:** whether to buy one, so every machine gets board-level energy.
-3. **The workload sizes:** whether the sizes above match the systems you target.
-4. **The schema additions:** whether embodied-ai-schemas takes the two fields above, or this repo extends the schemas locally.
+Made on 2026-12-12:
+
+1. **The first workload is state estimation,** then the MPC step.
+2. **No external power meter for now.** Energy comes from each machine's own monitors, labelled with its source.
+3. **Sizes are swept independently,** each past the point of failure, to measure what failure looks like.
+4. **embodied-ai-schemas stays the one place for result formats.** The fields this suite needs are added there, so every repo and component marshals results the same way.
