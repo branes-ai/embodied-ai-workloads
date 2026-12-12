@@ -310,7 +310,9 @@ def render_data(results, page_link="README.md"):
         return "\n".join(lines)
     payload = json.dumps({"repo": REPO, "params": names, "numeric": _numeric_params(rows),
                           "rows": rows}, separators=(",", ":"))
-    payload = payload.replace("</", "<\\/")   # never closes the script element
+    # No "<" at all, so nothing in a value can close or reopen the script element
+    # (</script>, <!--<script>); JSON reads \u003c back as "<".
+    payload = payload.replace("<", "\\u003c")
     lines.append('<div id="eaw-data-table"></div>\n')
     lines.append('<noscript>The table needs JavaScript. The same rows are in '
                  '<a href="%s/blob/main/results/index.csv">results/index.csv</a>.</noscript>\n' % REPO)
@@ -335,14 +337,19 @@ DATA_TABLE_JS = r"""(function () {
   });
   cols = cols.concat([
     {k: 'p50_ms', h: 'p50 ms', num: true}, {k: 'p99_ms', h: 'p99 ms', num: true},
-    {k: 'max_ms', h: 'max ms', num: true}, {k: 'energy_mj', h: 'energy mJ', num: true},
+    {k: 'max_ms', h: 'max ms', num: true}, {k: 'mean_ms', h: 'mean ms', num: true},
+    {k: 'updates', h: 'updates', num: true, count: true},
+    {k: 'energy_mj', h: 'energy mJ', num: true}, {k: 'power_w', h: 'power W', num: true},
+    {k: 'idle_w', h: 'idle W', num: true}, {k: 'power_source', h: 'power source'},
     {k: 'power_scope', h: 'power scope'}, {k: 'max_rel_error', h: 'rel. error', num: true},
-    {k: 'file', h: 'file', link: true}
+    {k: 'max_abs_error', h: 'abs. error', num: true}, {k: 'commit', h: 'commit', short: true},
+    {k: 'mtl5', h: 'mtl5', short: true}, {k: 'file', h: 'file', link: true}
   ]);
   function val(r, c) { return c.param ? r.parameters[c.k] : r[c.k]; }
   function fmt(v, c) {
     if (v === null || v === undefined || v === '') return '–';
-    if (c.num && typeof v === 'number' && !c.param) {  // latency, energy, error: 3 digits
+    if (c.short) return String(v).slice(0, 7);
+    if (c.num && typeof v === 'number' && !c.param && !c.count) {  // latency, energy, error: 3 digits
       if (v === 0) return '0';
       var a = Math.abs(v);
       return (a >= 1e4 || a < 1e-3) ? v.toExponential(2) : String(Number(v.toPrecision(3)));
@@ -411,6 +418,7 @@ DATA_TABLE_JS = r"""(function () {
         var td = document.createElement('td');
         td.style.padding = '.25rem .6rem';
         if (c.num) td.style.textAlign = 'right';
+        if (c.short && r[c.k]) td.title = r[c.k];
         if (c.link) {
           var a = document.createElement('a'); a.href = data.repo + '/blob/main/results/' + r.file;
           a.textContent = 'json'; a.title = r.file; td.appendChild(a);
@@ -457,6 +465,12 @@ def main(argv=None):
     except ValueError as e:
         print("results_page: %s" % e, file=sys.stderr)
         return 1
+    paths = [os.path.normcase(os.path.abspath(p)) for p in
+             (args.page, data_page) + tuple(os.path.join(index_dir, n) for n in INDEX_NAMES)]
+    if len(set(paths)) != len(paths):
+        print("results_page: two outputs share a path (--page, --data-page, --index-dir); "
+              "give each its own", file=sys.stderr)
+        return 2
     files = outputs(results, args.page, data_page, index_dir)
     if args.check:
         stale = []

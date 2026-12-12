@@ -106,11 +106,13 @@ def test_the_data_page_holds_every_row_in_its_table(tmp_path):
 
 def test_the_data_page_never_closes_its_script_early(tmp_path):
     r = copy.deepcopy(RESULT)
-    r["conditions"]["parameters"] = {"n": 128, "note": "</script><b>"}
+    r["conditions"]["parameters"] = {"n": 128, "note": "<!--<script></script><b>"}
     _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     text = results_page.render_data(results_page.load(str(tmp_path)))
-    block = text[text.index('id="eaw-data">'):]
-    assert block.index("</script>") > block.index("<\\/script>")
+    start = text.index('id="eaw-data">') + len('id="eaw-data">')
+    payload = text[start:text.index("</script>", start)]
+    assert "<" not in payload
+    assert json.loads(payload)["rows"][0]["parameters"]["note"] == "<!--<script></script><b>"
 
 
 def test_the_index_has_a_column_per_parameter(tmp_path):
@@ -480,3 +482,15 @@ def test_text_parameters_sort_as_text(tmp_path):
     assert results_page._numeric_params(rows) == ["n"]   # mode sorts as text, n as a number
     text = results_page.render_data(results_page.load(str(tmp_path)))
     assert '"numeric":["n"]' in text
+
+
+def test_outputs_that_share_a_path_are_refused(tmp_path):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--page", str(tmp_path / "data.md")]) == 2
+    assert not (tmp_path / "data.md").exists()
+
+
+def test_the_table_shows_every_index_column():
+    for k in results_page.INDEX_TAIL:
+        assert "k: '%s'" % k in results_page.DATA_TABLE_JS, k

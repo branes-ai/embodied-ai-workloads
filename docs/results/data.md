@@ -22,14 +22,19 @@ Every result of every session, one row per result file. Filter with the menus an
   });
   cols = cols.concat([
     {k: 'p50_ms', h: 'p50 ms', num: true}, {k: 'p99_ms', h: 'p99 ms', num: true},
-    {k: 'max_ms', h: 'max ms', num: true}, {k: 'energy_mj', h: 'energy mJ', num: true},
+    {k: 'max_ms', h: 'max ms', num: true}, {k: 'mean_ms', h: 'mean ms', num: true},
+    {k: 'updates', h: 'updates', num: true, count: true},
+    {k: 'energy_mj', h: 'energy mJ', num: true}, {k: 'power_w', h: 'power W', num: true},
+    {k: 'idle_w', h: 'idle W', num: true}, {k: 'power_source', h: 'power source'},
     {k: 'power_scope', h: 'power scope'}, {k: 'max_rel_error', h: 'rel. error', num: true},
-    {k: 'file', h: 'file', link: true}
+    {k: 'max_abs_error', h: 'abs. error', num: true}, {k: 'commit', h: 'commit', short: true},
+    {k: 'mtl5', h: 'mtl5', short: true}, {k: 'file', h: 'file', link: true}
   ]);
   function val(r, c) { return c.param ? r.parameters[c.k] : r[c.k]; }
   function fmt(v, c) {
     if (v === null || v === undefined || v === '') return '–';
-    if (c.num && typeof v === 'number' && !c.param) {  // latency, energy, error: 3 digits
+    if (c.short) return String(v).slice(0, 7);
+    if (c.num && typeof v === 'number' && !c.param && !c.count) {  // latency, energy, error: 3 digits
       if (v === 0) return '0';
       var a = Math.abs(v);
       return (a >= 1e4 || a < 1e-3) ? v.toExponential(2) : String(Number(v.toPrecision(3)));
@@ -98,6 +103,7 @@ Every result of every session, one row per result file. Filter with the menus an
         var td = document.createElement('td');
         td.style.padding = '.25rem .6rem';
         if (c.num) td.style.textAlign = 'right';
+        if (c.short && r[c.k]) td.title = r[c.k];
         if (c.link) {
           var a = document.createElement('a'); a.href = data.repo + '/blob/main/results/' + r.file;
           a.textContent = 'json'; a.title = r.file; td.appendChild(a);
