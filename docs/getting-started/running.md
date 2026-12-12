@@ -69,11 +69,13 @@ It measures the idle power first (`--idle`, 10 s), then samples throughout the r
 | `file:PATH[:SCALE]` | any | a sysfs file that reports power, scaled to watts (default 1e-6) | depends on the file |
 | `none` | any | nothing; latency and precision only | |
 
-For `powermetrics`, add a sudoers rule on the Mac once, with `sudo visudo -f /etc/sudoers.d/powermetrics`:
+For `powermetrics`, add a sudoers rule on the Mac once, with `sudo visudo -f /etc/sudoers.d/powermetrics`. It allows exactly the command the backend runs, and no other arguments (an open rule would let `powermetrics -o` write any file as root). The comma is escaped, as sudoers requires:
 
 ```text
-stillwater ALL=(root) NOPASSWD: /usr/bin/powermetrics
+stillwater ALL=(root) NOPASSWD: /usr/bin/powermetrics --samplers cpu_power\,gpu_power -i 100
 ```
+
+Check it with `sudo -n -l /usr/bin/powermetrics --samplers cpu_power,gpu_power -i 100`: it prints the command when the rule allows it, and fails with "a password is required" otherwise.
 
 It also records the OS, the CPU governor, the power mode (`nvpmodel` on a Jetson, or `--power-mode`) and this repository's commit, with `-dirty` when the tree has uncommitted changes. Publish only results from a clean tree.
 

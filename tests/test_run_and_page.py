@@ -259,3 +259,24 @@ def test_parameter_sets_sort_as_numbers(tmp_path):
         _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     text = results_page.render(results_page.load(str(tmp_path)))
     assert text.index("**n = 64**") < text.index("**n = 256**") < text.index("**n = 1024**")
+
+
+def test_powermetrics_exit_mid_run_is_an_error(tmp_path):
+    be = power.PowermetricsBackend(cmd=_fake_powermetrics(tmp_path, 3, then_sleep=0))
+    try:
+        deadline = time.monotonic() + 5
+        while not be._ended and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert be.read()[0] == pytest.approx(1.5)  # the samples it did print
+        with pytest.raises(RuntimeError, match="powermetrics stopped"):
+            be.read()
+    finally:
+        be.close()
+
+
+def test_powermetrics_command_matches_the_documented_rule():
+    doc = open(os.path.join(os.path.dirname(results_page.PAGE), "..", "getting-started",
+                            "running.md"), encoding="utf-8").read()
+    cmd = power.PowermetricsBackend.COMMAND[2:]  # after sudo -n
+    rule = " ".join(cmd).replace(",", "\\,")
+    assert "NOPASSWD: " + rule in doc

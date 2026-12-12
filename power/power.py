@@ -164,9 +164,14 @@ class PowermetricsBackend(Backend):
     _rail = re.compile(r"^(CPU|GPU|ANE) Power:\s*([0-9.]+)\s*mW")
     _combined = re.compile(r"^Combined Power[^:]*:\s*([0-9.]+)\s*mW")
 
-    def __init__(self, interval_ms=100, cmd=None, first_sample_s=10.0):
-        self.cmd = cmd or ["sudo", "-n", "/usr/bin/powermetrics", "--samplers",
-                           "cpu_power,gpu_power", "-i", str(int(interval_ms))]
+    # The exact command, so the sudoers rule can allow it and nothing else
+    # (docs/getting-started/running.md); change both together.
+    COMMAND = ["sudo", "-n", "/usr/bin/powermetrics", "--samplers", "cpu_power,gpu_power",
+               "-i", "100"]
+
+    def __init__(self, cmd=None, first_sample_s=10.0):
+        self.cmd = cmd or list(self.COMMAND)
+        self._ended = False  # the process's output has ended
         self.proc = subprocess.Popen(self.cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                      text=True)
         self._lock = threading.Lock()
@@ -200,11 +205,16 @@ class PowermetricsBackend(Backend):
                 with self._lock:
                     self._new.append((float(m.group(1)) * 1e-3, dict(rails)))
                 rails = {}
+        self._ended = True
 
     def read(self):
+        """The mean of the samples since the last read, or None; raises once powermetrics
+        has stopped, so a run it did not cover to the end records no power."""
         with self._lock:
             new, self._new = self._new, []
         if not new:
+            if self._ended:
+                raise RuntimeError("powermetrics stopped (exit code %s)" % self.proc.poll())
             return None, {}
         total = sum(w for w, _ in new) / len(new)
         rails = {}
