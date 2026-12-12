@@ -27,7 +27,7 @@ HEADER = """# Results
 Every number on this page comes from a result file under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` writes this page from them, and CI fails if the page and the files disagree.
 
 - **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs.
-- **Energy:** joules per update, from the average power over the timed window with the idle power subtracted, in millijoules. Its source and scope follow it: a Jetson's INA3221 monitors measure the module's input, RAPL only the CPU package. A dash means no power monitor was read.
+- **Energy:** joules per update, from the average power over the timed window with the idle power subtracted, in millijoules. Its source and scope follow it: a Jetson's INA3221 monitors measure the module's input, the Ventuno's INA232 the whole board's input, RAPL and powermetrics only the processor package. A dash means no power monitor was read.
 - **Error:** the largest error against a reference computed in a wider format, as each workload defines it.
 
 How to run and publish a session: [Running the workloads](../getting-started/running.md).
@@ -79,6 +79,12 @@ def _energy(r):
         p["energy_per_inference_mj"])
 
 
+def _param_key(params):
+    """Sort parameter sets by their values, numbers as numbers (n = 64 before n = 256)."""
+    return [(k, (0, v, "") if isinstance(v, (int, float)) else (1, 0, str(v)))
+            for k, v in sorted(params.items())]
+
+
 def _params(c):
     params = c.get("parameters") or {}
     return ", ".join("%s = %s" % (k, params[k]) for k in sorted(params)) or "no parameters"
@@ -96,7 +102,9 @@ def render(results):
 
     for workload in sorted(by_workload):
         lines.append("## %s\n" % workload)
-        for params in sorted(by_workload[workload]):
+        groups = by_workload[workload]
+        for params in sorted(groups, key=lambda p: _param_key(
+                groups[p][0][1]["conditions"].get("parameters") or {})):
             lines.append("**%s**\n" % params)
             lines.append("| machine | session | backend | space | format | p50 ms | p99 ms | max ms "
                          "| energy mJ | error | file |")
