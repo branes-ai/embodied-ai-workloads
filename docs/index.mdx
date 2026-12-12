@@ -1,0 +1,30 @@
+---
+title: "Embodied AI Workloads"
+description: "Linear-algebra workloads of embodied AI, measured on MTL5 across CPU and accelerator backends."
+template: splash
+hero:
+  tagline: "Linear-algebra workloads of embodied AI, measured on MTL5 across CPU and accelerator backends."
+  image:
+    file: ../../assets/hero.svg
+  actions:
+    - text: Get Started
+      link: ./getting-started/introduction/
+      icon: right-arrow
+    - text: View on GitHub
+      link: https://github.com/branes-ai/embodied-ai-workloads
+      icon: external
+      variant: minimal
+---
+
+{/* The site's landing page. It is MDX for the hero and the cards;
+    docs/README.md is the documentation map. */}
+
+## What Embodied AI Workloads is
+
+An autonomous robot runs a few kinds of linear algebra, each at a rate its loop sets: a transformer for perception and policy, a QP step for model predictive control, a filter update for state estimation, and a sparse solve for its map. This repository implements each one once, on [MTL5](https://github.com/stillwater-sc/mtl5), and measures it on every machine and backend MTL5 supports, from CPU builds to CUDA, HIP, Metal, Vulkan and the KPU.
+
+Each run reports latency (p50, p99 and max), energy per update, memory footprint, and the error of each number format against a high-precision reference.
+
+## Where to go next
+
+- **[Introduction](getting-started/introduction.md)**: the workloads, what is measured, and how this repository relates to MTL5, graphs and mission-capability.
