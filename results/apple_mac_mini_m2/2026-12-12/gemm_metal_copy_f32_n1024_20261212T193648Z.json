@@ -1,0 +1,54 @@
+{
+  "id": "gemm/apple_mac_mini_m2/metal/copy/f32/n=1024/2026-12-12T19:36:48Z",
+  "model_id": "gemm",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1024,
+      1024
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 3243,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "copy",
+    "parameters": {
+      "n": 1024
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 3.083800226333643,
+    "std_ms": 0.06703757268191189,
+    "min_ms": 2.819167,
+    "max_ms": 3.88775,
+    "p50_ms": 3.0945,
+    "p90_ms": 3.149375,
+    "p95_ms": 3.1695166999999995,
+    "p99_ms": 3.2222389199999997
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.935092142270946e-05,
+    "max_rel_error": 1.507698684635321e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/gemm/eaw-gemm --n 1024 --format f32 --space copy --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "3a233d09df7c8a4c631f3253841fdc03300e4464",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-12T19:36:48Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3243 updates in 10.000903 s"
+}
