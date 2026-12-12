@@ -47,6 +47,11 @@ jobs:
           python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
             --results "$RUNNER_TEMP/results" \
             -- build/${{ matrix.compiler }}/workloads/gemm/eaw-gemm --n 300 --updates 5 --rate 200
+          for fmt in f64 f32; do
+            python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+              --results "$RUNNER_TEMP/results" \
+              -- build/${{ matrix.compiler }}/workloads/eskf/eaw-eskf --landmarks 8 --updates 200 --format $fmt
+          done
           python scripts/results_page.py --results "$RUNNER_TEMP/results" --page "$RUNNER_TEMP/page.md"
           cat "$RUNNER_TEMP/page.md"
 
