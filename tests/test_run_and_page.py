@@ -322,6 +322,15 @@ def test_long_machine_names_wrap():
     assert charts._wrap("i7-12700K", 106) == ["i7-12700K"]
 
 
+def test_a_hardware_id_without_a_display_name_stays_in_its_column():
+    width = charts.MACHINE_W - 12
+    lines = charts._wrap("nvidia_jetson_agx_orin_64gb", width)
+    assert len(lines) > 1 and "".join(lines) == "nvidia_jetson_agx_orin_64gb"
+    assert all(len(l) * charts.BOLD_W <= width for l in lines)
+    lines = charts._wrap("a" * 40, width)                    # no underscore: cut at the width
+    assert "".join(lines) == "a" * 40 and all(len(l) * charts.BOLD_W <= width for l in lines)
+
+
 def test_a_chart_skips_values_a_log_axis_cannot_show():
     svg = charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": -1.0, "p99_ms": 0.0,
                                                          "max_ms": 2.0})])

@@ -75,10 +75,31 @@ def _plottable(v):
     return isinstance(v, (int, float)) and math.isfinite(v) and v > 0
 
 
+def _pieces(word, max_chars):
+    """A word too long for a line, split after its underscores, then at max_chars."""
+    if len(word) <= max_chars:
+        return [word]
+    parts = [p + "_" for p in word.split("_")[:-1]] + [word.split("_")[-1]]
+    out = []
+    for p in parts:
+        if not p:
+            continue
+        while len(p) > max_chars:
+            out.append(p[:max_chars])
+            p = p[max_chars:]
+        if out and len(out[-1]) + len(p) <= max_chars and out[-1].endswith("_"):
+            out[-1] += p
+        else:
+            out.append(p)
+    return out
+
+
 def _wrap(text, width_px, char_w=BOLD_W):
-    """Lines of at most width_px, split at spaces; a word longer than that stays whole."""
+    """Lines of at most width_px, split at spaces; a longer word (a hardware id with
+    no display name) splits after its underscores, then at the column's width."""
+    max_chars = max(1, int(width_px // char_w))
     lines, cur = [], ""
-    for word in text.split(" "):
+    for word in (p for w in text.split(" ") for p in _pieces(w, max_chars)):
         cand = (cur + " " + word) if cur else word
         if cur and len(cand) * char_w > width_px:
             lines.append(cur)
