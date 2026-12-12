@@ -13,6 +13,12 @@ Backends, chosen with --power:
            VIN_SYS_5V0 on AGX Orin); every rail is recorded.
 - rapl     Intel RAPL package energy counter. CPU package only, not the board;
            the counter is usually root-readable only.
+- ina232   an INA232 monitor on the board's supply input, found by its hwmon
+           name (Arduino Ventuno Q: the 20 V USB-C input). The whole board.
+- powermetrics
+           macOS powermetrics: the SoC's CPU + GPU + ANE power, not the memory
+           or the board. Needs root, so it runs as `sudo -n powermetrics`; allow
+           that one command without a password in /etc/sudoers.d.
 - file:PATH[:SCALE]
            any sysfs file that reports power; SCALE converts to W (default
            1e-6, for microwatts). For boards with no on-board monitor, such as
@@ -20,12 +26,15 @@ Backends, chosen with --power:
            and merge its CSV with bench/to_compute.py --power-csv instead.
 - none     no power sampling.
 
-The total is the module's input rail on a Jetson and the package on x86.
+The total is the module's input rail on a Jetson, the board's input on an
+INA232 board, and the package on x86 and Apple silicon.
 power/run.py subtracts the idle power from it for the energy per update.
 """
 
 import glob
 import os
+import re
+import subprocess
 import threading
 import time
 
@@ -44,6 +53,9 @@ class Backend(object):
     def read(self):
         """Return (total power [W] or None, {rail: W})."""
         return None, {}
+
+    def close(self):
+        """Release whatever the backend holds (a child process, for powermetrics)."""
 
 
 class FileBackend(Backend):
@@ -114,6 +126,102 @@ class JetsonBackend(Backend):
         return total, rails
 
 
+class Ina232Backend(Backend):
+    """An INA232 on the board's supply input: hwmon power1_input, in microwatts."""
+
+    name, total_rail = "ina232", "board input"
+    source, scope = "ina232", "board"
+
+    def __init__(self, root="/sys/class/hwmon"):
+        self.path = None
+        for d in sorted(glob.glob(os.path.join(root, "hwmon*"))):
+            try:
+                if _read(os.path.join(d, "name")) == "ina232":
+                    self.path = os.path.join(d, "power1_input")
+                    break
+            except OSError:
+                continue
+        if self.path is None:
+            raise RuntimeError("no hwmon device named ina232 under %s" % root)
+        _read(self.path)  # fail now, not in the sampling thread, if unreadable
+
+    def read(self):
+        w = float(_read(self.path)) * 1e-6
+        return w, {self.total_rail: w}
+
+
+class PowermetricsBackend(Backend):
+    """macOS powermetrics, read as it prints, one sample per interval.
+
+    Each powermetrics sample is the average over its interval; read() returns
+    the samples that arrived since the last read (their mean), or None. A
+    sample is timed when it is read, so the window's edges are uncertain by
+    about one interval (100 ms by default): 1% of a 10 s window.
+    """
+
+    name, total_rail = "powermetrics", "CPU + GPU + ANE"
+    source, scope = "powermetrics", "package"
+    _rail = re.compile(r"^(CPU|GPU|ANE) Power:\s*([0-9.]+)\s*mW")
+    _combined = re.compile(r"^Combined Power[^:]*:\s*([0-9.]+)\s*mW")
+
+    def __init__(self, interval_ms=100, cmd=None, first_sample_s=10.0):
+        self.cmd = cmd or ["sudo", "-n", "/usr/bin/powermetrics", "--samplers",
+                           "cpu_power,gpu_power", "-i", str(int(interval_ms))]
+        self.proc = subprocess.Popen(self.cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                     text=True)
+        self._lock = threading.Lock()
+        self._new = []  # (W, {rail: W}) not yet read
+        self._reader = threading.Thread(target=self._loop, daemon=True)
+        self._reader.start()
+        deadline = time.monotonic() + first_sample_s
+        while time.monotonic() < deadline:
+            with self._lock:
+                if self._new:
+                    return
+            if self.proc.poll() is not None:
+                break
+            time.sleep(0.05)
+        err = self.proc.stderr.read() if self.proc.poll() is not None else ""
+        self.close()
+        raise RuntimeError("powermetrics gave no sample (%s); it needs root: allow "
+                           "'/usr/bin/powermetrics' without a password in /etc/sudoers.d"
+                           % (err.strip() or "no output"))
+
+    def _loop(self):
+        rails = {}
+        for line in self.proc.stdout:
+            line = line.strip()
+            m = self._rail.match(line)
+            if m:
+                rails[m.group(1)] = float(m.group(2)) * 1e-3
+                continue
+            m = self._combined.match(line)
+            if m:
+                with self._lock:
+                    self._new.append((float(m.group(1)) * 1e-3, dict(rails)))
+                rails = {}
+
+    def read(self):
+        with self._lock:
+            new, self._new = self._new, []
+        if not new:
+            return None, {}
+        total = sum(w for w, _ in new) / len(new)
+        rails = {}
+        for _, r in new:
+            for k, v in r.items():
+                rails.setdefault(k, []).append(v)
+        return total, {k: sum(v) / len(v) for k, v in rails.items()}
+
+    def close(self):
+        if self.proc.poll() is None:
+            self.proc.terminate()
+            try:
+                self.proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                self.proc.kill()
+
+
 def backend(spec):
     if spec in (None, "none"):
         return Backend()
@@ -121,10 +229,14 @@ def backend(spec):
         return JetsonBackend()
     if spec == "rapl":
         return RaplBackend()
+    if spec == "ina232":
+        return Ina232Backend()
+    if spec == "powermetrics":
+        return PowermetricsBackend()
     if spec.startswith("file:"):
         parts = spec[5:].split(":")
         return FileBackend(parts[0], float(parts[1]) if len(parts) > 1 else 1e-6)
-    raise ValueError("unknown power backend %r (jetson, rapl, file:PATH[:SCALE], none)" % spec)
+    raise ValueError("unknown power backend %r (jetson, rapl, ina232, powermetrics, file:PATH[:SCALE], none)" % spec)
 
 
 def temperatures():

@@ -64,8 +64,16 @@ It measures the idle power first (`--idle`, 10 s), then samples throughout the r
 |---|---|---|---|
 | `jetson` | Jetson | the INA3221 monitors; the module's input rail (`VDD_IN`) is the total | any user |
 | `rapl` | Intel x86 | the CPU package only, not the board | root (`energy_uj` is root-only on recent kernels) |
+| `ina232` | Arduino Ventuno Q | the INA232 on the board's 20 V USB-C input: the whole board | any user |
+| `powermetrics` | Mac (Apple silicon) | the SoC's CPU + GPU + ANE power (`Combined Power`), not the memory or the board; one sample per 100 ms | root, through `sudo -n`: allow the one command without a password (below) |
 | `file:PATH[:SCALE]` | any | a sysfs file that reports power, scaled to watts (default 1e-6) | depends on the file |
 | `none` | any | nothing; latency and precision only | |
+
+For `powermetrics`, add a sudoers rule on the Mac once, with `sudo visudo -f /etc/sudoers.d/powermetrics`:
+
+```text
+stillwater ALL=(root) NOPASSWD: /usr/bin/powermetrics
+```
 
 It also records the OS, the CPU governor, the power mode (`nvpmodel` on a Jetson, or `--power-mode`) and this repository's commit, with `-dirty` when the tree has uncommitted changes. Publish only results from a clean tree.
 

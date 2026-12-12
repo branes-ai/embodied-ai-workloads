@@ -4,6 +4,7 @@ import copy
 import json
 import os
 import sys
+import time
 
 import pytest
 
@@ -185,3 +186,76 @@ def test_page_is_utf8(tmp_path):
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
     assert "–".encode("utf-8") in page.read_bytes()
+
+
+def test_ina232_found_by_name(tmp_path):
+    for i, name in enumerate(["emc2305", "ina232"]):
+        d = tmp_path / ("hwmon%d" % i)
+        d.mkdir()
+        (d / "name").write_text(name + "\n")
+        (d / "power1_input").write_text("9960000\n")
+    be = power.Ina232Backend(root=str(tmp_path))
+    assert be.read() == (pytest.approx(9.96), {"board input": pytest.approx(9.96)})
+    assert (be.source, be.scope) == ("ina232", "board")
+
+
+def test_ina232_missing(tmp_path):
+    with pytest.raises(RuntimeError, match="ina232"):
+        power.Ina232Backend(root=str(tmp_path))
+
+
+POWERMETRICS_TEXT = """*** Sampled system activity (Sat Dec 12 14:00:00 2026 -0500) (102.31ms elapsed) ***
+
+**** Processor usage ****
+
+CPU Power: 1200 mW
+GPU Power: 300 mW
+ANE Power: 0 mW
+Combined Power (CPU + GPU + ANE): 1500 mW
+
+**** GPU usage ****
+"""
+
+
+def _fake_powermetrics(tmp_path, blocks, then_sleep=30):
+    script = tmp_path / "pm.py"
+    script.write_text(
+        "import sys, time\n"
+        "text = %r\n"
+        "for _ in range(%d):\n"
+        "    sys.stdout.write(text); sys.stdout.flush(); time.sleep(0.02)\n"
+        "time.sleep(%d)\n" % (POWERMETRICS_TEXT, blocks, then_sleep))
+    return [sys.executable, str(script)]
+
+
+def test_powermetrics_parses_combined_power(tmp_path):
+    be = power.PowermetricsBackend(cmd=_fake_powermetrics(tmp_path, 3))
+    try:
+        deadline = time.monotonic() + 5
+        while len(be._new) < 3 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        total, rails = be.read()
+        assert total == pytest.approx(1.5)
+        assert rails == {"CPU": pytest.approx(1.2), "GPU": pytest.approx(0.3), "ANE": 0.0}
+        assert be.read() == (None, {})  # nothing new since
+        assert (be.source, be.scope) == ("powermetrics", "package")
+    finally:
+        be.close()
+    assert be.proc.poll() is not None
+
+
+def test_powermetrics_without_root_explains(tmp_path):
+    script = tmp_path / "nosudo.py"
+    script.write_text("import sys\nsys.stderr.write('sudo: a password is required\\n')\nsys.exit(1)\n")
+    with pytest.raises(RuntimeError, match="password is required.*sudoers"):
+        power.PowermetricsBackend(cmd=[sys.executable, str(script)], first_sample_s=5)
+
+
+def test_parameter_sets_sort_as_numbers(tmp_path):
+    for n in (1024, 64, 256):
+        r = copy.deepcopy(RESULT)
+        r["conditions"]["parameters"] = {"n": n}
+        r["timestamp"] = "2026-12-12T18:00:%02dZ" % (n % 60)
+        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    text = results_page.render(results_page.load(str(tmp_path)))
+    assert text.index("**n = 64**") < text.index("**n = 256**") < text.index("**n = 1024**")

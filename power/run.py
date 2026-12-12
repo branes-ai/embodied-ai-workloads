@@ -187,7 +187,8 @@ def main(argv=None):
     ap.add_argument("--machine", required=True,
                     help="hardware id (embodied_schemas catalog id where there is one)")
     ap.add_argument("--session", required=True, help="session folder name, e.g. 2026-12-12")
-    ap.add_argument("--power", default="none", help="jetson, rapl, file:PATH[:SCALE] or none")
+    ap.add_argument("--power", default="none",
+                    help="jetson, rapl, ina232, powermetrics, file:PATH[:SCALE] or none")
     ap.add_argument("--idle", type=float, default=10.0, help="idle measurement, seconds")
     ap.add_argument("--rate", type=float, default=50.0, help="power sampling rate, Hz")
     ap.add_argument("--power-mode", help="power mode label (default: nvpmodel's, on a Jetson)")
@@ -202,16 +203,18 @@ def main(argv=None):
     cmd = cmd + ["--machine", args.machine]
 
     be = power.backend(args.power)
+    sampler = None
     try:
-        idle, idle_error = power.measure_idle(be, args.idle, args.rate), None
-    except RuntimeError as e:
-        idle, idle_error = None, e
-    sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
-    try:
+        try:
+            idle, idle_error = power.measure_idle(be, args.idle, args.rate), None
+        except RuntimeError as e:
+            idle, idle_error = None, e
+        sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
         stdout, t0, t1, wall_s = run_workload(cmd)
     finally:
         if sampler:
             sampler.stop()
+        be.close()
     result = json.loads(stdout)
 
     notes = [result.get("notes")] if result.get("notes") else []
