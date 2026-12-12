@@ -280,3 +280,63 @@ def test_powermetrics_command_matches_the_documented_rule():
     cmd = power.PowermetricsBackend.COMMAND[2:]  # after sudo -n
     rule = " ".join(cmd).replace(",", "\\,")
     assert "NOPASSWD: " + rule in doc
+
+
+import charts  # noqa: E402
+
+
+def test_charts_lead_and_tables_follow(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
+    text = results_page.render(results_page.load(str(tmp_path)))
+    assert text.count("<style>") == 1
+    assert text.index("<svg") < text.index("## Raw data") < text.index("| machine |")
+    assert "<title>i7-12700K · cpu · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
+
+
+def test_a_chart_has_no_blank_lines():
+    # Markdown would end the raw HTML block at a blank line.
+    svg = charts.latency_chart("t", [("M", "cpu · host", "tip", RESULT["latency"])])
+    assert "\n\n" not in svg and svg.startswith("<svg") and svg.endswith("</svg>")
+
+
+def test_the_floor_keeps_the_smallest_column_visible():
+    svg = charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": 1.05, "p99_ms": 2.0,
+                                                         "max_ms": 300.0})])
+    assert ">0.1</text>" in svg and ">1000</text>" in svg  # floor 0.1, not 1
+
+
+def test_charts_use_each_machines_newest_session(tmp_path):
+    old = copy.deepcopy(RESULT)
+    new = dict(copy.deepcopy(RESULT), timestamp="2026-12-13T18:00:00Z")
+    new["latency"] = dict(new["latency"], p50_ms=0.25)
+    _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", old)
+    _write(tmp_path, "intel_core_i7_12700k", "2026-12-13", new)
+    text = results_page.render(results_page.load(str(tmp_path)))
+    charts_part = text[:text.index("## Raw data")]
+    assert "p50 0.25 ms" in charts_part and "p50 0.35 ms" not in charts_part
+    assert "| 2026-12-12 |" in text and "| 2026-12-13 |" in text  # both in the raw data
+
+
+def test_long_machine_names_wrap():
+    assert charts._wrap("Jetson Orin Nano", 40) == ["Jetson", "Orin Nano"]
+    assert charts._wrap("i7", 40) == ["i7"]
+
+
+def test_a_chart_skips_values_a_log_axis_cannot_show():
+    svg = charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": -1.0, "p99_ms": 0.0,
+                                                         "max_ms": 2.0})])
+    assert svg.count("<path") == 1 and "max 2 ms" in svg
+    assert charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": -1.0})]) == ""
+
+
+def test_many_groups_widen_the_chart_and_keep_columns_positive():
+    import re
+    groups = [("M%d" % i, "cpu · host", "tip", {"p50_ms": 1.0, "p99_ms": 2.0, "max_ms": 3.0})
+              for i in range(60)]
+    svg = charts.latency_chart("t", groups)
+    width = int(re.search(r'viewBox="0 0 (\d+) ', svg).group(1))
+    assert width >= 60 * charts.MIN_PITCH
+    for d in re.findall(r'<path class="s\d col" d="([^"]+)"', svg):
+        # the rounded end's radius is half the column width at most: positive, not negative
+        assert float(re.search(r"a(-?[\d.]+)", d).group(1)) > 0
+    assert svg.count("<path") == 180

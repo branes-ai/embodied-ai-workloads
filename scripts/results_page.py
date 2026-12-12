@@ -5,9 +5,12 @@
     python3 scripts/results_page.py --check   # fail if a result is invalid or the page is stale
 
 Every file under results/<machine>/<session>/ must be an embodied_schemas
-BenchmarkResult whose hardware_id is its machine folder. The page has one
-section per workload, and in it one table per parameter set: a row per
-machine, session, backend, memory space and number format.
+BenchmarkResult whose hardware_id is its machine folder.
+
+The page leads with charts, one per workload, parameter set and number format:
+each machine, backend and memory space is a group of p50, p99 and max latency
+columns, from its newest session. The tables follow under "Raw data": every
+result of every session, with energy, error and a link to its file.
 """
 
 import argparse
@@ -16,6 +19,9 @@ import json
 import os
 import sys
 from collections import defaultdict
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import charts  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
@@ -31,7 +37,18 @@ Every number on this page comes from a result file under [`results/`]({repo}/tre
 - **Error:** the largest error against a reference computed in a wider format, as each workload defines it.
 
 How to run and publish a session: [Running the workloads](../getting-started/running.md).
+
+The charts compare like with like: one workload, one size and one number format each, with every machine, backend and memory space from its newest session. Each group shows the median (p50), the 99th percentile and the worst update (max), on a logarithmic axis, since one chart spans two or three decades. Hover over a column for its value. Every value, with energy and error, is in the [raw data](#raw-data) tables below the charts.
 """
+
+# Short names for the charts' labels; the raw data keeps the hardware ids.
+MACHINES = {
+    "intel_core_i7_12700k": "i7-12700K",
+    "nvidia_jetson_orin_nano_8gb": "Jetson Orin Nano",
+    "apple_mac_mini_m2": "Mac mini M2",
+    "qualcomm_iq8275_evk": "IQ-8275 EVK",
+    "arduino_ventuno_q": "Ventuno Q",
+}
 
 
 def load(results_dir=RESULTS):
@@ -90,6 +107,48 @@ def _params(c):
     return ", ".join("%s = %s" % (k, params[k]) for k in sorted(params)) or "no parameters"
 
 
+def _sorted_params(groups):
+    return sorted(groups, key=lambda p: _param_key(
+        groups[p][0][1]["conditions"].get("parameters") or {}))
+
+
+def _newest(rows):
+    """The newest result per machine, backend, space and format (session, then time)."""
+    best = {}
+    for rel, r in rows:
+        c = r["conditions"]
+        key = (r["hardware_id"], c.get("backend") or "", c.get("memory_space") or "", r["variant"])
+        if key not in best or (r["_session"], r["timestamp"]) > (best[key]["_session"],
+                                                                  best[key]["timestamp"]):
+            best[key] = r
+    return [best[k] for k in sorted(best)]
+
+
+def render_charts(by_workload):
+    lines = [charts.style_block(), ""]
+    for workload in sorted(by_workload):
+        lines.append("## %s\n" % workload)
+        groups = by_workload[workload]
+        for params in _sorted_params(groups):
+            lines.append("### %s\n" % params)
+            newest = _newest(groups[params])
+            for fmt in sorted({r["variant"] for r in newest}):
+                bars = []
+                for r in newest:
+                    if r["variant"] != fmt:
+                        continue
+                    c = r["conditions"]
+                    machine = MACHINES.get(r["hardware_id"], r["hardware_id"])
+                    label = "%s · %s" % (c.get("backend") or "?", c.get("memory_space") or "?")
+                    tip = "%s · %s, %s %s (%s)" % (machine, label, workload, params, fmt)
+                    bars.append((machine, label, tip, r.get("latency") or {}))
+                svg = charts.latency_chart("%s, %s, %s" % (workload, params, fmt), bars)
+                if svg:
+                    lines.append(svg)
+                    lines.append("")
+    return lines
+
+
 def render(results):
     lines = [HEADER.format(repo=REPO)]
     if not results:
@@ -100,11 +159,14 @@ def render(results):
     for rel, r in results:
         by_workload[r["model_id"]][_params(r["conditions"])].append((rel, r))
 
+    lines += render_charts(by_workload)
+    lines.append("## Raw data\n")
+    lines.append("Every result of every session, sorted by machine, session, backend, memory "
+                 "space and number format.\n")
     for workload in sorted(by_workload):
-        lines.append("## %s\n" % workload)
+        lines.append("### %s\n" % workload)
         groups = by_workload[workload]
-        for params in sorted(groups, key=lambda p: _param_key(
-                groups[p][0][1]["conditions"].get("parameters") or {})):
+        for params in _sorted_params(groups):
             lines.append("**%s**\n" % params)
             lines.append("| machine | session | backend | space | format | p50 ms | p99 ms | max ms "
                          "| energy mJ | error | file |")
