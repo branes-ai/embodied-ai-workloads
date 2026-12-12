@@ -1,0 +1,64 @@
+{
+  "id": "gemm/nvidia_jetson_orin_nano_8gb/cpu/host/f64/n=1024/2026-12-12T19:40:47Z",
+  "model_id": "gemm",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1024,
+      1024
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 15,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 1024
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 691.1222658,
+    "std_ms": 8.224384500807549,
+    "min_ms": 685.345424,
+    "max_ms": 711.509285,
+    "p50_ms": 687.193587,
+    "p90_ms": 703.9494225999999,
+    "p95_ms": 709.3097141999999,
+    "p99_ms": 711.0693708399999
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 7.40572213547928e-14,
+    "max_rel_error": 2.8712257189264894e-16,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/gemm/eaw-gemm --n 1024 --format f64 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "3a233d09df7c8a4c631f3253841fdc03300e4464",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-12T19:40:47Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 15 updates in 10.366885 s; power: 518 samples of jetson (VDD_IN) over 10.367 s",
+  "power": {
+    "mean_watts": 7.0201782857143415,
+    "peak_watts": 7.028735999999999,
+    "idle_watts": 5.255540247504945,
+    "energy_per_inference_mj": 1219.588405220866,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
