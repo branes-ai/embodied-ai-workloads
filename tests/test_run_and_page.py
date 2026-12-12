@@ -299,7 +299,7 @@ def test_a_chart_has_no_blank_lines():
     assert "\n\n" not in svg and svg.startswith("<svg") and svg.endswith("</svg>")
 
 
-def test_the_floor_keeps_the_smallest_column_visible():
+def test_the_floor_keeps_the_smallest_bar_visible():
     svg = charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": 1.05, "p99_ms": 2.0,
                                                          "max_ms": 300.0})])
     assert ">0.1</text>" in svg and ">1000</text>" in svg  # floor 0.1, not 1
@@ -318,8 +318,17 @@ def test_charts_use_each_machines_newest_session(tmp_path):
 
 
 def test_long_machine_names_wrap():
-    assert charts._wrap("Jetson Orin Nano", 40) == ["Jetson", "Orin Nano"]
-    assert charts._wrap("i7", 40) == ["i7"]
+    assert charts._wrap("Jetson Orin Nano", 106) == ["Jetson Orin", "Nano"]
+    assert charts._wrap("i7-12700K", 106) == ["i7-12700K"]
+
+
+def test_a_hardware_id_without_a_display_name_stays_in_its_column():
+    width = charts.MACHINE_W - 12
+    lines = charts._wrap("nvidia_jetson_agx_orin_64gb", width)
+    assert len(lines) > 1 and "".join(lines) == "nvidia_jetson_agx_orin_64gb"
+    assert all(len(l) * charts.BOLD_W <= width for l in lines)
+    lines = charts._wrap("a" * 40, width)                    # no underscore: cut at the width
+    assert "".join(lines) == "a" * 40 and all(len(l) * charts.BOLD_W <= width for l in lines)
 
 
 def test_a_chart_skips_values_a_log_axis_cannot_show():
@@ -329,14 +338,28 @@ def test_a_chart_skips_values_a_log_axis_cannot_show():
     assert charts.latency_chart("t", [("M", "a", "tip", {"p50_ms": -1.0})]) == ""
 
 
-def test_many_groups_widen_the_chart_and_keep_columns_positive():
+def test_many_rows_grow_the_chart_downward_and_keep_bars_positive():
     import re
     groups = [("M%d" % i, "cpu · host", "tip", {"p50_ms": 1.0, "p99_ms": 2.0, "max_ms": 3.0})
               for i in range(60)]
     svg = charts.latency_chart("t", groups)
-    width = int(re.search(r'viewBox="0 0 (\d+) ', svg).group(1))
-    assert width >= 60 * charts.MIN_PITCH
-    for d in re.findall(r'<path class="s\d col" d="([^"]+)"', svg):
-        # the rounded end's radius is half the column width at most: positive, not negative
-        assert float(re.search(r"a(-?[\d.]+)", d).group(1)) > 0
+    width, height = map(int, re.search(r'viewBox="0 0 (\d+) (\d+)"', svg).groups())
+    assert width == charts.WIDTH and height > 60 * (3 * charts.BAR + 2 * charts.GAP)
+    for d in re.findall(r'<path class="s\d bar" d="([^"]+)"', svg):
+        assert float(re.search(r"h(-?[\d.]+)", d).group(1)) >= 0   # length before the end
+        assert float(re.search(r"a(-?[\d.]+)", d).group(1)) > 0    # the rounded end's radius
     assert svg.count("<path") == 180
+
+
+def test_machines_label_segments_with_spacers_between():
+    import re
+    groups = [("Mac mini M2", "cpu · host", "a", {"p50_ms": 1.0}),
+              ("Mac mini M2", "metal · device", "b", {"p50_ms": 2.0}),
+              ("i7-12700K", "cpu · host", "c", {"p50_ms": 3.0})]
+    svg = charts.latency_chart("t", groups)
+    assert svg.count('class="machine"') == 2        # each machine named once
+    assert svg.count(">cpu · host</text>") == 2 and svg.count(">metal · device</text>") == 1
+    spacers = re.findall(r'<line class="axis" x1="0" x2="\d+" y1="([\d.]+)"', svg)
+    assert len(spacers) == 1                        # one hairline, between the two segments
+    rows = [float(y) for y in re.findall(r'<path class="s1 bar" d="M[\d.]+ ([\d.]+)', svg)]
+    assert rows[0] < rows[1] < float(spacers[0]) < rows[2]
