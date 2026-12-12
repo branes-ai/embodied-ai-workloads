@@ -49,8 +49,9 @@
 // long double for an f64 run (f80 on x86; on AArch64 Linux a software f128,
 // slow; on Apple silicon and MSVC the same as double, and labelled so). The
 // check runs one period (2000 steps) up to 96 measurement rows, and fewer above,
-// in proportion to the reference's O(m^3) work per step, never under 200 steps
-// (reference_steps): an f128 reference at 384 rows otherwise takes hours.
+// in proportion to the reference's O(m^3) work per step, never under 20 steps
+// (reference_steps): a software f128 reference takes about 1 s a step at 384
+// rows on a Jetson Orin Nano, and 8 s at 768.
 
 #include <array>
 #include <cmath>
@@ -91,15 +92,15 @@ constexpr double SIGMA_Z = 0.05;     // landmark position in the body frame, m
 constexpr double TRACKING_LIMIT = 0.5;
 
 // The steps of the precision check for m measurement rows: one period up to
-// 96 rows, then fewer in proportion to the O(m^3) work per step, at least 200.
+// 96 rows, then fewer in proportion to the O(m^3) work per step, at least 20.
 constexpr std::size_t reference_steps(std::size_t m) {
     if (m <= 96) return STEPS;
     const double r = 96.0 / static_cast<double>(m);
     const auto s = static_cast<std::size_t>(static_cast<double>(STEPS) * r * r * r);
-    return s < 200 ? 200 : s;
+    return s < 20 ? 20 : s;
 }
 static_assert(reference_steps(24) == 2000 && reference_steps(192) == 250 &&
-              reference_steps(384) == 200 && reference_steps(768) == 200);
+              reference_steps(384) == 31 && reference_steps(768) == 20);
 
 using v3 = std::array<double, 3>;
 using m3 = std::array<std::array<double, 3>, 3>;
