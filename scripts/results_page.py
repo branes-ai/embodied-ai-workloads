@@ -465,7 +465,8 @@ def main(argv=None):
     except ValueError as e:
         print("results_page: %s" % e, file=sys.stderr)
         return 1
-    paths = [os.path.normcase(os.path.abspath(p)) for p in
+    # realpath: two names for one file (a symlinked folder) are one output.
+    paths = [os.path.normcase(os.path.realpath(p)) for p in
              (args.page, data_page) + tuple(os.path.join(index_dir, n) for n in INDEX_NAMES)]
     if len(set(paths)) != len(paths):
         print("results_page: two outputs share a path (--page, --data-page, --index-dir); "

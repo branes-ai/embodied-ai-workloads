@@ -494,3 +494,12 @@ def test_outputs_that_share_a_path_are_refused(tmp_path):
 def test_the_table_shows_every_index_column():
     for k in results_page.INDEX_TAIL:
         assert "k: '%s'" % k in results_page.DATA_TABLE_JS, k
+
+
+def test_outputs_that_share_a_file_through_a_symlink_are_refused(tmp_path):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    (tmp_path / "pages").mkdir()
+    (tmp_path / "alias").symlink_to(tmp_path / "pages", target_is_directory=True)
+    assert results_page.main(["--results", str(res), "--page", str(tmp_path / "pages" / "r.md"),
+                              "--data-page", str(tmp_path / "alias" / "r.md")]) == 2
