@@ -38,7 +38,14 @@ build/gcc/workloads/gemm/eaw-gemm --machine intel_core_i7_12700k --n 256 --forma
 | `--rate HZ` | pace the updates to a loop rate; the result counts the deadlines missed |
 | `--out FILE` | write the result there instead of standard output |
 
-Each workload adds its own size options; `eaw-gemm` has `--n`.
+Each workload adds its own size options:
+
+| Workload | Size option | One update |
+|---|---|---|
+| `eaw-gemm` | `--n N` | C = A B for n x n matrices |
+| `eaw-eskf` | `--landmarks K` | one predict and one update of a 15-state error-state EKF, with K landmarks (3K measurement rows) |
+
+`eaw-eskf` runs on a device backend as a hybrid, since MTL5's device path has products, Cholesky and single right-hand-side solves but no additions or transposes: those operations run on the device, and the additions, transposes and Jacobians on the host. In `device` space each step copies what the host side needs; in `shared` space the host works on the same buffers. It has no `copy` space, which would time the same copies. Its precision is one period of the trajectory (2000 steps) against the same filter in long double, and a run fails if the filter does not track the trajectory.
 
 The memory spaces are those of MTL5's `mtl5_bench`. Each one says what the time includes:
 
