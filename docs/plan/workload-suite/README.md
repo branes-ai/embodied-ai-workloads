@@ -1,5 +1,5 @@
 ---
-status: draft
+status: ready
 ---
 # Plan: the embodied AI workload suite
 
@@ -14,7 +14,7 @@ The suite covers four workloads. Three are implemented here on [MTL5](https://gi
 - **Mission capability.** No workload closes a control loop or scores a mission. That is [mission-capability](https://github.com/branes-ai/mission-capability)'s job; it can use a latency distribution measured here as an input.
 - **Comparison with inference engines.** TensorRT, MLX, ONNX Runtime and llama.cpp are not benchmarked. Where a vendor stack runs the same transformer block, its time is recorded as the machine's ceiling, so a reader can see how far the MTL5 implementation is from it.
 - **Transformer stages.** The reusable transformer stage, its kernels and its quantization schemes live in synapse, where the mission stacks already get them. This suite builds on synapse and runs the experiments: the quantization sweeps, the scheme comparisons and the design-space exploration. See [The transformer: synapse](#the-transformer-synapse).
-- **Hardware models.** [graphs](https://github.com/branes-ai/graphs) models how a workload maps onto hardware. This suite provides the measurements its models are checked against.
+- **Hardware models.** graphs (a private repository) models how a workload maps onto hardware. This suite provides the measurements its models are checked against.
 
 ## The workloads
 
@@ -40,7 +40,7 @@ The MPC and estimation workloads already run on every MTL5 backend, since they n
 The work divides this way:
 
 | | synapse | this suite |
-|---|---|---|
+|---|---|---|---|
 | **Owns** | the transformer stage, its kernels, its quantization schemes, the memory planner | the experiments, the measurements and the results |
 | **Adds** | new quantization schemes; dispatch onto MTL5's device operations; arena placement in a backend's memory spaces | quantization sweeps (a scheme per weight class, the KV-cache format), scheme comparisons, and the design-space sweeps of d_model, heads, sequence length, scheme, backend and memory space |
 | **Used by** | the mission stacks, through the platform tier | robot builders reading the results, graphs, mission-capability |
@@ -66,7 +66,7 @@ Every workload is run in each memory space the backend offers (host, device, sha
 ## What is measured
 
 | Metric | How | Notes |
-|---|---|---|
+|---|---|---|---|
 | **Latency** | p50, p90, p99 and max per update, after warm-up, over a fixed and recorded number of updates | wall clock, including any copies the memory space needs |
 | **Energy** | joules per update, and average power at the loop rate | see [Energy](#energy) |
 | **Memory** | working set (operands, workspace, KV cache), peak device allocation | from the allocator, not the OS; for the transformer, synapse's arena size, plus the weights in their scheme |
@@ -132,15 +132,15 @@ Without these, a transformer stage on a GPU would run its softmax and normalizat
 
 ## Phases
 
-| Phase | What | Done when |
-|---|---|---|
-| **0. The harness** | the runner, MTL5 through FetchContent, the result JSON, power sampling on the Jetson and on x86 | a trivial workload (one gemm) produces a valid result file on two machines |
-| **1. Estimation, then MPC** | state estimation first, then the MPC step, on every machine and backend available | the results page shows latency and energy for both, on at least the i7, the Jetson, the Mac mini and one Adreno board |
-| **2. The transformer on the CPU** | synapse's encoder block and decoder step; the quantization sweeps and the design-space sweeps, on every machine's CPU | the results page shows latency, energy, memory and precision for every scheme, on the CPU of every machine |
-| **3. Device operations** | the prerequisites above, in MTL5 and synapse | each is merged with its tests, on CUDA, Metal and Vulkan at least |
-| **4. The transformer on the GPUs** | phase 2's sweeps on every device backend and memory space | the results page shows both sides, against each machine's vendor-stack ceiling where one exists |
-| **5. The pose-graph solve** | the sparse workload, CPU builds only | results on the CPU of every machine |
-| **6. Comparison with graphs** | graphs' workload-level validation (its Hierarchy B) reads these results | graphs shows its estimate beside each measurement |
+| Phase | What | Done when | Issue |
+|---|---|---|---|
+| **0. The harness** | the runner, MTL5 through FetchContent, the result JSON, power sampling on the Jetson and on x86 | a trivial workload (one gemm) produces a valid result file on two machines | [#3](https://github.com/branes-ai/embodied-ai-workloads/issues/3) |
+| **1. Estimation, then MPC** | state estimation first, then the MPC step, on every machine and backend available | the results page shows latency and energy for both, on at least the i7, the Jetson, the Mac mini and one Adreno board | [#4](https://github.com/branes-ai/embodied-ai-workloads/issues/4) |
+| **2. The transformer on the CPU** | synapse's encoder block and decoder step; the quantization sweeps and the design-space sweeps, on every machine's CPU | the results page shows latency, energy, memory and precision for every scheme, on the CPU of every machine | [#5](https://github.com/branes-ai/embodied-ai-workloads/issues/5) |
+| **3. Device operations** | the prerequisites above, in MTL5 and synapse | each is merged with its tests, on CUDA, Metal and Vulkan at least | [#6](https://github.com/branes-ai/embodied-ai-workloads/issues/6) |
+| **4. The transformer on the GPUs** | phase 2's sweeps on every device backend and memory space | the results page shows both sides, against each machine's vendor-stack ceiling where one exists | [#7](https://github.com/branes-ai/embodied-ai-workloads/issues/7) |
+| **5. The pose-graph solve** | the sparse workload, CPU builds only | results on the CPU of every machine | [#8](https://github.com/branes-ai/embodied-ai-workloads/issues/8) |
+| **6. Comparison with graphs** | graphs' workload-level validation (its Hierarchy B) reads these results | graphs shows its estimate beside each measurement | [#9](https://github.com/branes-ai/embodied-ai-workloads/issues/9) |
 
 Phase 1 comes first because its workloads run on today's backends, and state estimation leads it because it builds on existing work (mp-dsp's EKF benchmark, stillwater-sc/mp-dsp#227), so the first results can be published before any MTL5 work. The expected finding is that small dense problems run fastest on the CPU, and its size tells robot builders when offloading stops paying. Phase 2 needs no new work in MTL5 or synapse either, since synapse runs on the CPU today, so the quantization results come early. Phases 3 and 4 can overlap: the encoder block's gemms can be measured on a GPU as soon as batched and quantized gemm land.
 
