@@ -37,9 +37,21 @@ foreach(_backend metal cuda hip vulkan)
     endif()
 endforeach()
 
-# What a result records about its build.
-string(TOUPPER "${CMAKE_BUILD_TYPE}" _eaw_bt)
-string(STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_eaw_bt}}" _eaw_flags)
+# What a result records about its build: the flags of the configuration built
+# (chosen at build time by a multi-config generator), and MTL5's native-arch
+# flags, which reach the workloads through MTL5::mtl5 when MTL5_NATIVE_ARCH is on.
+string(STRIP "${CMAKE_CXX_FLAGS}" _eaw_flags)
+set(_eaw_sep "")
+if(_eaw_flags)
+    set(_eaw_sep " ")
+endif()
+foreach(_cfg Debug Release RelWithDebInfo MinSizeRel)
+    string(TOUPPER "${_cfg}" _CFG)
+    string(APPEND _eaw_flags "$<$<CONFIG:${_cfg}>:${_eaw_sep}${CMAKE_CXX_FLAGS_${_CFG}}>")
+endforeach()
+if(MTL5_NATIVE_ARCH)
+    string(APPEND _eaw_flags " ${MTL5_NATIVE_ARCH_FLAGS}")
+endif()
 target_compile_definitions(eaw_runner INTERFACE
     "EAW_MTL5_COMMIT=\"${EAW_MTL5_COMMIT}\""
     "EAW_CXX_FLAGS=\"${_eaw_flags}\""

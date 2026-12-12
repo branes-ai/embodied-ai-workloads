@@ -148,11 +148,12 @@ class Sampler(object):
     def __init__(self, be, rate_hz=50.0):
         self.be, self.period = be, 1.0 / rate_hz
         self.samples = []  # (t [s], total W, {rail: W})
+        self.error = None  # the exception that stopped sampling early, if any
         self._stop = threading.Event()
         self._thread = None
 
     def start(self):
-        self.samples, self._stop = [], threading.Event()
+        self.samples, self.error, self._stop = [], None, threading.Event()
         self._thread = threading.Thread(target=self._loop)
         self._thread.daemon = True
         self._thread.start()
@@ -167,7 +168,11 @@ class Sampler(object):
     def _loop(self):
         t_next = time.perf_counter()
         while not self._stop.is_set():
-            total, rails = self.be.read()
+            try:
+                total, rails = self.be.read()
+            except Exception as e:  # kept for the caller: a thread's exception is not raised by join()
+                self.error = e
+                return
             if total is not None:
                 self.samples.append((time.perf_counter(), total, rails))
             t_next += self.period

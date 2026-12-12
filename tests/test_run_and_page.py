@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import sys
 
 import pytest
 
@@ -111,3 +112,55 @@ def test_committed_page_is_up_to_date():
 
 def test_committed_results_folder_exists():
     assert os.path.isdir(results_page.RESULTS)
+
+
+def test_a_sampling_error_leaves_the_power_out():
+    r = copy.deepcopy(RESULT)
+    note = run.add_power(r, FakeBackend(), [6.0] * 20, None, 10.0, error=OSError("gone"))
+    assert "power" not in r and "sampling failed: gone" in note
+
+
+def test_sampler_keeps_a_read_error():
+    class Failing(power.Backend):
+        name = "failing"
+
+        def read(self):
+            raise OSError("rail vanished")
+
+    s = power.Sampler(Failing(), rate_hz=1000).start()
+    s._thread.join(timeout=5)
+    s.stop()
+    assert isinstance(s.error, OSError)
+
+
+def test_window_length_comes_from_the_workload(tmp_path):
+    script = tmp_path / "w.py"
+    script.write_text(
+        "import sys, json\n"
+        "print('eaw: timed begin', file=sys.stderr, flush=True)\n"
+        "print('eaw: timed end 12.5', file=sys.stderr, flush=True)\n"
+        "print(json.dumps({'ok': 1}))\n")
+    out, t0, t1, wall = run.run_workload([sys.executable, str(script)])
+    assert json.loads(out) == {"ok": 1} and wall == 12.5 and t1 >= t0
+
+
+def test_unique_path_never_overwrites(tmp_path):
+    p = tmp_path / "a.json"
+    assert run.unique_path(str(p)) == str(p)
+    p.write_text("{}")
+    assert run.unique_path(str(p)) == str(tmp_path / "a-2.json")
+
+
+def test_coerced_values_render_as_numbers(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["latency"]["p50_ms"] = "0.35"
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    assert "| 0.35 |" in results_page.render(results_page.load(str(tmp_path)))
+
+
+def test_page_in_the_current_directory(tmp_path, monkeypatch):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    monkeypatch.chdir(tmp_path)
+    assert results_page.main(["--results", str(res), "--page", "page.md"]) == 0
+    assert (tmp_path / "page.md").exists()

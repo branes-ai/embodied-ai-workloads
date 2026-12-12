@@ -100,6 +100,16 @@ def safe_name(result):
     return re.sub(r"[^A-Za-z0-9_.=-]", "-", "_".join(p for p in parts if p)) + ".json"
 
 
+def unique_path(path):
+    """path, or path with -2, -3, ... before .json: two runs in one second never share a file."""
+    base, ext = os.path.splitext(path)
+    k = 1
+    while os.path.exists(path):
+        k += 1
+        path = "%s-%d%s" % (base, k, ext)
+    return path
+
+
 def energy_per_update_mj(mean_w, idle_w, window_s, updates):
     """(mean - idle) x window / updates, in millijoules; mean x ... without idle."""
     if updates <= 0 or window_s <= 0:
@@ -108,9 +118,15 @@ def energy_per_update_mj(mean_w, idle_w, window_s, updates):
     return above * window_s / updates * 1e3
 
 
-def add_power(result, be, samples, idle, window_s):
-    """Fill result["power"] from the window's samples; return a note on what was done."""
+def add_power(result, be, samples, idle, window_s, error=None):
+    """Fill result["power"] from the window's samples; return a note on what was done.
+
+    window_s is the timed window's length as the workload measured it. A
+    sampling error leaves the power out: partial samples are not the window's.
+    """
     updates = result["conditions"]["test_iterations"]
+    if error is not None:
+        return "power not recorded: sampling failed: %s" % error
     if len(samples) < MIN_SAMPLES:
         return ("power not recorded: %d samples in the %.3f s timed window (need %d); "
                 "run longer with --duration" % (len(samples), window_s, MIN_SAMPLES))
@@ -133,8 +149,9 @@ def add_power(result, be, samples, idle, window_s):
     return note
 
 
-def run_workload(cmd, sampler):
-    """Run cmd; return (stdout, perf_counter of the begin and end markers)."""
+def run_workload(cmd):
+    """Run cmd; return (stdout, perf_counter at the begin and end markers, the
+    window's length as the workload reported it)."""
     marks = {}
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     out = []
@@ -146,6 +163,7 @@ def run_workload(cmd, sampler):
             marks["begin"] = t
         elif line.startswith("eaw: timed end"):
             marks["end"] = t
+            marks["wall"] = float(line.split()[3])
         else:
             sys.stderr.write(line)
     proc.wait()
@@ -154,7 +172,7 @@ def run_workload(cmd, sampler):
         raise SystemExit("workload failed (exit %d): %s" % (proc.returncode, " ".join(cmd)))
     if "begin" not in marks or "end" not in marks:
         raise SystemExit("the workload printed no timed begin/end markers")
-    return "".join(out), marks["begin"], marks["end"]
+    return "".join(out), marks["begin"], marks["end"], marks["wall"]
 
 
 def validate(result):
@@ -187,7 +205,7 @@ def main(argv=None):
     idle = power.measure_idle(be, args.idle, args.rate)
     sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
     try:
-        stdout, t0, t1 = run_workload(cmd, sampler)
+        stdout, t0, t1, wall_s = run_workload(cmd)
     finally:
         if sampler:
             sampler.stop()
@@ -195,7 +213,7 @@ def main(argv=None):
 
     notes = [result.get("notes")] if result.get("notes") else []
     if sampler:
-        notes.append(add_power(result, be, sampler.window(t0, t1), idle, t1 - t0))
+        notes.append(add_power(result, be, sampler.window(t0, t1), idle, wall_s, sampler.error))
     result["notes"] = "; ".join(notes) or None
 
     cond = result["conditions"]
@@ -210,8 +228,8 @@ def main(argv=None):
         validate(result)
     folder = os.path.join(args.results, args.machine, args.session)
     os.makedirs(folder, exist_ok=True)
-    path = os.path.join(folder, safe_name(result))
-    with open(path, "w") as f:
+    path = unique_path(os.path.join(folder, safe_name(result)))
+    with open(path, "x") as f:
         json.dump(result, f, indent=2)
         f.write("\n")
     print(path)

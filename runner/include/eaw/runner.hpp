@@ -87,10 +87,13 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
 
     std::cerr << "eaw: timed begin" << std::endl;
     const auto start = clock::now();
+    const auto deadline = start + std::chrono::duration_cast<clock::duration>(
+                                      std::chrono::duration<double>(s.duration_s));
     auto next = start;
     for (long long i = 0;; ++i) {
+        // A duration run always times at least one update, and starts none after its deadline.
         if (s.duration_s > 0) {
-            if (std::chrono::duration<double>(clock::now() - start).count() >= s.duration_s) break;
+            if (i > 0 && (clock::now() >= deadline || (s.rate_hz > 0 && next >= deadline))) break;
         } else if (i >= s.updates) {
             break;
         }
@@ -105,7 +108,9 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
         if (s.rate_hz > 0 && t1 > next) ++t.missed;
     }
     t.wall_s = std::chrono::duration<double>(clock::now() - start).count();
-    std::cerr << "eaw: timed end" << std::endl;
+    // The window's length as the workload measured it: power/run.py uses it for
+    // the energy, so a delay in reading the markers cannot shorten the window.
+    std::cerr << "eaw: timed end " << t.wall_s << std::endl;
     return t;
 }
 
@@ -120,6 +125,7 @@ inline double percentile(const std::vector<double>& sorted, double p) {
 }
 
 inline json::object latency_of(const timing& t) {
+    if (t.ms.empty()) throw std::logic_error("no timed updates");
     std::vector<double> v = t.ms;
     std::sort(v.begin(), v.end());
     const double n = static_cast<double>(v.size());
@@ -251,8 +257,10 @@ inline void emit(const json::value& r, const std::string& out) {
         return;
     }
     std::ofstream f(out);
-    if (!f) throw std::runtime_error("cannot write " + out);
+    if (!f) throw std::runtime_error("cannot open " + out);
     f << text;
+    f.close();
+    if (!f) throw std::runtime_error("cannot write " + out);
 }
 
 }  // namespace eaw

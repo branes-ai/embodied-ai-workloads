@@ -97,17 +97,22 @@ int run_gemm(eaw::options& o, eaw::description d, std::size_t n, std::uint64_t s
 
 template <typename T>
 int dispatch_space(eaw::options& o, const eaw::description& d, std::size_t n, std::uint64_t seed) {
-    switch (d.where) {
-    case eaw::space::host: return run_gemm<T, eaw::space::host>(o, d, n, seed);
+    if (d.where == eaw::space::host) return run_gemm<T, eaw::space::host>(o, d, n, seed);
 #if defined(MTL5_HAS_DEVICE_BACKEND)
-    case eaw::space::device: return run_gemm<T, eaw::space::device>(o, d, n, seed);
-    case eaw::space::shared: return run_gemm<T, eaw::space::shared>(o, d, n, seed);
-    case eaw::space::copy: return run_gemm<T, eaw::space::copy>(o, d, n, seed);
-#endif
-    default:
-        throw std::invalid_argument(std::string("space '") + eaw::to_string(d.where) +
-                                    "' needs a build with a device backend");
+    // Only the types the runtime computes in (no f64 on Metal or Vulkan).
+    if constexpr (eaw::rt::template supports<T>) {
+        switch (d.where) {
+        case eaw::space::device: return run_gemm<T, eaw::space::device>(o, d, n, seed);
+        case eaw::space::shared: return run_gemm<T, eaw::space::shared>(o, d, n, seed);
+        case eaw::space::copy: return run_gemm<T, eaw::space::copy>(o, d, n, seed);
+        default: break;
+        }
+    } else {
+        throw std::invalid_argument(std::string(eaw::rt::name) + " does not compute in " + d.format);
     }
+#endif
+    throw std::invalid_argument(std::string("space '") + eaw::to_string(d.where) +
+                                "' needs a build with a device backend");
 }
 
 }  // namespace

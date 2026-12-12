@@ -48,7 +48,8 @@ def load(results_dir=RESULTS):
             except json.JSONDecodeError as e:
                 raise ValueError("%s: not JSON: %s" % (rel, e))
         try:
-            BenchmarkResult.model_validate(data)
+            # The validated values, so a coerced field (a number given as a string) renders as one.
+            data = BenchmarkResult.model_validate(data).model_dump(mode="json")
         except Exception as e:
             raise ValueError("%s: not a valid BenchmarkResult:\n%s" % (rel, e))
         if data["hardware_id"] != machine:
@@ -140,7 +141,8 @@ def main(argv=None):
             return 1
         print("results_page: %d results, page up to date" % len(results))
         return 0
-    os.makedirs(os.path.dirname(args.page), exist_ok=True)
+    if os.path.dirname(args.page):
+        os.makedirs(os.path.dirname(args.page), exist_ok=True)
     with open(args.page, "w") as f:
         f.write(text)
     print("results_page: %d results -> %s" % (len(results), os.path.relpath(args.page, ROOT)))
