@@ -1,16 +1,20 @@
 #!/usr/bin/env python3
-"""Validate every result file and write the results page.
+"""Validate every result file and write the results pages and the result index.
 
-    python3 scripts/results_page.py           # write docs/results/README.md
-    python3 scripts/results_page.py --check   # fail if a result is invalid or the page is stale
+    python3 scripts/results_page.py           # write the pages and the index
+    python3 scripts/results_page.py --check   # fail if a result is invalid or an output is stale
 
 Every file under results/<machine>/<session>/ must be an embodied_schemas
-BenchmarkResult whose hardware_id is its machine folder.
+BenchmarkResult whose hardware_id is its machine folder. From them:
 
-The page leads with charts, one per workload, parameter set and number format:
-each machine, backend and memory space is a group of p50, p99 and max latency
-columns, from its newest session. The tables follow under "Raw data": every
-result of every session, with energy, error and a link to its file.
+- docs/results/README.md, the results page: charts only. For a workload swept
+  over one size parameter, latency against it, as small multiples per machine;
+  then one bar chart per parameter set and number format, each machine, backend
+  and memory space from its newest session.
+- docs/results/data.md, the data page: every result of every session in one
+  table to filter and sort, built from the index.
+- results/index.csv and results/index.json: the same rows, one per result file,
+  for tools and language models; the result files stay the source of truth.
 """
 
 import argparse
@@ -26,19 +30,43 @@ import charts  # noqa: E402
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
 PAGE = os.path.join(ROOT, "docs", "results", "README.md")
+DATA_PAGE_NAME = "data.md"   # beside the results page
+INDEX_NAMES = ("index.csv", "index.json")   # in the results folder
 REPO = "https://github.com/branes-ai/embodied-ai-workloads"
 
 HEADER = """# Results
 
-Every number on this page comes from a result file under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` writes this page from them, and CI fails if the page and the files disagree.
+The charts below come from the result files under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` draws them, and CI fails if a chart and the files disagree. Every number, with energy, error and the run's file, is on the [data page](data.md).
 
-- **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs.
-- **Energy:** joules per update, from the average power over the timed window with the idle power subtracted, in millijoules. Its source and scope follow it: a Jetson's INA3221 monitors measure the module's input, the Ventuno's INA232 the whole board's input, RAPL and powermetrics only the processor package. A dash means no power monitor was read.
-- **Error:** the largest error against a reference computed in a wider format, as each workload defines it.
+- **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs. The bar charts show the median (p50), the 99th percentile and the worst update (max); the sweep charts show the median. Both use logarithmic axes, since one chart spans two or three decades.
+- **Like with like:** a bar chart holds one workload, one size and one number format, with every machine, backend and memory space from its newest session. A sweep chart holds one workload and number format, one panel per machine.
+- **Hover** over a bar or a point for its values.
 
 How to run and publish a session: [Running the workloads](../getting-started/running.md).
+"""
 
-The charts compare like with like: one workload, one size and one number format each, with every machine, backend and memory space from its newest session. Each group shows the median (p50), the 99th percentile and the worst update (max), on a logarithmic axis, since one chart spans two or three decades. Hover over a column for its value. Every value, with energy and error, is in the [raw data](#raw-data) tables below the charts.
+DATA_HEADER = """# Results data
+
+Every result of every session, one row per result file. Filter with the menus and the search box, and sort by clicking a column's header; the table scrolls sideways. The charts are on the [results page](README.md).
+"""
+
+DATA_FOOTER = """## For tools and language models
+
+The same rows are in [`results/index.csv`]({repo}/blob/main/results/index.csv) and [`results/index.json`]({repo}/blob/main/results/index.json), which `scripts/results_page.py` writes from the result files, and CI checks. Each row's `file` is its result file under `results/`, the source of truth, with every field of the `BenchmarkResult`: the conditions, the compiler and flags, the commits, and the notes on the power samples.
+
+## Columns
+
+| Column | Meaning |
+|---|---|
+| `workload`, `machine`, `session` | the workload, the hardware id, and the session folder |
+| `backend`, `memory_space`, `format` | where it ran and in which number format |
+| the size columns (`n`, `landmarks`, ...) | the workload's parameters; empty where a workload has no such parameter |
+| `p50_ms`, `p99_ms`, `max_ms`, `mean_ms` | latency per update, in milliseconds |
+| `updates` | the number of timed updates |
+| `energy_mj`, `power_w`, `idle_w` | energy per update above idle, and mean and idle power, where a monitor was read |
+| `power_source`, `power_scope` | the monitor, and what it measures: `board`, `module` or `package` |
+| `max_rel_error`, `max_abs_error` | the precision against the workload's reference, as the workload defines it |
+| `commit`, `mtl5` | the commits of this repository and of MTL5 that ran |
 """
 
 # Short names for the charts' labels; the raw data keeps the hardware ids.
@@ -77,25 +105,6 @@ def load(results_dir=RESULTS):
     return out
 
 
-def _num(x, digits=3):
-    if x is None:
-        return "–"
-    if x == 0:
-        return "0"
-    if abs(x) >= 1e4 or abs(x) < 1e-3:
-        return "%.*e" % (digits - 1, x)
-    return "%.*g" % (digits, x)
-
-
-def _energy(r):
-    p = r.get("power")
-    if not p or p.get("energy_per_inference_mj") is None:
-        return "–"
-    label = ", ".join(x for x in (p.get("source"), p.get("scope")) if x)
-    return "%s (%s)" % (_num(p["energy_per_inference_mj"]), label) if label else _num(
-        p["energy_per_inference_mj"])
-
-
 def _param_key(params):
     """Sort parameter sets by their values, numbers as numbers (n = 64 before n = 256)."""
     return [(k, (0, v, "") if isinstance(v, (int, float)) else (1, 0, str(v)))
@@ -124,32 +133,82 @@ def _newest(rows):
     return [best[k] for k in sorted(best)]
 
 
-def render_charts(by_workload):
-    lines = [charts.style_block(), ""]
-    for workload in sorted(by_workload):
-        lines.append("## %s\n" % workload)
-        groups = by_workload[workload]
-        for params in _sorted_params(groups):
-            lines.append("### %s\n" % params)
-            newest = _newest(groups[params])
-            for fmt in sorted({r["variant"] for r in newest}):
-                bars = []
-                for r in newest:
-                    if r["variant"] != fmt:
-                        continue
-                    c = r["conditions"]
-                    machine = MACHINES.get(r["hardware_id"], r["hardware_id"])
-                    label = "%s · %s" % (c.get("backend") or "?", c.get("memory_space") or "?")
-                    tip = "%s · %s, %s %s (%s)" % (machine, label, workload, params, fmt)
-                    bars.append((machine, label, tip, r.get("latency") or {}))
-                svg = charts.latency_chart("%s, %s, %s" % (workload, params, fmt), bars)
-                if svg:
-                    lines.append(svg)
-                    lines.append("")
+def render_bars(workload, params, rows):
+    """One bar chart per number format for one parameter set."""
+    lines = []
+    newest = _newest(rows)
+    for fmt in sorted({r["variant"] for r in newest}):
+        bars = []
+        for r in newest:
+            if r["variant"] != fmt:
+                continue
+            c = r["conditions"]
+            machine = MACHINES.get(r["hardware_id"], r["hardware_id"])
+            label = "%s · %s" % (c.get("backend") or "?", c.get("memory_space") or "?")
+            tip = "%s · %s, %s %s (%s)" % (machine, label, workload, params, fmt)
+            bars.append((machine, label, tip, r.get("latency") or {}))
+        svg = charts.latency_chart("%s, %s, %s" % (workload, params, fmt), bars)
+        if svg:
+            lines += [svg, ""]
+    return lines
+
+
+# Loop budgets, for the sweep charts' reference line: (ms, label).
+BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop")}
+
+
+def _sweep_param(groups):
+    """The workload's one swept parameter, if its parameter sets differ in one numeric key."""
+    keys = set()
+    values = set()
+    for rows in groups.values():
+        params = rows[0][1]["conditions"].get("parameters") or {}
+        keys.add(tuple(sorted(params)))
+    if len(keys) != 1 or len(next(iter(keys))) != 1:
+        return None
+    key = next(iter(keys))[0]
+    for rows in groups.values():
+        v = rows[0][1]["conditions"]["parameters"][key]
+        if not isinstance(v, (int, float)) or v <= 0:
+            return None
+        values.add(v)
+    return key if len(values) >= 3 else None
+
+
+def render_sweeps(workload, groups):
+    key = _sweep_param(groups)
+    if not key:
+        return []
+    rows = [x for g in groups.values() for x in g]
+    best = {}
+    for rel, r in rows:
+        c = r["conditions"]
+        k = (r["variant"], r["hardware_id"], c.get("backend") or "", c.get("memory_space") or "",
+             c["parameters"][key])
+        if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
+            best[k] = r
+    lines = []
+    for fmt in sorted({k[0] for k in best}):
+        panels = {}
+        for (f, hw, backend, space, xv), r in sorted(best.items(), key=lambda kv: kv[0][:4] + (kv[0][4],)):
+            if f != fmt:
+                continue
+            machine = MACHINES.get(hw, hw)
+            # One panel per machine: its CPU line and its device backend's lines.
+            p = panels.setdefault(hw, [machine, "cpu", {}])
+            if backend != "cpu":
+                p[1] = backend
+            tip = "%s · %s · %s, %s = %g (%s)" % (machine, backend, space, key, xv, fmt)
+            p[2].setdefault(space, []).append((xv, r.get("latency") or {}, tip))
+        svg = charts.sweep_chart("%s, %s: latency against %s" % (workload, fmt, key), key,
+                                 [tuple(panels[hw]) for hw in sorted(panels)], BUDGETS.get(workload))
+        if svg:
+            lines += [svg, ""]
     return lines
 
 
 def render(results):
+    """The results page: charts only."""
     lines = [HEADER.format(repo=REPO)]
     if not results:
         lines.append("No sessions have been published yet.\n")
@@ -159,63 +218,245 @@ def render(results):
     for rel, r in results:
         by_workload[r["model_id"]][_params(r["conditions"])].append((rel, r))
 
-    lines += render_charts(by_workload)
-    lines.append("## Raw data\n")
-    lines.append("Every result of every session, sorted by machine, session, backend, memory "
-                 "space and number format.\n")
+    lines += [charts.style_block(), ""]
     for workload in sorted(by_workload):
-        lines.append("### %s\n" % workload)
         groups = by_workload[workload]
+        lines.append("## %s\n" % workload)
+        sweeps = render_sweeps(workload, groups)
+        if sweeps:
+            lines += sweeps
         for params in _sorted_params(groups):
-            lines.append("**%s**\n" % params)
-            lines.append("| machine | session | backend | space | format | p50 ms | p99 ms | max ms "
-                         "| energy mJ | error | file |")
-            lines.append("|---|---|---|---|---|---|---|---|---|---|---|")
-            rows = sorted(by_workload[workload][params], key=lambda x: (
-                x[1]["hardware_id"], x[1]["_session"], x[1]["conditions"].get("backend") or "",
-                x[1]["conditions"].get("memory_space") or "", x[1]["variant"], x[0]))
-            for rel, r in rows:
-                c, lat, prec = r["conditions"], r.get("latency") or {}, r.get("precision") or {}
-                lines.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s | [json](%s) |" % (
-                    r["hardware_id"], r["_session"], c.get("backend") or "–",
-                    c.get("memory_space") or "–", r["variant"], _num(lat.get("p50_ms")),
-                    _num(lat.get("p99_ms")), _num(lat.get("max_ms")), _energy(r),
-                    _num(prec.get("max_rel_error"), 2),
-                    "%s/blob/main/results/%s" % (REPO, rel.replace(os.sep, "/"))))
-            lines.append("")
+            lines.append("### %s\n" % params)
+            lines += render_bars(workload, params, groups[params])
     return "\n".join(lines)
+
+
+INDEX_FIELDS = ("workload", "machine", "session", "backend", "memory_space", "format")
+INDEX_TAIL = ("p50_ms", "p99_ms", "max_ms", "mean_ms", "updates", "energy_mj", "power_w", "idle_w",
+              "power_source", "power_scope", "max_rel_error", "max_abs_error", "commit", "mtl5",
+              "file")
+
+
+def index_rows(results):
+    """One flat row per result file, sorted: the index's and the data page's rows."""
+    rows = []
+    for rel, r in results:
+        c, lat = r["conditions"], r.get("latency") or {}
+        p, prec, rep = r.get("power") or {}, r.get("precision") or {}, r.get("reproducibility") or {}
+        row = {"workload": r["model_id"], "machine": r["hardware_id"], "session": r["_session"],
+               "backend": c.get("backend"), "memory_space": c.get("memory_space"),
+               "format": r["variant"], "parameters": dict(c.get("parameters") or {}),
+               "p50_ms": lat.get("p50_ms"), "p99_ms": lat.get("p99_ms"), "max_ms": lat.get("max_ms"),
+               "mean_ms": lat.get("mean_ms"), "updates": c.get("test_iterations"),
+               "energy_mj": p.get("energy_per_inference_mj"), "power_w": p.get("mean_watts"),
+               "idle_w": p.get("idle_watts"), "power_source": p.get("source"),
+               "power_scope": p.get("scope"), "max_rel_error": prec.get("max_rel_error"),
+               "max_abs_error": prec.get("max_abs_error"), "commit": rep.get("commit"),
+               "mtl5": (rep.get("dependencies") or {}).get("mtl5"),
+               "file": rel.replace(os.sep, "/")}
+        rows.append(row)
+    rows.sort(key=lambda x: (x["workload"], _param_key(x["parameters"]), x["machine"], x["session"],
+                             x["backend"] or "", x["memory_space"] or "", x["format"], x["file"]))
+    return rows
+
+
+def _param_names(rows):
+    return sorted({k for r in rows for k in r["parameters"]})
+
+
+def render_index_csv(rows):
+    import csv
+    import io
+    names = _param_names(rows)
+    buf = io.StringIO()
+    w = csv.writer(buf, lineterminator="\n")
+    w.writerow(list(INDEX_FIELDS) + names + list(INDEX_TAIL))
+    for r in rows:
+        w.writerow([r[k] if r[k] is not None else "" for k in INDEX_FIELDS]
+                   + [r["parameters"].get(n, "") for n in names]
+                   + ["" if r[k] is None else repr(r[k]) if isinstance(r[k], float) else r[k]
+                      for k in INDEX_TAIL])
+    return buf.getvalue()
+
+
+def render_index_json(rows):
+    return json.dumps({"repository": REPO, "fields": list(INDEX_FIELDS) + ["parameters"]
+                       + list(INDEX_TAIL), "rows": rows}, indent=1, sort_keys=False) + "\n"
+
+
+def render_data(results):
+    """The data page: every row, in a table the reader filters and sorts."""
+    rows = index_rows(results)
+    names = _param_names(rows)
+    lines = [DATA_HEADER.format(repo=REPO)]
+    if not rows:
+        lines.append("No sessions have been published yet.\n")
+        return "\n".join(lines)
+    payload = json.dumps({"repo": REPO, "params": names, "rows": rows}, separators=(",", ":"))
+    payload = payload.replace("</", "<\\/")   # never closes the script element
+    lines.append('<div id="eaw-data-table"></div>\n')
+    lines.append('<noscript>The table needs JavaScript. The same rows are in '
+                 '<a href="%s/blob/main/results/index.csv">results/index.csv</a>.</noscript>\n' % REPO)
+    lines.append('<script type="application/json" id="eaw-data">%s</script>\n' % payload)
+    lines.append("<script>\n%s</script>\n" % DATA_TABLE_JS)
+    lines.append(DATA_FOOTER.format(repo=REPO))
+    return "\n".join(lines)
+
+
+# The data page's table: filters, a search box, sortable columns. Built with
+# textContent only, from the JSON in the page.
+DATA_TABLE_JS = r"""(function () {
+  var data = JSON.parse(document.getElementById('eaw-data').textContent);
+  var root = document.getElementById('eaw-data-table');
+  var rows = data.rows;
+  var cols = [
+    {k: 'workload', h: 'workload'}, {k: 'machine', h: 'machine'}, {k: 'session', h: 'session'},
+    {k: 'backend', h: 'backend'}, {k: 'memory_space', h: 'space'}, {k: 'format', h: 'format'}
+  ];
+  data.params.forEach(function (p) { cols.push({k: p, h: p, param: true, num: true}); });
+  cols = cols.concat([
+    {k: 'p50_ms', h: 'p50 ms', num: true}, {k: 'p99_ms', h: 'p99 ms', num: true},
+    {k: 'max_ms', h: 'max ms', num: true}, {k: 'energy_mj', h: 'energy mJ', num: true},
+    {k: 'power_scope', h: 'power scope'}, {k: 'max_rel_error', h: 'rel. error', num: true},
+    {k: 'file', h: 'file', link: true}
+  ]);
+  function val(r, c) { return c.param ? r.parameters[c.k] : r[c.k]; }
+  function fmt(v, c) {
+    if (v === null || v === undefined || v === '') return '–';
+    if (c.num && typeof v === 'number' && !c.param) {
+      if (v === 0) return '0';
+      var a = Math.abs(v);
+      return (a >= 1e4 || a < 1e-3) ? v.toExponential(2) : String(Number(v.toPrecision(3)));
+    }
+    return String(v);
+  }
+  var filters = {}, query = '', sortCol = null, sortDir = 1;
+  var bar = document.createElement('div');
+  bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:end;margin:1rem 0';
+  ['workload', 'machine', 'backend', 'memory_space', 'format', 'session'].forEach(function (k) {
+    var label = document.createElement('label');
+    label.style.cssText = 'display:flex;flex-direction:column;font-size:.8rem';
+    label.appendChild(document.createTextNode(k === 'memory_space' ? 'space' : k));
+    var sel = document.createElement('select');
+    var all = document.createElement('option'); all.value = ''; all.textContent = 'all';
+    sel.appendChild(all);
+    Array.from(new Set(rows.map(function (r) { return r[k]; }))).sort().forEach(function (v) {
+      var o = document.createElement('option'); o.value = v; o.textContent = v; sel.appendChild(o);
+    });
+    sel.addEventListener('change', function () { filters[k] = sel.value; draw(); });
+    label.appendChild(sel); bar.appendChild(label);
+  });
+  var search = document.createElement('input');
+  search.type = 'search'; search.placeholder = 'search'; search.setAttribute('aria-label', 'search the rows');
+  search.addEventListener('input', function () { query = search.value.toLowerCase(); draw(); });
+  bar.appendChild(search);
+  var count = document.createElement('span'); count.style.fontSize = '.8rem'; bar.appendChild(count);
+  root.appendChild(bar);
+  var wrap = document.createElement('div'); wrap.style.overflowX = 'auto';
+  var table = document.createElement('table');
+  table.style.cssText = 'font-size:.8rem;white-space:nowrap;margin:0';
+  var thead = document.createElement('thead'), tr = document.createElement('tr');
+  cols.forEach(function (c) {
+    var th = document.createElement('th'); th.scope = 'col'; th.style.padding = '.25rem .6rem';
+    var b = document.createElement('button'); b.type = 'button'; b.textContent = c.h;
+    b.style.cssText = 'all:unset;cursor:pointer;font-weight:600;white-space:nowrap';
+    b.addEventListener('click', function () {
+      sortDir = sortCol === c ? -sortDir : 1; sortCol = c; draw();
+    });
+    th.appendChild(b); tr.appendChild(th); c.th = th;
+  });
+  thead.appendChild(tr); table.appendChild(thead);
+  var tbody = document.createElement('tbody'); table.appendChild(tbody);
+  wrap.appendChild(table); root.appendChild(wrap);
+  function draw() {
+    var shown = rows.filter(function (r) {
+      for (var k in filters) if (filters[k] && String(r[k]) !== filters[k]) return false;
+      if (!query) return true;
+      return cols.some(function (c) { return String(val(r, c)).toLowerCase().indexOf(query) >= 0; });
+    });
+    if (sortCol) {
+      shown = shown.slice().sort(function (a, b) {
+        var x = val(a, sortCol), y = val(b, sortCol);
+        if (x === null || x === undefined) return 1;
+        if (y === null || y === undefined) return -1;
+        return (sortCol.num ? x - y : String(x).localeCompare(String(y))) * sortDir;
+      });
+    }
+    cols.forEach(function (c) {
+      c.th.setAttribute('aria-sort', c === sortCol ? (sortDir > 0 ? 'ascending' : 'descending') : 'none');
+    });
+    tbody.textContent = '';
+    shown.forEach(function (r) {
+      var tr = document.createElement('tr');
+      cols.forEach(function (c) {
+        var td = document.createElement('td');
+        td.style.padding = '.25rem .6rem';
+        if (c.num) td.style.textAlign = 'right';
+        if (c.link) {
+          var a = document.createElement('a'); a.href = data.repo + '/blob/main/results/' + r.file;
+          a.textContent = 'json'; a.title = r.file; td.appendChild(a);
+        } else {
+          td.textContent = fmt(val(r, c), c);
+        }
+        tr.appendChild(td);
+      });
+      tbody.appendChild(tr);
+    });
+    count.textContent = shown.length + ' of ' + rows.length + ' results';
+  }
+  draw();
+})();
+"""
+
+
+def outputs(results, page, data_page, index_dir):
+    """{path: text} for every file the script writes."""
+    rows = index_rows(results)
+    return {page: render(results), data_page: render_data(results),
+            os.path.join(index_dir, INDEX_NAMES[0]): render_index_csv(rows),
+            os.path.join(index_dir, INDEX_NAMES[1]): render_index_json(rows)}
 
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     ap.add_argument("--check", action="store_true",
-                    help="fail if a result is invalid or the page is not up to date")
+                    help="fail if a result is invalid or an output is not up to date")
     ap.add_argument("--results", default=RESULTS)
     ap.add_argument("--page", default=PAGE)
+    ap.add_argument("--data-page", help="default: data.md beside --page")
+    ap.add_argument("--index-dir", help="default: the --results folder")
     args = ap.parse_args(argv)
+    data_page = args.data_page or os.path.join(os.path.dirname(args.page), DATA_PAGE_NAME)
+    index_dir = args.index_dir or args.results
     try:
         results = load(args.results)
     except ValueError as e:
         print("results_page: %s" % e, file=sys.stderr)
         return 1
-    text = render(results)
+    files = outputs(results, args.page, data_page, index_dir)
     if args.check:
-        try:
-            with open(args.page, encoding="utf-8") as f:
-                current = f.read()
-        except OSError:
-            current = None
-        if current != text:
-            print("results_page: %s is not up to date; run python3 scripts/results_page.py"
-                  % os.path.relpath(args.page, ROOT), file=sys.stderr)
+        stale = []
+        for path, text in files.items():
+            try:
+                with open(path, encoding="utf-8", newline="") as f:
+                    current = f.read()
+            except OSError:
+                current = None
+            if current != text:
+                stale.append(os.path.relpath(path, ROOT))
+        if stale:
+            print("results_page: not up to date: %s; run python3 scripts/results_page.py"
+                  % ", ".join(stale), file=sys.stderr)
             return 1
-        print("results_page: %d results, page up to date" % len(results))
+        print("results_page: %d results, pages and index up to date" % len(results))
         return 0
-    if os.path.dirname(args.page):
-        os.makedirs(os.path.dirname(args.page), exist_ok=True)
-    with open(args.page, "w", encoding="utf-8") as f:
-        f.write(text)
-    print("results_page: %d results -> %s" % (len(results), os.path.relpath(args.page, ROOT)))
+    for path, text in files.items():
+        if os.path.dirname(path):
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w", encoding="utf-8", newline="") as f:
+            f.write(text)
+    print("results_page: %d results -> %s" % (
+        len(results), ", ".join(os.path.relpath(p, ROOT) for p in files)))
     return 0
 
 
