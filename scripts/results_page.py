@@ -36,7 +36,7 @@ REPO = "https://github.com/branes-ai/embodied-ai-workloads"
 
 HEADER = """# Results
 
-The charts below come from the result files under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` draws them, and CI fails if a chart and the files disagree. Every number, with energy, error and the run's file, is on the [data page](data.md).
+The charts below come from the result files under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` draws them, and CI fails if a chart and the files disagree. Every number, with energy, error and the run's file, is on the [data page]({data_link}).
 
 - **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs. The bar charts show the median (p50), the 99th percentile and the worst update (max); the sweep charts show the median. Both use logarithmic axes, since one chart spans two or three decades.
 - **Like with like:** a bar chart holds one workload, one size and one number format, with every machine, backend and memory space from its newest session. A sweep chart holds one workload and number format, one panel per machine.
@@ -47,7 +47,7 @@ How to run and publish a session: [Running the workloads](../getting-started/run
 
 DATA_HEADER = """# Results data
 
-Every result of every session, one row per result file. Filter with the menus and the search box, and sort by clicking a column's header; the table scrolls sideways. The charts are on the [results page](README.md).
+Every result of every session, one row per result file. Filter with the menus and the search box, and sort by clicking a column's header; the table scrolls sideways. The charts are on the [results page]({page_link}).
 """
 
 DATA_FOOTER = """## For tools and language models
@@ -189,27 +189,35 @@ def render_sweeps(workload, groups):
             best[k] = r
     lines = []
     for fmt in sorted({k[0] for k in best}):
-        panels = {}
-        for (f, hw, backend, space, xv), r in sorted(best.items(), key=lambda kv: kv[0][:4] + (kv[0][4],)):
-            if f != fmt:
-                continue
-            machine = MACHINES.get(hw, hw)
-            # One panel per machine: its CPU line and its device backend's lines.
-            p = panels.setdefault(hw, [machine, "cpu", {}])
+        # One panel per machine and device backend, each with the machine's CPU line; a
+        # machine with no device backend gets one panel, its CPU line alone.
+        mine = {k: r for k, r in best.items() if k[0] == fmt}
+        backends = defaultdict(set)
+        for (_, hw, backend, _, _) in mine:
             if backend != "cpu":
-                p[1] = backend
+                backends[hw].add(backend)
+        panels = {}
+        for (_, hw, backend, space, xv), r in sorted(mine.items()):
+            machine = MACHINES.get(hw, hw)
             tip = "%s · %s · %s, %s = %g (%s)" % (machine, backend, space, key, xv, fmt)
-            p[2].setdefault(space, []).append((xv, r.get("latency") or {}, tip))
+            point = (xv, r.get("latency") or {}, tip)
+            if backend == "cpu":
+                targets = sorted(backends[hw]) or ["cpu"]
+            else:
+                targets = [backend]
+            for b in targets:
+                p = panels.setdefault((hw, b), [machine, b, {}])
+                p[2].setdefault(space, []).append(point)
         svg = charts.sweep_chart("%s, %s: latency against %s" % (workload, fmt, key), key,
-                                 [tuple(panels[hw]) for hw in sorted(panels)], BUDGETS.get(workload))
+                                 [tuple(panels[k]) for k in sorted(panels)], BUDGETS.get(workload))
         if svg:
             lines += [svg, ""]
     return lines
 
 
-def render(results):
-    """The results page: charts only."""
-    lines = [HEADER.format(repo=REPO)]
+def render(results, data_link="data.md"):
+    """The results page: charts only. data_link: the data page, relative to this one."""
+    lines = [HEADER.format(repo=REPO, data_link=data_link)]
     if not results:
         lines.append("No sessions have been published yet.\n")
         return "\n".join(lines)
@@ -264,6 +272,13 @@ def _param_names(rows):
     return sorted({k for r in rows for k in r["parameters"]})
 
 
+def _numeric_params(rows):
+    """The parameters every row that has them gives as a number: sorted as numbers."""
+    return [k for k in _param_names(rows)
+            if all(isinstance(r["parameters"][k], (int, float)) and not isinstance(r["parameters"][k], bool)
+                   for r in rows if k in r["parameters"])]
+
+
 def render_index_csv(rows):
     import csv
     import io
@@ -284,15 +299,17 @@ def render_index_json(rows):
                        + list(INDEX_TAIL), "rows": rows}, indent=1, sort_keys=False) + "\n"
 
 
-def render_data(results):
-    """The data page: every row, in a table the reader filters and sorts."""
+def render_data(results, page_link="README.md"):
+    """The data page: every row, in a table the reader filters and sorts. page_link: the
+    results page, relative to this one."""
     rows = index_rows(results)
     names = _param_names(rows)
-    lines = [DATA_HEADER.format(repo=REPO)]
+    lines = [DATA_HEADER.format(repo=REPO, page_link=page_link)]
     if not rows:
         lines.append("No sessions have been published yet.\n")
         return "\n".join(lines)
-    payload = json.dumps({"repo": REPO, "params": names, "rows": rows}, separators=(",", ":"))
+    payload = json.dumps({"repo": REPO, "params": names, "numeric": _numeric_params(rows),
+                          "rows": rows}, separators=(",", ":"))
     payload = payload.replace("</", "<\\/")   # never closes the script element
     lines.append('<div id="eaw-data-table"></div>\n')
     lines.append('<noscript>The table needs JavaScript. The same rows are in '
@@ -313,7 +330,9 @@ DATA_TABLE_JS = r"""(function () {
     {k: 'workload', h: 'workload'}, {k: 'machine', h: 'machine'}, {k: 'session', h: 'session'},
     {k: 'backend', h: 'backend'}, {k: 'memory_space', h: 'space'}, {k: 'format', h: 'format'}
   ];
-  data.params.forEach(function (p) { cols.push({k: p, h: p, param: true, num: true}); });
+  data.params.forEach(function (p) {
+    cols.push({k: p, h: p, param: true, num: data.numeric.indexOf(p) >= 0});
+  });
   cols = cols.concat([
     {k: 'p50_ms', h: 'p50 ms', num: true}, {k: 'p99_ms', h: 'p99 ms', num: true},
     {k: 'max_ms', h: 'max ms', num: true}, {k: 'energy_mj', h: 'energy mJ', num: true},
@@ -323,7 +342,7 @@ DATA_TABLE_JS = r"""(function () {
   function val(r, c) { return c.param ? r.parameters[c.k] : r[c.k]; }
   function fmt(v, c) {
     if (v === null || v === undefined || v === '') return '–';
-    if (c.num && typeof v === 'number' && !c.param) {
+    if (c.num && typeof v === 'number' && !c.param) {  // latency, energy, error: 3 digits
       if (v === 0) return '0';
       var a = Math.abs(v);
       return (a >= 1e4 || a < 1e-3) ? v.toExponential(2) : String(Number(v.toPrecision(3)));
@@ -412,7 +431,12 @@ DATA_TABLE_JS = r"""(function () {
 def outputs(results, page, data_page, index_dir):
     """{path: text} for every file the script writes."""
     rows = index_rows(results)
-    return {page: render(results), data_page: render_data(results),
+
+    def link(src, dst):
+        return os.path.relpath(os.path.abspath(dst), os.path.dirname(os.path.abspath(src))).replace(os.sep, "/")
+
+    return {page: render(results, link(page, data_page)),
+            data_page: render_data(results, link(data_page, page)),
             os.path.join(index_dir, INDEX_NAMES[0]): render_index_csv(rows),
             os.path.join(index_dir, INDEX_NAMES[1]): render_index_json(rows)}
 

@@ -451,3 +451,32 @@ def test_machines_label_segments_with_spacers_between():
     assert len(spacers) == 1                        # one hairline, between the two segments
     rows = [float(y) for y in re.findall(r'<path class="s1 bar" d="M[\d.]+ ([\d.]+)', svg)]
     assert rows[0] < rows[1] < float(spacers[0]) < rows[2]
+
+
+def test_a_machine_with_two_device_backends_gets_a_panel_each(tmp_path):
+    for k in (1, 2, 4):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k, "device", "cuda", 3.0))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k, "device", "vulkan", 5.0))
+    text = results_page.render(results_page.load(str(tmp_path)))
+    assert ">i7-12700K · cuda</text>" in text and ">i7-12700K · vulkan</text>" in text
+    assert text.count('class="line l1"') == 2 and text.count('class="line l2"') == 2
+
+
+def test_the_pages_link_to_each_other_where_they_are_written(tmp_path):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    page, data = tmp_path / "a" / "charts.md", tmp_path / "b" / "rows.md"
+    assert results_page.main(["--results", str(res), "--page", str(page),
+                              "--data-page", str(data)]) == 0
+    assert "](../b/rows.md)" in page.read_text() and "](../a/charts.md)" in data.read_text()
+
+
+def test_text_parameters_sort_as_text(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["conditions"]["parameters"] = {"n": 128, "mode": "zeta"}
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    rows = results_page.index_rows(results_page.load(str(tmp_path)))
+    assert results_page._numeric_params(rows) == ["n"]   # mode sorts as text, n as a number
+    text = results_page.render_data(results_page.load(str(tmp_path)))
+    assert '"numeric":["n"]' in text
