@@ -30,9 +30,20 @@ These are **operator-level workloads**, sized as embodied AI uses them: batch si
 | graphs (private) | Models how a network maps onto hardware. Its workload-level validation compares its predictions with the measurements here. |
 | [mission-capability](https://github.com/branes-ai/mission-capability) | Mission capability cards. A measured latency distribution from here can be one input to a card. |
 
+## Layout
+
+| Folder | Contents |
+|---|---|
+| [`runner/`](runner) | the C++ runner every workload uses: warm-up, timing, the memory spaces, the result JSON |
+| [`workloads/`](workloads) | one folder per workload, each building `eaw-<workload>` |
+| [`power/`](power) | power sampling, and `run.py`, which runs a workload and saves its result |
+| [`results/`](results) | published results, one folder per machine and session |
+| [`scripts/`](scripts) | `results_page.py`, which validates the results and writes the results page |
+| [`docs/`](docs) | the documentation site, the [plan](docs/plan/workload-suite/README.md), and [how to run the workloads](docs/getting-started/running.md) |
+
 ## Status
 
-New. The plan and the documentation will be in [`docs/`](docs).
+Phase 0, the harness ([#3](https://github.com/branes-ai/embodied-ai-workloads/issues/3)): one workload, `eaw-gemm`, to prove the pipeline from a run to the published page. The [plan](docs/plan/workload-suite/README.md) lists the phases.
 
 ## License
 

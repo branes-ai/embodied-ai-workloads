@@ -1,0 +1,81 @@
+# Running the workloads
+
+How to build the workloads, run one, measure its energy, and publish a session of results.
+
+## Build
+
+The workloads are C++20, built with CMake 3.22 or newer. MTL5 comes in through `FetchContent` at the commit `CMakeLists.txt` pins (`EAW_MTL5_COMMIT`), so every result names the MTL5 it measured.
+
+```bash
+cmake --preset gcc            # or clang; Release, in build/gcc
+cmake --build build/gcc -j4
+```
+
+A device backend is one of MTL5's own options, set at configure time: `-DMTL5_WITH_CUDA=ON`, `-DMTL5_WITH_METAL=ON`, `-DMTL5_WITH_VULKAN=ON` or `-DMTL5_WITH_HIP=ON`. Add `-DMTL5_WITH_BLAS=ON` to run the host path on the system BLAS. A build with a device backend can run every memory space; one without runs only `host`.
+
+The Python side (power sampling, validation and the results page) needs Python 3.10 or newer and the result format:
+
+```bash
+python3 -m pip install -r requirements.txt
+```
+
+## Run one workload
+
+Each workload is one executable, `eaw-<workload>`, that writes one result to standard output:
+
+```bash
+build/gcc/workloads/gemm/eaw-gemm --machine intel_core_i7_12700k --n 256 --format f64 --space host
+```
+
+| Option | Meaning |
+|---|---|
+| `--machine ID` | the hardware id: the embodied-ai-schemas catalog id where the machine has one, such as `intel_core_i7_12700k` or `nvidia_jetson_orin_nano_8gb` |
+| `--format` | the number format: `f32` or `f64` for now |
+| `--space` | `host`, `device`, `shared` or `copy` (see below) |
+| `--warmup W` | untimed updates first (100) |
+| `--updates U` | timed updates (1000) |
+| `--duration S` | time updates for S seconds instead, for an energy measurement |
+| `--rate HZ` | pace the updates to a loop rate; the result counts the deadlines missed |
+| `--out FILE` | write the result there instead of standard output |
+
+Each workload adds its own size options; `eaw-gemm` has `--n`.
+
+The memory spaces are those of MTL5's `mtl5_bench`. Each one says what the time includes:
+
+| Space | Operands | What is timed |
+|---|---|---|
+| `host` | host memory | the host path |
+| `device` | device memory | the device operation only |
+| `shared` | shared (managed) memory | the device operation, with any page migration |
+| `copy` | host memory | copy to the device, the operation, and copy back |
+
+## Measure energy and save the result
+
+`power/run.py` runs a workload, samples the machine's power, completes the result, validates it and saves it under `results/<machine>/<session>/`:
+
+```bash
+python3 power/run.py --machine nvidia_jetson_orin_nano_8gb --session 2026-12-12 --power jetson \
+    -- build/gcc/workloads/gemm/eaw-gemm --n 256 --duration 20
+```
+
+It measures the idle power first (`--idle`, 10 s), then samples throughout the run. The workload prints a marker before and after its timed updates, and only the samples between them count. The energy per update is the mean power over that window, minus the idle power, times the window, divided by the number of updates. One update usually takes far less than the monitors' sampling period, so energy needs a long run: use `--duration` with 10 s or more. With fewer than 10 samples in the window, no power is recorded, and the result's notes say why.
+
+| `--power` | Machine | What it measures | Access |
+|---|---|---|---|
+| `jetson` | Jetson | the INA3221 monitors; the module's input rail (`VDD_IN`) is the total | any user |
+| `rapl` | Intel x86 | the CPU package only, not the board | root (`energy_uj` is root-only on recent kernels) |
+| `file:PATH[:SCALE]` | any | a sysfs file that reports power, scaled to watts (default 1e-6) | depends on the file |
+| `none` | any | nothing; latency and precision only | |
+
+It also records the OS, the CPU governor, the power mode (`nvpmodel` on a Jetson, or `--power-mode`) and this repository's commit, with `-dirty` when the tree has uncommitted changes. Publish only results from a clean tree.
+
+## Publish a session
+
+A session is one machine's runs, at one commit of this repository and of MTL5.
+
+1. Run the workloads on the machine with `power/run.py --session <date>[-label]`. Lab machines are run by hand, not on a schedule, since they are powered on for the session.
+2. Regenerate the page: `python3 scripts/results_page.py`.
+3. Open a pull request with the new `results/<machine>/<session>/` folder and `docs/results/README.md`. CI validates every result against embodied_schemas, checks that each file's `hardware_id` is its machine folder, and checks that the page matches the files.
+4. On merge, the site redeploys with the new results.
+
+The results are on the [Results](../results/README.md) page.
