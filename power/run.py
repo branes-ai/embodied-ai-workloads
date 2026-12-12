@@ -1,0 +1,222 @@
+#!/usr/bin/env python3
+"""Run one workload, sample its power, complete its result and save it.
+
+    python3 power/run.py --machine nvidia_jetson_orin_nano_8gb --session 2026-12-12 \\
+        --power jetson -- build/gcc/workloads/gemm/eaw-gemm --n 256 --duration 20
+
+The workload binary (everything after --) writes an embodied_schemas
+BenchmarkResult to stdout, and marks its timed updates on stderr with
+"eaw: timed begin" and "eaw: timed end". This script:
+
+1. measures the idle power for --idle seconds, when there is a power backend;
+2. runs the binary, sampling power throughout, and takes the samples between
+   the two markers;
+3. adds the power: mean and peak over the timed window, the idle power, and
+   the energy per update, (mean - idle) x window / updates;
+4. adds what only the machine knows: the OS, the CPU governor, the power mode
+   and this repository's commit;
+5. validates the result against embodied_schemas and writes it to
+   results/<machine>/<session>/.
+
+One update of most workloads takes far less than the monitors' sampling
+period, so the energy per update is only meaningful over a long window: use
+--duration (seconds) on the binary, and --rate for a paced run at the
+workload's loop rate.
+"""
+
+import argparse
+import json
+import os
+import platform
+import re
+import subprocess
+import sys
+import threading
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(HERE)
+sys.path.insert(0, HERE)
+
+import power  # noqa: E402
+
+REPOSITORY = "https://github.com/branes-ai/embodied-ai-workloads"
+MIN_SAMPLES = 10
+
+
+def _quiet(cmd):
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=10).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ""
+
+
+def _read(path):
+    try:
+        with open(path) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def repo_commit():
+    """This repository's commit, with -dirty when the tree has changes."""
+    sha = _quiet(["git", "-C", ROOT, "rev-parse", "HEAD"])
+    if not sha:
+        return None
+    dirty = _quiet(["git", "-C", ROOT, "status", "--porcelain", "--untracked-files=no"])
+    return sha + ("-dirty" if dirty else "")
+
+
+def os_version():
+    if platform.system() == "Darwin":
+        return "macOS %s" % platform.mac_ver()[0]
+    pretty = None
+    text = _read("/etc/os-release") or ""
+    m = re.search(r'^PRETTY_NAME="?([^"\n]*)"?', text, re.M)
+    if m:
+        pretty = m.group(1)
+    return "%s, %s %s" % (pretty or platform.system(), platform.system(), platform.release())
+
+
+def cpu_governor():
+    return _read("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+
+
+def jetson_power_mode():
+    """The nvpmodel mode's name, as `nvpmodel -q` prints it, or None."""
+    out = _quiet(["nvpmodel", "-q"])
+    m = re.search(r"NV Power Mode:\s*(\S+)", out)
+    return m.group(1) if m else None
+
+
+def safe_name(result):
+    """A file name for a result: its id, without the machine and the slashes."""
+    c = result["conditions"]
+    params = "_".join("%s%s" % (k, v) for k, v in sorted((c.get("parameters") or {}).items()))
+    stamp = result["timestamp"].replace("-", "").replace(":", "")
+    parts = [result["model_id"], c.get("backend"), c.get("memory_space"), result["variant"], params,
+             stamp]
+    return re.sub(r"[^A-Za-z0-9_.=-]", "-", "_".join(p for p in parts if p)) + ".json"
+
+
+def energy_per_update_mj(mean_w, idle_w, window_s, updates):
+    """(mean - idle) x window / updates, in millijoules; mean x ... without idle."""
+    if updates <= 0 or window_s <= 0:
+        return None
+    above = mean_w - (idle_w or 0.0)
+    return above * window_s / updates * 1e3
+
+
+def add_power(result, be, samples, idle, window_s):
+    """Fill result["power"] from the window's samples; return a note on what was done."""
+    updates = result["conditions"]["test_iterations"]
+    if len(samples) < MIN_SAMPLES:
+        return ("power not recorded: %d samples in the %.3f s timed window (need %d); "
+                "run longer with --duration" % (len(samples), window_s, MIN_SAMPLES))
+    mean_w = sum(samples) / len(samples)
+    idle_w = idle["mean_w"] if idle else None
+    result["power"] = {
+        "mean_watts": mean_w,
+        "peak_watts": max(samples),
+        "idle_watts": idle_w,
+        "energy_per_inference_mj": energy_per_update_mj(mean_w, idle_w, window_s, updates),
+        "source": be.source,
+        "scope": be.scope,
+        "rail": be.total_rail if be.scope == "rail" else None,
+        "idle_subtracted": idle_w is not None,
+    }
+    note = "power: %d samples of %s (%s) over %.3f s" % (len(samples), be.name, be.total_rail,
+                                                        window_s)
+    if be.name == "file":
+        note += ", read from %s" % be.path
+    return note
+
+
+def run_workload(cmd, sampler):
+    """Run cmd; return (stdout, perf_counter of the begin and end markers)."""
+    marks = {}
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    out = []
+    reader = threading.Thread(target=lambda: out.append(proc.stdout.read()), daemon=True)
+    reader.start()
+    for line in proc.stderr:
+        t = time.perf_counter()
+        if line.startswith("eaw: timed begin"):
+            marks["begin"] = t
+        elif line.startswith("eaw: timed end"):
+            marks["end"] = t
+        else:
+            sys.stderr.write(line)
+    proc.wait()
+    reader.join()
+    if proc.returncode != 0:
+        raise SystemExit("workload failed (exit %d): %s" % (proc.returncode, " ".join(cmd)))
+    if "begin" not in marks or "end" not in marks:
+        raise SystemExit("the workload printed no timed begin/end markers")
+    return "".join(out), marks["begin"], marks["end"]
+
+
+def validate(result):
+    """Validate against embodied_schemas.BenchmarkResult; raise on an invalid result."""
+    from embodied_schemas import BenchmarkResult
+
+    BenchmarkResult.model_validate(result)
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    ap.add_argument("--machine", required=True,
+                    help="hardware id (embodied_schemas catalog id where there is one)")
+    ap.add_argument("--session", required=True, help="session folder name, e.g. 2026-12-12")
+    ap.add_argument("--power", default="none", help="jetson, rapl, file:PATH[:SCALE] or none")
+    ap.add_argument("--idle", type=float, default=10.0, help="idle measurement, seconds")
+    ap.add_argument("--rate", type=float, default=50.0, help="power sampling rate, Hz")
+    ap.add_argument("--power-mode", help="power mode label (default: nvpmodel's, on a Jetson)")
+    ap.add_argument("--results", default=os.path.join(ROOT, "results"), help="results folder")
+    ap.add_argument("--no-validate", action="store_true",
+                    help="skip validation (no embodied_schemas on this machine)")
+    ap.add_argument("cmd", nargs=argparse.REMAINDER, help="-- the workload command")
+    args = ap.parse_args(argv)
+    cmd = args.cmd[1:] if args.cmd[:1] == ["--"] else args.cmd
+    if not cmd:
+        ap.error("give the workload command after --")
+    cmd = cmd + ["--machine", args.machine]
+
+    be = power.backend(args.power)
+    idle = power.measure_idle(be, args.idle, args.rate)
+    sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
+    try:
+        stdout, t0, t1 = run_workload(cmd, sampler)
+    finally:
+        if sampler:
+            sampler.stop()
+    result = json.loads(stdout)
+
+    notes = [result.get("notes")] if result.get("notes") else []
+    if sampler:
+        notes.append(add_power(result, be, sampler.window(t0, t1), idle, t1 - t0))
+    result["notes"] = "; ".join(notes) or None
+
+    cond = result["conditions"]
+    cond["os_version"] = os_version()
+    cond["cpu_governor"] = cpu_governor()
+    cond["power_mode"] = args.power_mode or jetson_power_mode()
+    rep = result.setdefault("reproducibility", {})
+    rep["commit"] = repo_commit()
+    rep["repository"] = REPOSITORY
+
+    if not args.no_validate:
+        validate(result)
+    folder = os.path.join(args.results, args.machine, args.session)
+    os.makedirs(folder, exist_ok=True)
+    path = os.path.join(folder, safe_name(result))
+    with open(path, "w") as f:
+        json.dump(result, f, indent=2)
+        f.write("\n")
+    print(path)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

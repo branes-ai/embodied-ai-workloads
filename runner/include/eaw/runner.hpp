@@ -1,0 +1,258 @@
+#pragma once
+// The timing loop and the result: what every workload shares.
+//
+// A workload builds its problem, then calls run() with one update. run() warms
+// up, then times updates one by one, either a fixed number of them or for a
+// fixed duration, optionally paced to a loop rate. It writes "eaw: timed begin"
+// and "eaw: timed end" to stderr around the timed updates, so power/run.py can
+// take the power samples of exactly that window.
+//
+// result() then writes an embodied_schemas BenchmarkResult (embodied-ai-schemas
+// 0.39.0) as JSON. power/run.py adds what only the machine knows: the power,
+// the OS, the governor, the power mode and this repository's commit.
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstddef>
+#include <cstdio>
+#include <ctime>
+#include <fstream>
+#include <functional>
+#include <iostream>
+#include <limits>
+#include <numeric>
+#include <stdexcept>
+#include <string>
+#include <thread>
+#include <utility>
+#include <vector>
+
+#include <eaw/json.hpp>
+#include <eaw/options.hpp>
+#include <eaw/space.hpp>
+
+#ifndef EAW_MTL5_COMMIT
+#define EAW_MTL5_COMMIT "unknown"
+#endif
+#ifndef EAW_CXX_FLAGS
+#define EAW_CXX_FLAGS ""
+#endif
+#ifndef EAW_COMPILER
+#define EAW_COMPILER "unknown"
+#endif
+#ifndef EAW_VERSION
+#define EAW_VERSION "0.0.0"
+#endif
+
+namespace eaw {
+
+/// How the timed updates are run.
+struct schedule {
+    long long warmup = 100;   ///< untimed updates first
+    long long updates = 1000; ///< timed updates, when duration_s is 0
+    double duration_s = 0.0;  ///< time updates for this long instead, if > 0
+    double rate_hz = 0.0;     ///< pace the updates to this loop rate, if > 0
+
+    static schedule from(options& o) {
+        schedule s;
+        s.warmup = o.integer("warmup", s.warmup);
+        s.updates = o.integer("updates", s.updates);
+        s.duration_s = o.real("duration", s.duration_s);
+        s.rate_hz = o.real("rate", s.rate_hz);
+        if (s.warmup < 0 || s.updates < 1 || s.duration_s < 0 || s.rate_hz < 0)
+            throw std::invalid_argument("--warmup >= 0, --updates >= 1, --duration and --rate >= 0");
+        return s;
+    }
+};
+
+/// The timed updates: each one's wall time, and the deadlines missed.
+struct timing {
+    std::vector<double> ms;      ///< per update, in milliseconds
+    double wall_s = 0.0;         ///< the whole timed window, pacing included
+    long long missed = 0;        ///< updates that overran their period (paced runs)
+};
+
+/// Warm up, then time updates per `s`. `update` runs one update, and returns
+/// only when its result is complete (device work included).
+inline timing run(const schedule& s, const std::function<void()>& update) {
+    using clock = std::chrono::steady_clock;
+    for (long long i = 0; i < s.warmup; ++i) update();
+
+    timing t;
+    if (s.duration_s <= 0) t.ms.reserve(static_cast<std::size_t>(s.updates));
+    const auto period = s.rate_hz > 0
+        ? std::chrono::duration_cast<clock::duration>(std::chrono::duration<double>(1.0 / s.rate_hz))
+        : clock::duration::zero();
+
+    std::cerr << "eaw: timed begin" << std::endl;
+    const auto start = clock::now();
+    auto next = start;
+    for (long long i = 0;; ++i) {
+        if (s.duration_s > 0) {
+            if (std::chrono::duration<double>(clock::now() - start).count() >= s.duration_s) break;
+        } else if (i >= s.updates) {
+            break;
+        }
+        if (s.rate_hz > 0) {
+            std::this_thread::sleep_until(next);
+            next += period;
+        }
+        const auto t0 = clock::now();
+        update();
+        const auto t1 = clock::now();
+        t.ms.push_back(std::chrono::duration<double, std::milli>(t1 - t0).count());
+        if (s.rate_hz > 0 && t1 > next) ++t.missed;
+    }
+    t.wall_s = std::chrono::duration<double>(clock::now() - start).count();
+    std::cerr << "eaw: timed end" << std::endl;
+    return t;
+}
+
+/// The p-th percentile (0..100) of sorted values, by linear interpolation
+/// between closest ranks (numpy's default).
+inline double percentile(const std::vector<double>& sorted, double p) {
+    if (sorted.empty()) return std::nan("");
+    const double r = p / 100.0 * static_cast<double>(sorted.size() - 1);
+    const auto lo = static_cast<std::size_t>(std::floor(r));
+    const auto hi = std::min(lo + 1, sorted.size() - 1);
+    return sorted[lo] + (r - static_cast<double>(lo)) * (sorted[hi] - sorted[lo]);
+}
+
+inline json::object latency_of(const timing& t) {
+    std::vector<double> v = t.ms;
+    std::sort(v.begin(), v.end());
+    const double n = static_cast<double>(v.size());
+    const double mean = std::accumulate(v.begin(), v.end(), 0.0) / n;
+    double ss = 0.0;
+    for (double x : v) ss += (x - mean) * (x - mean);
+    return {
+        {"mean_ms", mean},
+        {"std_ms", v.size() > 1 ? std::sqrt(ss / (n - 1)) : 0.0},
+        {"min_ms", v.front()},
+        {"max_ms", v.back()},
+        {"p50_ms", percentile(v, 50)},
+        {"p90_ms", percentile(v, 90)},
+        {"p95_ms", percentile(v, 95)},
+        {"p99_ms", percentile(v, 99)},
+    };
+}
+
+/// The error of a run against its higher-precision reference.
+struct precision {
+    std::string number_format;
+    std::string reference_format;
+    double max_abs_error = 0.0;
+    double max_rel_error = 0.0;
+    std::string norm;
+};
+
+/// The name of long double's format, for a reference computed in it.
+inline const char* long_double_format() {
+    switch (std::numeric_limits<long double>::digits) {
+    case 64:  return "f80";
+    case 113: return "f128";
+    case 106: return "double-double";
+    case 53:  return "f64";
+    default:  return "long double";
+    }
+}
+
+inline std::string utc_now() {
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#if defined(_WIN32)
+    gmtime_s(&tm, &t);
+#else
+    gmtime_r(&t, &tm);
+#endif
+    char buf[32];
+    std::strftime(buf, sizeof buf, "%Y-%m-%dT%H:%M:%SZ", &tm);
+    return buf;
+}
+
+/// Everything a result needs besides the timing.
+struct description {
+    std::string workload;     ///< BenchmarkResult.model_id: gemm, ekf15, ...
+    std::string machine;      ///< BenchmarkResult.hardware_id
+    std::string format;       ///< BenchmarkResult.variant: f32, f64, ...
+    space where = space::host;
+    json::object parameters;  ///< the workload's sizes, by name
+    std::vector<std::size_t> input_shape;
+    std::string command;
+};
+
+inline json::value result(const description& d, const schedule& s, const timing& t,
+                          const precision& p) {
+    const std::string ts = utc_now();
+    std::string id = d.workload + "/" + d.machine + "/" + backend_of(d.where) + "/" +
+                     to_string(d.where) + "/" + d.format;
+    for (const auto& [k, v] : d.parameters) {
+        std::string text = json::dump(v, 0);
+        text.pop_back();  // dump's newline
+        if (std::holds_alternative<std::string>(v.v)) text = text.substr(1, text.size() - 2);
+        id += "/" + k + "=" + text;
+    }
+    id += "/" + ts;
+
+    json::array shape;
+    for (auto n : d.input_shape) shape.emplace_back(n);
+
+    std::string notes = "timed " + std::to_string(t.ms.size()) + " updates in " +
+                        std::to_string(t.wall_s) + " s";
+    if (s.rate_hz > 0)
+        notes += ", paced at " + std::to_string(s.rate_hz) + " Hz, " + std::to_string(t.missed) +
+                 " deadlines missed";
+
+    json::object conditions{
+        {"batch_size", 1},
+        {"input_shape", shape.empty() ? json::value() : json::value(shape)},
+        {"warmup_iterations", s.warmup},
+        {"test_iterations", static_cast<long long>(t.ms.size())},
+        {"runtime_version", runtime_of(d.where)},
+        {"backend", backend_of(d.where)},
+        {"memory_space", to_string(d.where)},
+        {"parameters", d.parameters},
+        {"compiler", EAW_COMPILER},
+        {"compiler_flags", EAW_CXX_FLAGS},
+    };
+
+    json::object prec{
+        {"number_format", p.number_format},
+        {"reference_format", p.reference_format},
+        {"max_abs_error", p.max_abs_error},
+        {"max_rel_error", p.max_rel_error},
+        {"norm", p.norm},
+    };
+
+    return json::object{
+        {"id", id},
+        {"model_id", d.workload},
+        {"hardware_id", d.machine},
+        {"variant", d.format},
+        {"conditions", conditions},
+        {"latency", latency_of(t)},
+        {"precision", prec},
+        {"reproducibility", json::object{
+            {"script", d.command},
+            {"dependencies", json::object{{"mtl5", EAW_MTL5_COMMIT}}},
+        }},
+        {"timestamp", ts},
+        {"benchmark_version", EAW_VERSION},
+        {"notes", notes},
+    };
+}
+
+/// Write the result to --out, or to stdout.
+inline void emit(const json::value& r, const std::string& out) {
+    const std::string text = json::dump(r);
+    if (out.empty() || out == "-") {
+        std::cout << text;
+        return;
+    }
+    std::ofstream f(out);
+    if (!f) throw std::runtime_error("cannot write " + out);
+    f << text;
+}
+
+}  // namespace eaw

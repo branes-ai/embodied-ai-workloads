@@ -1,0 +1,49 @@
+cmake_minimum_required(VERSION 3.22...4.2)
+project(embodied_ai_workloads VERSION 0.1.0 LANGUAGES CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
+    set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
+endif()
+
+# MTL5 at a pinned commit, so a result names exactly the library it measured.
+# Move the pin in its own PR; every result records it (Reproducibility.dependencies).
+set(EAW_MTL5_REPOSITORY "https://github.com/stillwater-sc/mtl5.git" CACHE STRING "MTL5 repository")
+set(EAW_MTL5_COMMIT "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f" CACHE STRING "MTL5 commit")
+
+# The backends are MTL5's own options; set them on the command line
+# (-DMTL5_WITH_CUDA=ON, MTL5_WITH_METAL, MTL5_WITH_VULKAN, MTL5_WITH_HIP),
+# and MTL5_WITH_BLAS / MTL5_WITH_LAPACK for the host's BLAS.
+set(MTL5_BUILD_TESTS OFF CACHE BOOL "" FORCE)
+set(MTL5_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
+set(MTL5_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
+
+include(FetchContent)
+FetchContent_Declare(mtl5
+    GIT_REPOSITORY ${EAW_MTL5_REPOSITORY}
+    GIT_TAG ${EAW_MTL5_COMMIT}
+    GIT_SHALLOW FALSE)
+FetchContent_MakeAvailable(mtl5)
+
+# The runner: header-only, under runner/include/eaw.
+add_library(eaw_runner INTERFACE)
+target_include_directories(eaw_runner INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/runner/include)
+target_link_libraries(eaw_runner INTERFACE MTL5::mtl5)
+foreach(_backend metal cuda hip vulkan)
+    if(TARGET mtl5_${_backend})
+        target_link_libraries(eaw_runner INTERFACE MTL5::${_backend})
+    endif()
+endforeach()
+
+# What a result records about its build.
+string(TOUPPER "${CMAKE_BUILD_TYPE}" _eaw_bt)
+string(STRIP "${CMAKE_CXX_FLAGS} ${CMAKE_CXX_FLAGS_${_eaw_bt}}" _eaw_flags)
+target_compile_definitions(eaw_runner INTERFACE
+    "EAW_MTL5_COMMIT=\"${EAW_MTL5_COMMIT}\""
+    "EAW_CXX_FLAGS=\"${_eaw_flags}\""
+    "EAW_COMPILER=\"${CMAKE_CXX_COMPILER_ID} ${CMAKE_CXX_COMPILER_VERSION}\""
+    "EAW_VERSION=\"${PROJECT_VERSION}\"")
+
+add_subdirectory(workloads)

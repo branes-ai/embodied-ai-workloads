@@ -1,5 +1,5 @@
 ---
-status: ready
+status: in-progress
 ---
 # Plan: the embodied AI workload suite
 

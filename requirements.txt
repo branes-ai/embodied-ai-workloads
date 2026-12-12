@@ -1,0 +1,4 @@
+# The result format: embodied-ai-schemas 0.39.0 (BenchmarkResult with backend,
+# memory space, precision and power source). Pinned to its merge commit until
+# the v0.39.0 tag is on PyPI.
+embodied-schemas @ git+https://github.com/branes-ai/embodied-ai-schemas@884b980247590b6eacfa70e505ffd69722b82ee8
