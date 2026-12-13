@@ -16,17 +16,31 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+#if defined(_WIN32)
+#  define NOMINMAX
+#  include <windows.h>
+#elif defined(__APPLE__)
+#  include <sys/resource.h>
+#  include <sys/sysctl.h>
+#else
+#  include <set>
+#  include <sys/resource.h>
+#endif
 
 #include <eaw/json.hpp>
 #include <eaw/options.hpp>
@@ -77,7 +91,68 @@ struct timing {
     std::vector<double> ms;      ///< per update, in milliseconds
     double wall_s = 0.0;         ///< the whole timed window, pacing included
     long long missed = 0;        ///< updates that overran their period (paced runs)
+    double cpu_s = 0.0;          ///< the process's CPU time (user + system) over the window
 };
+
+/// The process's CPU time so far, user and system, all threads, in seconds.
+inline double process_cpu_seconds() {
+#if defined(_WIN32)
+    FILETIME created, exited, kernel, user;
+    if (!GetProcessTimes(GetCurrentProcess(), &created, &exited, &kernel, &user)) return 0.0;
+    auto s = [](const FILETIME& f) {
+        return static_cast<double>((static_cast<unsigned long long>(f.dwHighDateTime) << 32) |
+                                   f.dwLowDateTime) * 1e-7;
+    };
+    return s(kernel) + s(user);
+#else
+    rusage u{};
+    if (getrusage(RUSAGE_SELF, &u) != 0) return 0.0;
+    auto s = [](const timeval& t) { return static_cast<double>(t.tv_sec) + 1e-6 * static_cast<double>(t.tv_usec); };
+    return s(u.ru_utime) + s(u.ru_stime);
+#endif
+}
+
+/// The machine's physical CPU cores, every kind (P and E, big and LITTLE): the
+/// CPU server of a utilization. SMT siblings count once.
+inline int physical_cores() {
+#if defined(_WIN32)
+    DWORD len = 0;
+    GetLogicalProcessorInformationEx(RelationProcessorCore, nullptr, &len);
+    std::vector<char> buf(len);
+    auto* p = reinterpret_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(buf.data());
+    if (!GetLogicalProcessorInformationEx(RelationProcessorCore, p, &len)) return 0;
+    int cores = 0;
+    for (DWORD off = 0; off < len; ++cores)
+        off += reinterpret_cast<SYSTEM_LOGICAL_PROCESSOR_INFORMATION_EX*>(buf.data() + off)->Size;
+    return cores;
+#elif defined(__APPLE__)
+    int cores = 0;
+    std::size_t size = sizeof cores;
+    return sysctlbyname("hw.physicalcpu", &cores, &size, nullptr, 0) == 0 ? cores : 0;
+#else
+    // One core per distinct set of SMT siblings.
+    std::set<std::string> cores;
+    for (unsigned cpu = 0;; ++cpu) {
+        std::ifstream f("/sys/devices/system/cpu/cpu" + std::to_string(cpu) +
+                        "/topology/thread_siblings_list");
+        if (!f) break;
+        std::string siblings;
+        std::getline(f, siblings);
+        cores.insert(siblings);
+    }
+    return static_cast<int>(cores.size());
+#endif
+}
+
+/// With EAW_SYNC set (power/run.py sets it), wait after a marker until the parent
+/// has taken its snapshot of the counters and answers with a line on stdin, so no
+/// device work of the window starts before its begin snapshot, and none after it
+/// (the precision check) runs before its end snapshot.
+inline void sync_with_parent() {
+    if (!std::getenv("EAW_SYNC")) return;
+    std::string ack;
+    std::getline(std::cin, ack);
+}
 
 /// Warm up, then time updates per `s`. `update` runs one update, and returns
 /// only when its result is complete (device work included).
@@ -92,6 +167,8 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
         : clock::duration::zero();
 
     std::cerr << "eaw: timed begin" << std::endl;
+    sync_with_parent();
+    const double cpu0 = process_cpu_seconds();
     const auto start = clock::now();
     const auto deadline = start + std::chrono::duration_cast<clock::duration>(
                                       std::chrono::duration<double>(s.duration_s));
@@ -116,9 +193,11 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
         if (s.rate_hz > 0 && t1 > next) ++t.missed;
     }
     t.wall_s = std::chrono::duration<double>(clock::now() - start).count();
+    t.cpu_s = process_cpu_seconds() - cpu0;
     // The window's length as the workload measured it: power/run.py uses it for
     // the energy, so a delay in reading the markers cannot shorten the window.
     std::cerr << "eaw: timed end " << t.wall_s << std::endl;
+    sync_with_parent();
     return t;
 }
 
@@ -194,7 +273,41 @@ struct description {
     json::object parameters;  ///< the workload's sizes, by name
     std::vector<std::size_t> input_shape;
     std::string command;
+    /// The bottleneck operator's work in one update, in flops (an FMA counts two);
+    /// 0 when the workload does not count it. The operator is the FMA.
+    double work_per_update = 0.0;
 };
+
+/// What an XUE analysis needs of a host run: the work per update, and the busy time
+/// of the CPU, its server, over the timed window, from the process's CPU time.
+///
+/// A device space's server is the GPU, whose busy time the workload cannot read:
+/// its result carries no utilization, so it is never measured against the CPU's
+/// peak. The runner writes "eaw: device work W cpu_s C cores N" to stderr instead,
+/// and power/run.py builds the GPU's utilization from it and the GPU's busy time.
+inline json::value utilization_of(const description& d, const timing& t) {
+    const int cores = physical_cores();
+    if (d.work_per_update <= 0 || t.wall_s <= 0) return {};
+    // A device run's server is the GPU: the core count is only a note there.
+    if (d.where != space::host) {
+        std::ostringstream line;   // every digit: the work is an exact count of flops
+        line << std::setprecision(17) << "eaw: device work " << d.work_per_update
+             << " cpu_s " << t.cpu_s << " cores " << cores;
+        std::cerr << line.str() << std::endl;
+        return {};
+    }
+    if (cores <= 0) return {};
+    return json::object{
+        {"operator", "fma"},
+        {"work_per_update", d.work_per_update},
+        {"server", "cpu"},
+        {"server_units", cores},
+        {"window_s", t.wall_s},
+        {"busy_s", t.cpu_s},
+        {"utilization", t.cpu_s / (t.wall_s * cores)},
+        {"source", "process_cpu_time"},
+    };
+}
 
 inline json::value result(const description& d, const schedule& s, const timing& t,
                           const precision& p) {
@@ -248,6 +361,7 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"conditions", conditions},
         {"latency", latency_of(t)},
         {"precision", prec},
+        {"utilization", utilization_of(d, t)},
         {"reproducibility", json::object{
             {"script", d.command},
             {"dependencies", json::object{{"mtl5", EAW_MTL5_COMMIT}}},

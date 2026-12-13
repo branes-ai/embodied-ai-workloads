@@ -136,6 +136,7 @@ int main(int argc, char** argv) try {
     const auto un = static_cast<std::size_t>(n);
     d.parameters = {{"n", n}};
     d.input_shape = {un, un};
+    d.work_per_update = 2.0 * static_cast<double>(un) * static_cast<double>(un) * static_cast<double>(un);
 
     if (d.format == "f64") return dispatch_space<double>(o, d, un, seed);
     if (d.format == "f32") return dispatch_space<float>(o, d, un, seed);

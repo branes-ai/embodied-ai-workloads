@@ -38,6 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
+import busy  # noqa: E402
 import power  # noqa: E402
 
 REPOSITORY = "https://github.com/branes-ai/embodied-ai-workloads"
@@ -149,11 +150,54 @@ def add_power(result, be, samples, idle, window_s, error=None):
     return note
 
 
-def run_workload(cmd):
+def add_gpu_utilization(result, gpu, window_s, device=None):
+    """On a device space the server is the GPU. The runner leaves the result's
+    utilization out and reports the work per update and the host's CPU time on its
+    "eaw: device work" line (device: {"work", "cpu_s", "cores"}); this builds the GPU's
+    utilization from them and the GPU's busy time over the window. The host's CPU time
+    goes to the notes. Without a GPU reading, there is no utilization: the CPU's would
+    be measured against the wrong server."""
+    if (result.get("conditions") or {}).get("memory_space") in (None, "host"):
+        return
+    result["utilization"] = None
+    if not device:
+        return
+    host = "host CPU time %.3f s" % device["cpu_s"] + (
+        " over %d cores" % device["cores"] if device["cores"] > 0 else "")
+    result["notes"] = "; ".join(x for x in (result.get("notes"), host) if x)
+    reading = gpu.busy(window_s) if gpu else None
+    if reading is None:
+        return
+    busy_s, source = reading
+    result["utilization"] = {"operator": "fma", "work_per_update": device["work"],
+                             "server": "gpu", "server_units": 1, "window_s": window_s,
+                             "busy_s": busy_s, "utilization": busy_s / window_s,
+                             "source": source}
+
+
+_DEVICE = re.compile(r"^eaw: device work (\S+) cpu_s (\S+) cores (\d+)")
+
+
+def run_workload(cmd, gpu=None, device=None):
     """Run cmd; return (stdout, perf_counter at the begin and end markers, the
-    window's length as the workload reported it)."""
+    window's length as the workload reported it). gpu, a busy.GpuBusy, is told the
+    process and the window's marks as they arrive. device, a dict, receives the
+    runner's "eaw: device work" line: work, cpu_s and cores."""
     marks = {}
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    # EAW_SYNC: the runner waits after each marker for a line on stdin, sent once the
+    # snapshot is taken, so the GPU counters bound exactly the timed window.
+    env = dict(os.environ, EAW_SYNC="1")
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, env=env)
+
+    def ack():
+        try:
+            proc.stdin.write("\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass   # the workload exited, or does not wait
+    if gpu:
+        gpu.started(proc.pid)
     out = []
     reader = threading.Thread(target=lambda: out.append(proc.stdout.read()), daemon=True)
     reader.start()
@@ -161,13 +205,28 @@ def run_workload(cmd):
         t = time.perf_counter()
         if line.startswith("eaw: timed begin"):
             marks["begin"] = t
+            if gpu:
+                gpu.mark("begin", t)
+            ack()
         elif line.startswith("eaw: timed end"):
             marks["end"] = t
+            if gpu:
+                gpu.mark("end", t)
+            ack()
             marks["wall"] = float(line.split()[3])
+        elif _DEVICE.match(line):
+            m = _DEVICE.match(line)
+            if device is not None:
+                device.update(work=float(m.group(1)), cpu_s=float(m.group(2)),
+                              cores=int(m.group(3)))
         else:
             sys.stderr.write(line)
     proc.wait()
     reader.join()
+    try:
+        proc.stdin.close()
+    except (BrokenPipeError, OSError):
+        pass
     if proc.returncode != 0:
         raise SystemExit("workload failed (exit %d): %s" % (proc.returncode, " ".join(cmd)))
     if "begin" not in marks or "end" not in marks:
@@ -210,12 +269,17 @@ def main(argv=None):
         except RuntimeError as e:
             idle, idle_error = None, e
         sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
-        stdout, t0, t1, wall_s = run_workload(cmd)
+        gpu, device = busy.GpuBusy(be), {}
+        try:
+            stdout, t0, t1, wall_s = run_workload(cmd, gpu, device)
+        finally:
+            gpu.stop()
     finally:
         if sampler:
             sampler.stop()
         be.close()
     result = json.loads(stdout)
+    add_gpu_utilization(result, gpu, wall_s, device)
 
     notes = [result.get("notes")] if result.get("notes") else []
     if sampler:
