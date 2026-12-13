@@ -84,8 +84,8 @@ Latency spans six decades across these machines and sizes, so it gives no nomina
   - `matrix`: the CPU's matrix units, separate hardware beside the cores. Apple's AMX units, one per CPU cluster, run Accelerate's BLAS on the Mac.
   - `gpu`: the GPU, for a device run.
 - **X, throughput:** the FMA work per update in flops (an FMA counts two), times the updates, over the timed window, in GFLOP/s.
-- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On the matrix units: the CPU time of the cores that feed them over the window times the units, an upper bound, since no counter reads the units' own busy time. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac).
-- **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock or measured by a [micro-benchmark](../../micro-benchmarks/README.md){peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle. E cannot pass 100%: these pages are not generated if one does, since the run was then measured against another server's peak.
+- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On the matrix units: the CPU time of the cores that feed them, capped at the window times the units, over the window times the units. It is an upper bound, since no counter reads the units' own busy time. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac).
+- **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock or measured by a [micro-benchmark](../../micro-benchmarks/README.md){peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle. E cannot pass 100%. A measured peak is a lower bound, though, so a run can land a little above it: up to 105% that is reported for the peak to be measured again, and above it these pages are not generated, since the run was measured against another server's peak.
 
 [XUE across the sizes](xue.md) shows U and E over the whole sweep, and [Latency](latency.md) the latencies. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. All classes: [Results]({overview_link}).
 """
@@ -275,15 +275,28 @@ def xue(r):
             "how": how, "server": u["server"]}
 
 
+# No server passes its peak. A measured peak is a lower bound (a better kernel can go
+# higher) and an analytical one is rounded, so a correct run can land a little above
+# 100%: up to E_SLACK it is reported for the peak to be measured again, above it the
+# run was measured against another server's peak.
+E_SLACK = 1.05
+
+
+def _over(v):
+    return "%.4g GFLOP/s on %s, whose peak is %.4g (E %.1f%%)" % (
+        v["x"], v["server"], v["peak"], v["e"] * 100)
+
+
 def impossible_efficiency(results):
-    """The results whose E passes 100%: "path: X GFLOP/s on <server>, peak P (E%)"."""
-    out = []
-    for rel, r in results:
-        v = xue(r)
-        if v and v["e"] is not None and v["e"] > 1:
-            out.append("%s: %.4g GFLOP/s on %s, whose peak is %.4g (E %.0f%%)"
-                       % (rel, v["x"], v["server"], v["peak"], v["e"] * 100))
-    return out
+    """The results whose E passes E_SLACK: "path: X GFLOP/s on <server>, ..."."""
+    return ["%s: %s" % (rel, _over(v)) for rel, r in results
+            for v in [xue(r)] if v and v["e"] is not None and v["e"] > E_SLACK]
+
+
+def peak_exceeded(results):
+    """The results whose E is above 100% but within E_SLACK: their server's peak is too low."""
+    return ["%s: %s" % (rel, _over(v)) for rel, r in results
+            for v in [xue(r)] if v and v["e"] is not None and 1 < v["e"] <= E_SLACK]
 
 
 def _run_label(r):
@@ -945,10 +958,13 @@ def main(argv=None):
         return 1
     over = impossible_efficiency(results)
     if over:
-        print("results_page: E above 100%%, which no server reaches: the run's server, or that "
-              "server's peak in scripts/peaks.py, is wrong:\n  %s" % "\n  ".join(over),
-              file=sys.stderr)
+        print("results_page: E above %.0f%%, which no server reaches: the run's server, or that "
+              "server's peak in scripts/peaks.py, is wrong:\n  %s"
+              % (E_SLACK * 100, "\n  ".join(over)), file=sys.stderr)
         return 1
+    for line in peak_exceeded(results):
+        print("results_page: warning: E above 100%%, within %.0f%%: measure the peak again: %s"
+              % (E_SLACK * 100 - 100, line), file=sys.stderr)
     files = outputs(results, args.pages_dir, index_dir)
     # realpath: two names for one file (a symlink) are one output, and one would overwrite the other.
     real = [os.path.normcase(os.path.realpath(p)) for p in files]

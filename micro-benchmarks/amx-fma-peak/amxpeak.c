@@ -14,6 +14,7 @@
 // a real kernel on the same units, as a cross-check.
 //
 //   amxpeak [--seconds S] [--sgemm]
+#include <math.h>
 #include <pthread.h>
 #include <pthread/qos.h>
 #include <stdatomic.h>
@@ -44,6 +45,8 @@
 #define TILE(t) ((uint64_t)(t) << 20)
 
 static const uint64_t BLOCK = 1u << 16;  // fma32 per timing block
+#define MAX_THREADS 64
+#define CLOCKS 1024   // per-thread "GFLOP/s@GHz" list
 
 static double now(void) {
     struct timespec ts;
@@ -55,6 +58,7 @@ struct job {
     int f64;          // 0: fma32, 16 x 16 = 256 FMAs; 1: fma64, 8 x 8 = 64 FMAs
     qos_class_t qos;
     double seconds;
+    _Atomic int* ready;   // threads at the start line
     _Atomic int* start;
     uint64_t ops;     // fma32 issued in the timed window
     double t0, t1;
@@ -84,6 +88,7 @@ static void* worker(void* arg) {
         1e-3f, 1e-3f, 1e-3f, 1e-3f, 1e-3f, 1e-3f, 1e-3f, 1e-3f};
     static const double f64[8] __attribute__((aligned(64))) = {
         1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3, 1e-3};
+    atomic_fetch_add(j->ready, 1);
     while (!atomic_load(j->start)) {}
     AMX_SET();
     if (j->f64) { AMX_LDX(f64); AMX_LDY(f64); } else { AMX_LDX(f32); AMX_LDY(f32); }
@@ -113,35 +118,48 @@ static void* worker(void* arg) {
 }
 
 // GFLOP/s of n_p threads at the P cluster's QoS and n_e at the E cluster's, run
-// together; clocks gets each thread's "GFLOP/s@GHz".
-static double run(int f64, int n_p, int n_e, double seconds, char clocks[256]) {
+// together: every thread waits at a start line until all are there, and the flops
+// of all of them are divided by the window from the first start to the last end.
+// clocks gets each thread's "GFLOP/s@GHz". -1 if a thread cannot be created.
+static double run(int f64, int n_p, int n_e, double seconds, char clocks[CLOCKS]) {
     const double flops_per_op = f64 ? 128.0 : 512.0;
-    int n = n_p + n_e;
-    pthread_t th[64];
-    struct job jobs[64];
-    _Atomic int start = 0;
-    for (int i = 0; i < n; ++i) {
+    int n = n_p + n_e, made = 0;
+    pthread_t th[MAX_THREADS];
+    struct job jobs[MAX_THREADS];
+    _Atomic int ready = 0, start = 0;
+    if (n > MAX_THREADS) return -1;
+    for (int i = 0; i < n; ++i, ++made) {
         jobs[i] = (struct job){f64, i < n_p ? QOS_CLASS_USER_INTERACTIVE : QOS_CLASS_BACKGROUND,
-                               seconds, &start, 0, 0, 0, 0.0};
+                               seconds, &ready, &start, 0, 0, 0, 0.0};
         pthread_attr_t attr;
         pthread_attr_init(&attr);
         pthread_attr_set_qos_class_np(&attr, jobs[i].qos, 0);
-        pthread_create(&th[i], &attr, worker, &jobs[i]);
+        const int rc = pthread_create(&th[i], &attr, worker, &jobs[i]);
         pthread_attr_destroy(&attr);
+        if (rc != 0) break;
     }
+    while (atomic_load(&ready) < made) {}
     atomic_store(&start, 1);
-    for (int i = 0; i < n; ++i) pthread_join(th[i], NULL);
-    // Each thread's rate over its own window, summed: the threads start within
-    // microseconds of each other and run for the same time.
-    double gf = 0;
-    int len = 0;
-    for (int i = 0; i < n; ++i) {
-        const double g = jobs[i].ops * flops_per_op / (jobs[i].t1 - jobs[i].t0) / 1e9;
-        gf += g;
-        len += snprintf(clocks + len, 256 - len > 0 ? 256 - len : 0, "%s%.0f@%.2f", i ? ", " : "",
-                        g, jobs[i].ghz);
+    for (int i = 0; i < made; ++i) pthread_join(th[i], NULL);
+    if (made < n) {
+        fprintf(stderr, "amxpeak: could not create thread %d of %d\n", made + 1, n);
+        return -1;
     }
-    return gf;
+    double flops = 0, t0 = jobs[0].t0, t1 = jobs[0].t1;
+    size_t len = 0;
+    clocks[0] = 0;
+    for (int i = 0; i < n; ++i) {
+        flops += jobs[i].ops * flops_per_op;
+        if (jobs[i].t0 < t0) t0 = jobs[i].t0;
+        if (jobs[i].t1 > t1) t1 = jobs[i].t1;
+        const double g = jobs[i].ops * flops_per_op / (jobs[i].t1 - jobs[i].t0) / 1e9;
+        if (len < CLOCKS) {
+            const int w = snprintf(clocks + len, CLOCKS - len, "%s%.0f@%.2f", i ? ", " : "", g,
+                                   jobs[i].ghz);
+            len = w < 0 ? CLOCKS : len + (size_t)w;   // past the end: stop appending
+        }
+    }
+    return flops / (t1 - t0) / 1e9;
 }
 
 static int sysctl_int(const char* name) {
@@ -154,7 +172,15 @@ int main(int argc, char** argv) {
     double seconds = 2.0;
     int sgemm = 0;
     for (int i = 1; i < argc; ++i) {
-        if (!strcmp(argv[i], "--seconds") && i + 1 < argc) seconds = atof(argv[++i]);
+        if (!strcmp(argv[i], "--seconds") && i + 1 < argc) {
+            char* end = NULL;
+            seconds = strtod(argv[++i], &end);
+            if (end == argv[i] || *end || !isfinite(seconds) || seconds <= 0 || seconds > 3600) {
+                fprintf(stderr, "amxpeak: --seconds takes a number of seconds, above 0 and at "
+                                "most 3600\n");
+                return 2;
+            }
+        }
         else if (!strcmp(argv[i], "--sgemm")) sgemm = 1;
         else {
             fprintf(stderr, "usage: amxpeak [--seconds S] [--sgemm]\n");
@@ -175,14 +201,15 @@ int main(int argc, char** argv) {
         printf("%s: %s outer product, %d accumulator tiles\n", f64 ? "fma64" : "fma32",
                f64 ? "8 x 8 = 64 FMAs (128 flops)" : "16 x 16 = 256 FMAs (512 flops)", f64 ? 8 : 4);
         double best = 0;
-        char best_clocks[256] = "";
+        char best_clocks[CLOCKS] = "";
         for (size_t k = 0; k < sizeof cfg / sizeof cfg[0]; ++k) {
             if (cfg[k][0] > p || cfg[k][1] > e || cfg[k][1] < 0) continue;
-            char clocks[256] = "";
+            char clocks[CLOCKS] = "";
             double gf = run(f64, cfg[k][0], cfg[k][1], seconds, clocks);
+            if (gf < 0) return 1;
             printf("  %d P + %d E threads: %8.1f GFLOP/s  (per thread, GFLOP/s@GHz: %s)\n",
                    cfg[k][0], cfg[k][1], gf, clocks);
-            if (gf > best) { best = gf; strcpy(best_clocks, clocks); }
+            if (gf > best) { best = gf; memcpy(best_clocks, clocks, CLOCKS); }
         }
         printf("peak: %.1f GFLOP/s %s FMA, all AMX units (per thread: %s)\n", best,
                f64 ? "FP64" : "FP32", best_clocks);
@@ -194,6 +221,11 @@ int main(int argc, char** argv) {
             float* a = malloc(sizeof(float) * n * n);
             float* b = malloc(sizeof(float) * n * n);
             float* c = malloc(sizeof(float) * n * n);
+            if (!a || !b || !c) {
+                free(a); free(b); free(c);
+                fprintf(stderr, "amxpeak: out of memory for sgemm n = %d\n", n);
+                return 1;
+            }
             for (long i = 0; i < (long)n * n; ++i) { a[i] = 1e-3f; b[i] = 1e-3f; c[i] = 0; }
             cblas_sgemm(CblasRowMajor, CblasNoTrans, CblasNoTrans, n, n, n, 1, a, n, b, n, 0, c, n);
             double bestg = 0;

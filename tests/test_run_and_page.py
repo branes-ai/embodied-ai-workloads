@@ -869,10 +869,10 @@ def test_an_efficiency_above_100_percent_stops_the_pages(tmp_path, capsys):
            _xue_result(hw="apple_mac_mini_m2", server="cpu", units=8, busy=1.0, updates=updates))
     results = results_page.load(str(tmp_path))
     over = results_page.impossible_efficiency(results)
-    assert len(over) == 1 and "on cpu, whose peak is 603.6 (E 226%)" in over[0]
+    assert len(over) == 1 and "on cpu, whose peak is 603.6 (E 225.8%)" in over[0]
     pages = tmp_path / "pages"
     assert results_page.main(["--results", str(tmp_path), "--pages-dir", str(pages)]) == 1
-    assert "E above 100%" in capsys.readouterr().err and not pages.exists()
+    assert "E above 105%" in capsys.readouterr().err and not pages.exists()
     # On its own server the run is within its peak, and the pages are written.
     _write(tmp_path, "apple_mac_mini_m2", "s1",
            _xue_result(hw="apple_mac_mini_m2", server="matrix", units=2, busy=1.0,
@@ -881,3 +881,25 @@ def test_an_efficiency_above_100_percent_stops_the_pages(tmp_path, capsys):
         if json.loads(f.read_text())["utilization"]["server"] == "cpu":
             f.unlink()
     assert results_page.impossible_efficiency(results_page.load(str(tmp_path))) == []
+
+
+def test_a_run_just_above_a_measured_peak_warns_but_publishes(tmp_path, capsys):
+    # A measured peak is a lower bound: a kernel 1% faster than the micro-benchmark
+    # asks for the peak to be measured again, and does not stop the pages.
+    updates = round(1.01 * 1758.2e9 / (2.0 * 512 ** 3))
+    _write(tmp_path, "apple_mac_mini_m2", "s1",
+           _xue_result(hw="apple_mac_mini_m2", server="matrix", units=2, busy=1.0,
+                       updates=updates))
+    results = results_page.load(str(tmp_path))
+    assert results_page.impossible_efficiency(results) == []
+    assert len(results_page.peak_exceeded(results)) == 1
+    pages = tmp_path / "pages"
+    assert results_page.main(["--results", str(tmp_path), "--pages-dir", str(pages)]) == 0
+    err = capsys.readouterr().err
+    assert "warning: E above 100%, within 5%: measure the peak again" in err
+    assert (pages / "gemm" / "README.md").exists()
+    # 6% above it is no longer noise: the pages stop.
+    _write(tmp_path, "apple_mac_mini_m2", "s1",
+           _xue_result(hw="apple_mac_mini_m2", server="matrix", units=2, busy=1.0,
+                       updates=round(1.06 * 1758.2e9 / (2.0 * 512 ** 3))))
+    assert results_page.main(["--results", str(tmp_path), "--pages-dir", str(pages)]) == 1

@@ -105,7 +105,7 @@ Each result records what the results pages' XUE analysis needs (`utilization`, e
 | Run | Server | Busy time | Where it is read |
 |---|---|---|---|
 | a host build (`--space host`) | `cpu`: the FP and vector pipes of all the machine's physical CPU cores, whatever number the run used | the process's CPU time | the workload itself (`getrusage`, or `GetProcessTimes` on Windows) |
-| a host build over Accelerate, on Apple silicon | `matrix`: the AMX units, one per CPU cluster (they, not the cores' pipes, run Accelerate's BLAS) | the process's CPU time: the cores that feed the units, an upper bound of the units' busy time | the workload itself (`getrusage`) |
+| a host build over Accelerate, on Apple silicon | `matrix`: the AMX units, one per CPU cluster (they, not the cores' pipes, run Accelerate's BLAS) | the process's CPU time, capped at the window times the units: the cores that feed the units, an upper bound of the units' busy time | the workload itself (`getrusage`) |
 | a device space on the Ventuno Q | the GPU | the DRM engine time | `/proc/<pid>/fdinfo` (`drm-engine-*`), between the markers |
 | a device space on the IQ-8275 EVK | the GPU | the busy fraction, sampled every 0.2 s | `/sys/class/kgsl/kgsl-3d0/gpubusy` |
 | a device space on a Jetson | the GPU | the load, sampled every 50 ms | the GPU's `load` file in sysfs (0-1000) |

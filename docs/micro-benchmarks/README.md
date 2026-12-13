@@ -18,7 +18,10 @@ E is only meaningful against the peak of the server the run's operator actually 
 
 **A matrix unit is a server of its own.** The first XUE pages measured the Mac's Accelerate gemm against its cores' NEON peak, 604 GFLOP/s. They showed an efficiency of 226%, which no server can reach. Accelerate's BLAS does not run on the NEON pipes but on the AMX units. Measured against their peak, 1758 GFLOP/s, its gemm at n = 512 has an efficiency of 78%.
 
-The results pages now record such a run on the `matrix` server, and `scripts/results_page.py` refuses to generate the pages when any E passes 100%. An E above 100% always means that the run's server, or that server's peak, is wrong.
+The results pages now record such a run on the `matrix` server. `scripts/results_page.py` checks every E:
+
+- **Above 105%,** it refuses to generate the pages. No measurement noise reaches that far, so the run's server, or that server's peak, is wrong.
+- **Between 100% and 105%,** it warns. A measured peak is a lower bound: a run that beats it means the micro-benchmark should be improved and run again.
 
 ## Method
 
@@ -86,4 +89,4 @@ Each repeated to within 0.2%.
 - **The cores of a cluster share its unit.** Two threads on the P cluster reach the same 1640 GFLOP/s as one, and four reach only 1395. One unit per cluster is the right count.
 - **The P unit runs about 474 flops per core clock** at 3.46 GHz, 93% of one 512-flop outer product per clock.
 - **The E unit is small.** It adds 7% to the P unit, from any number of E threads.
-- **Accelerate's sgemm reaches 1373 GFLOP/s at n = 512 and 1377 to 1388 at n = 1024,** 78% of the peak, the same as the workload's gemm. At n = 4096 it falls to between 974 and 1099 from run to run.
+- **Accelerate's sgemm reaches 1373 GFLOP/s at n = 512 and 1377 to 1397 at n = 1024,** 78% of the peak, the same as the workload's gemm. At n = 4096 it falls to between 974 and 1099 from run to run.

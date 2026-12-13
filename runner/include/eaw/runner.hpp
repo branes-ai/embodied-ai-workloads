@@ -301,16 +301,22 @@ inline int matrix_units() {
 
 /// The server of a host run: the matrix units for a BLAS that runs on them
 /// (Accelerate on Apple silicon runs on AMX), else the cores' FP and vector pipes.
-/// {name, units}; units 0 when they cannot be counted.
+/// {name, units}; units 0 when they cannot be counted, and the run then records no
+/// utilization rather than one against the wrong server.
 inline std::pair<std::string, int> host_server(const std::string& runtime) {
-    if (runtime == "MTL5 over Accelerate" && matrix_units() > 0) return {"matrix", matrix_units()};
+#if defined(__APPLE__) && defined(__aarch64__)
+    if (runtime == "MTL5 over Accelerate") return {"matrix", matrix_units()};
+#endif
+    (void)runtime;
     return {"cpu", physical_cores()};
 }
 
 /// What an XUE analysis needs of a host run: the work per update, and the busy time
 /// of its server over the timed window, from the process's CPU time. For the CPU's
 /// cores that is their busy time; for its matrix units, the time of the cores that
-/// feed them, one unit per cluster, an upper bound of the units' own busy time.
+/// feed them, one unit per cluster, an upper bound of the units' own busy time,
+/// capped at the window times the units: more threads than units cannot make a
+/// unit busier than the whole window.
 ///
 /// A device space's server is the GPU, whose busy time the workload cannot read:
 /// its result carries no utilization, so it is never measured against the CPU's
@@ -329,14 +335,15 @@ inline json::value utilization_of(const description& d, const timing& t) {
     }
     const auto [server, units] = host_server(runtime_of(d.where));
     if (units <= 0) return {};
+    const double busy = server == "matrix" ? std::min(t.cpu_s, t.wall_s * units) : t.cpu_s;
     return json::object{
         {"operator", "fma"},
         {"work_per_update", d.work_per_update},
         {"server", server},
         {"server_units", units},
         {"window_s", t.wall_s},
-        {"busy_s", t.cpu_s},
-        {"utilization", t.cpu_s / (t.wall_s * units)},
+        {"busy_s", busy},
+        {"utilization", busy / (t.wall_s * units)},
         {"source", "process_cpu_time"},
     };
 }
