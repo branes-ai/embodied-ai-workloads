@@ -184,6 +184,13 @@ int main(int argc, char** argv) {
                 vkCmdDispatch(cb, 1, 1, 1);
             }
             vkCmdWriteTimestamp(cb, VK_PIPELINE_STAGE_BOTTOM_OF_PIPE_BIT, qp, 1);
+            // The shader writes made visible to the host's read of the word after the
+            // fence (a fence alone does not), after the end timestamp so it is not timed.
+            VkMemoryBarrier hb{VK_STRUCTURE_TYPE_MEMORY_BARRIER};
+            hb.srcAccessMask = VK_ACCESS_SHADER_WRITE_BIT;
+            hb.dstAccessMask = VK_ACCESS_HOST_READ_BIT;
+            vkCmdPipelineBarrier(cb, VK_PIPELINE_STAGE_COMPUTE_SHADER_BIT, VK_PIPELINE_STAGE_HOST_BIT,
+                                 0, 1, &hb, 0, nullptr, 0, nullptr);
             VK(vkEndCommandBuffer(cb));
         };
         auto submit_wait = [&]() {
