@@ -1,0 +1,64 @@
+{
+  "id": "gemm/apple_mac_mini_m2/cpu/host/f32/n=2048/2026-12-13T03:20:04Z",
+  "model_id": "gemm",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      2048,
+      2048
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 711,
+    "runtime_version": "MTL5 over Accelerate",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 2048
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 14.080965306610402,
+    "std_ms": 0.16653621713816166,
+    "min_ms": 13.818042,
+    "max_ms": 15.285833,
+    "p50_ms": 13.995791,
+    "p90_ms": 14.306125,
+    "p95_ms": 14.339708,
+    "p99_ms": 14.434158
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 7.965909615137434e-05,
+    "max_rel_error": 1.5415313379114693e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/gemm/eaw-gemm --n 2048 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:20:04Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 711 updates in 10.011628 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.012 s",
+  "power": {
+    "mean_watts": 9.946536842105258,
+    "peak_watts": 10.983,
+    "idle_watts": 0.05642528735632186,
+    "energy_per_inference_mj": 139.26278599370525,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

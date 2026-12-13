@@ -1,0 +1,65 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f64/landmarks=8/2026-12-13T03:40:40Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      24
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 582225,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 8
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -mcpu=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 1,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.0171263457271157,
+    "std_ms": 0.0015210967989737522,
+    "min_ms": 0.016791,
+    "max_ms": 0.137417,
+    "p50_ms": 0.017,
+    "p90_ms": 0.017083,
+    "p95_ms": 0.017208,
+    "p99_ms": 0.019166
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f64",
+    "max_abs_error": 2.4424906541753444e-15,
+    "max_rel_error": 1.6419453660730808e-15,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/eskf/eaw-eskf --landmarks 8 --format f64 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:40:40Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 582225 updates in 10.000012 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 4.901199999999998,
+    "peak_watts": 5.288,
+    "idle_watts": 0.16713793103448268,
+    "energy_per_inference_mj": 0.08130983844674336,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

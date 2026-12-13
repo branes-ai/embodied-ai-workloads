@@ -1,0 +1,55 @@
+{
+  "id": "gemm/qualcomm_iq8275_evk/cpu/host/f32/n=128/2026-12-13T03:15:24Z",
+  "model_id": "gemm",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      128,
+      128
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 123549,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 128
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.08072802305157097,
+    "std_ms": 0.024432877029102785,
+    "min_ms": 0.071927,
+    "max_ms": 1.277446,
+    "p50_ms": 0.073958,
+    "p90_ms": 0.113386,
+    "p95_ms": 0.114687,
+    "p99_ms": 0.1511725200000002
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 6.6526442265013586e-06,
+    "max_rel_error": 2.0874070793618277e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/gemm/eaw-gemm --n 128 --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:15:24Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 123549 updates in 10.000068 s; commit recorded by hand: the EVK has no git or compiler, so the binary was built on arduino-ventuno (same QCS8300) at this commit, with -static-libstdc++ -static-libgcc, and copied over; OpenBLAS 0.3.26 (pthread) and libgfortran 5 copied from arduino-ventuno, through LD_LIBRARY_PATH"
+}

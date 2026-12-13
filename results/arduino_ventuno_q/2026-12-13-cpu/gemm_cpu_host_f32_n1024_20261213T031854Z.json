@@ -1,0 +1,65 @@
+{
+  "id": "gemm/arduino_ventuno_q/cpu/host/f32/n=1024/2026-12-13T03:18:54Z",
+  "model_id": "gemm",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1024,
+      1024
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 318,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 1024
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 31.534229522012577,
+    "std_ms": 1.5534146606569135,
+    "min_ms": 30.96016,
+    "max_ms": 55.273758,
+    "p50_ms": 31.3122435,
+    "p90_ms": 31.5279056,
+    "p95_ms": 31.91935625,
+    "p99_ms": 35.296899289999956
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 2.003244678124884e-05,
+    "max_rel_error": 7.735479244744524e-08,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/gemm/eaw-gemm --n 1024 --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:18:54Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 318 updates in 10.028203 s; power: 501 samples of ina232 (board input) over 10.028 s",
+  "power": {
+    "mean_watts": 14.621397205588822,
+    "peak_watts": 16.0,
+    "idle_watts": 8.899161676646706,
+    "energy_per_inference_mj": 180.45195701678406,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

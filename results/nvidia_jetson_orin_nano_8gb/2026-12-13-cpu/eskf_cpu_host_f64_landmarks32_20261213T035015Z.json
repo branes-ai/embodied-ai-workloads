@@ -1,0 +1,65 @@
+{
+  "id": "eskf/nvidia_jetson_orin_nano_8gb/cpu/host/f64/landmarks=32/2026-12-13T03:50:15Z",
+  "model_id": "eskf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      96
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 25225,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 32
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 0.39617914636273155,
+    "std_ms": 0.10627319413352769,
+    "min_ms": 0.35698,
+    "max_ms": 4.42815,
+    "p50_ms": 0.360948,
+    "p90_ms": 0.5535985999999999,
+    "p95_ms": 0.603714,
+    "p99_ms": 0.62297032
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 8.08899882777997e-15,
+    "max_rel_error": 3.005915895538999e-15,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 32 --format f64 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:50:15Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 25225 updates in 10.000348 s; power: 500 samples of jetson (VDD_IN) over 10.000 s",
+  "power": {
+    "mean_watts": 7.574204799999962,
+    "peak_watts": 7.667712,
+    "idle_watts": 5.241372231536881,
+    "energy_per_inference_mj": 0.924837484019875,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

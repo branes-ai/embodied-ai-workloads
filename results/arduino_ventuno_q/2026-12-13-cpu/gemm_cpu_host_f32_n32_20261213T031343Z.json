@@ -1,0 +1,65 @@
+{
+  "id": "gemm/arduino_ventuno_q/cpu/host/f32/n=32/2026-12-13T03:13:43Z",
+  "model_id": "gemm",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      32,
+      32
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1227135,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 32
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.008036056000441992,
+    "std_ms": 0.0008051944808765141,
+    "min_ms": 0.007656,
+    "max_ms": 0.077553,
+    "p50_ms": 0.007969,
+    "p90_ms": 0.008073,
+    "p95_ms": 0.008125,
+    "p99_ms": 0.008646
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 1.1619797765233253e-06,
+    "max_rel_error": 1.4179002435867725e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/gemm/eaw-gemm --n 32 --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:13:43Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1227135 updates in 10.000002 s; power: 500 samples of ina232 (board input) over 10.000 s",
+  "power": {
+    "mean_watts": 9.457600000000001,
+    "peak_watts": 12.16,
+    "idle_watts": 8.592255489021957,
+    "energy_per_inference_mj": 0.007051746637314103,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

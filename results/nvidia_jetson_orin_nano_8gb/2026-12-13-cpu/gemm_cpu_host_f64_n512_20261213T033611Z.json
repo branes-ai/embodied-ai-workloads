@@ -1,0 +1,65 @@
+{
+  "id": "gemm/nvidia_jetson_orin_nano_8gb/cpu/host/f64/n=512/2026-12-13T03:36:11Z",
+  "model_id": "gemm",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      512,
+      512
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1807,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 512
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 5.535233504150531,
+    "std_ms": 0.8892833957078868,
+    "min_ms": 4.916594,
+    "max_ms": 24.173491,
+    "p50_ms": 5.052829,
+    "p90_ms": 6.6994856,
+    "p95_ms": 6.7607371,
+    "p99_ms": 7.565963700000007
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.3824098136572231e-14,
+    "max_rel_error": 1.0577375937301625e-16,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/gemm/eaw-gemm --n 512 --format f64 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:36:11Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1807 updates in 10.002711 s; power: 500 samples of jetson (VDD_IN) over 10.003 s",
+  "power": {
+    "mean_watts": 9.183811456000022,
+    "peak_watts": 9.36,
+    "idle_watts": 5.309533381237478,
+    "energy_per_inference_mj": 21.446176700845218,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

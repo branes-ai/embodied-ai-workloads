@@ -1,0 +1,65 @@
+{
+  "id": "eskf/nvidia_jetson_orin_nano_8gb/cpu/host/f64/landmarks=64/2026-12-13T03:52:24Z",
+  "model_id": "eskf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      192
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 3403,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 64
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 2.9392345683220658,
+    "std_ms": 0.13499835633497062,
+    "min_ms": 2.835288,
+    "max_ms": 5.938237,
+    "p50_ms": 2.904252,
+    "p90_ms": 2.9998274,
+    "p95_ms": 3.0309204,
+    "p99_ms": 3.1566419399999996
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 3.3328969006894904e-15,
+    "max_rel_error": 2.566570058426946e-14,
+    "norm": "after 250 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/eskf/eaw-eskf --landmarks 64 --format f64 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:52:24Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3403 updates in 10.002797 s; power: 500 samples of jetson (VDD_IN) over 10.003 s",
+  "power": {
+    "mean_watts": 6.475688064000034,
+    "peak_watts": 6.58944,
+    "idle_watts": 5.233189684630696,
+    "energy_per_inference_mj": 3.652207695902326,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

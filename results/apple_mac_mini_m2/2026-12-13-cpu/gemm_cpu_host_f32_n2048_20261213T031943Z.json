@@ -1,0 +1,65 @@
+{
+  "id": "gemm/apple_mac_mini_m2/cpu/host/f32/n=2048/2026-12-13T03:19:43Z",
+  "model_id": "gemm",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      2048,
+      2048
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 190,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 2048
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -mcpu=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 52.74374169999999,
+    "std_ms": 2.0361858641260455,
+    "min_ms": 46.226459,
+    "max_ms": 59.957917,
+    "p50_ms": 52.5073125,
+    "p90_ms": 55.1579625,
+    "p95_ms": 56.61931659999999,
+    "p99_ms": 59.111019999999996
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 2.853569028538061e-05,
+    "max_rel_error": 5.754955085031222e-08,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/gemm/eaw-gemm --n 2048 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:19:43Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 190 updates in 10.021345 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.021 s",
+  "power": {
+    "mean_watts": 22.788894736842106,
+    "peak_watts": 23.966,
+    "idle_watts": 0.057103448275862057,
+    "energy_per_inference_mj": 1198.9584212637312,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
