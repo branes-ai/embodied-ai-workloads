@@ -57,15 +57,14 @@ def _read(path):
 
 
 def drm_engine_ns(pid, root="/proc"):
-    """The process's GPU busy time, in ns: the busiest engine's drm-engine-* time,
-    summed over the process's DRM clients and divided by the engine's capacity (its
-    instances); None if it has none (no DRM file, or a driver that does not report
-    engine time).
+    """The process's busy time on each DRM engine, in ns: {engine: ns}, each engine's
+    drm-engine-* time summed over the process's DRM clients and divided by the
+    engine's capacity (its instances); None if it has none (no DRM file, or a driver
+    that does not report engine time).
 
-    Engines run at the same time, so their times are not added: the busiest engine's
-    is a lower bound of the GPU's busy time, and exact on a one-engine driver such as
-    msm's (Adreno). Several descriptors can share one client (dup, fork): the DRM
-    usage-stats contract says to count a (drm-pdev, drm-client-id) pair once."""
+    Several descriptors can share one client (dup, fork): the DRM usage-stats contract
+    says to count a (drm-pdev, drm-client-id) pair once. The engines are kept apart,
+    since they run at the same time: see engine_busy_ns."""
     clients = {}
     for fd in glob.glob(os.path.join(root, str(pid), "fdinfo", "*")):
         try:
@@ -87,7 +86,27 @@ def drm_engine_ns(pid, root="/proc"):
     for per_engine in clients.values():
         for e, ns in per_engine.items():
             engines[e] = engines.get(e, 0) + ns
-    return max(engines.values())
+    return engines
+
+
+def engine_busy_ns(begin, end):
+    """The GPU's busy time between two drm_engine_ns snapshots, in ns: the largest of
+    the engines' deltas, or None. The engines run at the same time, so their deltas are
+    not added; the busiest engine's is a lower bound of the GPU's busy time, and exact
+    on a one-engine driver such as msm's (Adreno). An engine that first appears at the
+    end counts from 0. An engine missing at the end (its client closed), or one whose
+    counter stepped back (the contract allows that for a while), gives no reading."""
+    if begin is None or end is None:
+        return None
+    deltas = []
+    for e, ns in end.items():
+        d = ns - begin.get(e, 0)
+        if d < 0:
+            return None
+        deltas.append(d)
+    if any(e not in end for e in begin) or not deltas:
+        return None
+    return max(deltas)
 
 
 class _Poller(object):
@@ -171,12 +190,8 @@ class GpuBusy(object):
         if self.begin is None or self.end is None or window_s <= 0:
             return None
         if self.source == "drm_fdinfo":
-            b, e = self._ns.get("begin"), self._ns.get("end")
-            # The contract lets a counter step back for a while; a window whose end
-            # reads below its begin has no valid busy time.
-            if b is None or e is None or e < b:
-                return None
-            return (e - b) * 1e-9, self.source
+            ns = engine_busy_ns(self._ns.get("begin"), self._ns.get("end"))
+            return None if ns is None else (ns * 1e-9, self.source)
         if self.source == "powermetrics":
             frac = self._pm.gpu_residency(self.begin, self.end)
         elif self._poller:

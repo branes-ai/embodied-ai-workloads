@@ -1,6 +1,7 @@
 """The XUE inputs a run records: the GPU's busy time over the window (power/busy.py),
 and run.py putting it in place of the runner's CPU utilization on a device space."""
 
+import json
 import sys
 import threading
 import time
@@ -36,8 +37,7 @@ def test_drm_engine_time_sums_the_processs_drm_files(tmp_path):
                              "drm-cycles-gpu:\t3144906267\n")
     _fdinfo(tmp_path, 42, 11, "drm-driver:\tamdgpu\ndrm-engine-gfx:\t10 ns\n"
                               "drm-engine-compute:\t5 ns\n")
-    # Engines run together: the busiest one counts, not their sum.
-    assert busy.drm_engine_ns(42, str(tmp_path)) == 3585982547
+    assert busy.drm_engine_ns(42, str(tmp_path)) == {"gpu": 3585982547, "gfx": 10, "compute": 5}
     assert busy.drm_engine_ns(7, str(tmp_path)) is None                     # no such process
     _fdinfo(tmp_path, 43, 9, "drm-driver:\tnouveau\ndrm-client-id:\t3\n")   # no engine time
     assert busy.drm_engine_ns(43, str(tmp_path)) is None
@@ -60,7 +60,7 @@ def test_drm_engine_time_counts_a_shared_client_once(tmp_path):
     _fdinfo(tmp_path, 42, 9, one)
     _fdinfo(tmp_path, 42, 10, one)
     _fdinfo(tmp_path, 42, 11, one.replace("client-id:\t7", "client-id:\t8").replace("400", "50"))
-    assert busy.drm_engine_ns(42, str(tmp_path)) == 450
+    assert busy.drm_engine_ns(42, str(tmp_path)) == {"gpu": 450}
 
 
 def test_a_drm_counter_that_steps_back_gives_no_reading(tmp_path):
@@ -213,12 +213,60 @@ def test_concurrent_engines_are_not_added_and_capacity_divides():
     root = pathlib.Path(tempfile.mkdtemp())
     _fdinfo(root, 42, 9, "drm-driver:\tamdgpu\ndrm-client-id:\t1\n"
                          "drm-engine-gfx:\t800 ns\ndrm-engine-compute:\t600 ns\n")
-    assert busy.drm_engine_ns(42, str(root)) == 800       # not 1400: they overlap
+    assert busy.drm_engine_ns(42, str(root)) == {"gfx": 800, "compute": 600}
+    assert busy.engine_busy_ns({"gfx": 0, "compute": 0}, {"gfx": 800, "compute": 600}) == 800
     _fdinfo(root, 43, 9, "drm-driver:\ti915\ndrm-client-id:\t1\n"
                          "drm-engine-video:\t1000 ns\ndrm-engine-capacity-video:\t2\n")
-    assert busy.drm_engine_ns(43, str(root)) == 500       # two instances
+    assert busy.drm_engine_ns(43, str(root)) == {"video": 500}    # two instances
+
+
+def test_engine_deltas_are_taken_engine_by_engine():
+    # The maxima at the marks are both 100, from different engines: the window's
+    # busy time is the second engine's 10, not 0.
+    assert busy.engine_busy_ns({"a": 100, "b": 0}, {"a": 100, "b": 10}) == 10
+    assert busy.engine_busy_ns({"a": 5}, {"a": 5, "b": 7}) == 7      # new engine: from 0
+    assert busy.engine_busy_ns({"a": 5, "b": 1}, {"a": 9}) is None   # b's client closed
+    assert busy.engine_busy_ns({"a": 5}, {"a": 4}) is None           # stepped back
+    assert busy.engine_busy_ns(None, {"a": 4}) is None
 
 
 def test_a_sampler_that_stalled_inside_the_window_gives_no_reading():
     ends_only = [(0.1, 0.0), (9.9, 0.0)]
     assert busy.covered_mean(ends_only, 0.0, 10.0, 0.2) is None
+
+
+def test_the_workload_waits_for_each_snapshot(tmp_path):
+    # The child goes on past a marker only after the parent has taken its snapshot:
+    # it checks that the snapshot's file exists once its stdin line arrives.
+    snaps = tmp_path / "snaps"
+    script = tmp_path / "w.py"
+    script.write_text(
+        "import os, sys\n"
+        "assert os.environ.get('EAW_SYNC') == '1'\n"
+        "seen = []\n"
+        "for which in ('begin', 'end'):\n"
+        "    print('eaw: timed ' + which + (' 1.0' if which == 'end' else ''), file=sys.stderr, flush=True)\n"
+        "    sys.stdin.readline()\n"
+        "    seen.append(os.path.exists(os.path.join(%r, which)))\n"
+        "print('{\"seen\": %%s}' %% str(seen).lower())\n" % str(snaps))
+    snaps.mkdir()
+
+    class Gpu(object):
+        def started(self, pid):
+            pass
+
+        def mark(self, which, t):
+            (snaps / which).write_text("x")
+
+    out, _, _, _ = run.run_workload([sys.executable, str(script)], Gpu())
+    assert json.loads(out) == {"seen": [True, True]}
+
+
+def test_a_device_line_without_a_core_count_still_counts():
+    class Gpu(object):
+        def busy(self, window_s):
+            return 0.5 * window_s, "drm_fdinfo"
+    r = _result("device")
+    run.add_gpu_utilization(r, Gpu(), 10.0, dict(DEVICE_LINE, cores=0))
+    assert r["utilization"]["utilization"] == pytest.approx(0.5)
+    assert "host CPU time 9.900 s" in r["notes"] and "0 cores" not in r["notes"]

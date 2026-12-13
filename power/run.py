@@ -162,7 +162,8 @@ def add_gpu_utilization(result, gpu, window_s, device=None):
     result["utilization"] = None
     if not device:
         return
-    host = "host CPU time %.3f s over %d cores" % (device["cpu_s"], device["cores"])
+    host = "host CPU time %.3f s" % device["cpu_s"] + (
+        " over %d cores" % device["cores"] if device["cores"] > 0 else "")
     result["notes"] = "; ".join(x for x in (result.get("notes"), host) if x)
     reading = gpu.busy(window_s) if gpu else None
     if reading is None:
@@ -183,7 +184,18 @@ def run_workload(cmd, gpu=None, device=None):
     process and the window's marks as they arrive. device, a dict, receives the
     runner's "eaw: device work" line: work, cpu_s and cores."""
     marks = {}
-    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    # EAW_SYNC: the runner waits after each marker for a line on stdin, sent once the
+    # snapshot is taken, so the GPU counters bound exactly the timed window.
+    env = dict(os.environ, EAW_SYNC="1")
+    proc = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                            stderr=subprocess.PIPE, text=True, env=env)
+
+    def ack():
+        try:
+            proc.stdin.write("\n")
+            proc.stdin.flush()
+        except (BrokenPipeError, OSError):
+            pass   # the workload exited, or does not wait
     if gpu:
         gpu.started(proc.pid)
     out = []
@@ -195,10 +207,12 @@ def run_workload(cmd, gpu=None, device=None):
             marks["begin"] = t
             if gpu:
                 gpu.mark("begin", t)
+            ack()
         elif line.startswith("eaw: timed end"):
             marks["end"] = t
             if gpu:
                 gpu.mark("end", t)
+            ack()
             marks["wall"] = float(line.split()[3])
         elif _DEVICE.match(line):
             m = _DEVICE.match(line)
@@ -209,6 +223,10 @@ def run_workload(cmd, gpu=None, device=None):
             sys.stderr.write(line)
     proc.wait()
     reader.join()
+    try:
+        proc.stdin.close()
+    except (BrokenPipeError, OSError):
+        pass
     if proc.returncode != 0:
         raise SystemExit("workload failed (exit %d): %s" % (proc.returncode, " ".join(cmd)))
     if "begin" not in marks or "end" not in marks:

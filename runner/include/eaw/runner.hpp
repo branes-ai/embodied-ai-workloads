@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdio>
+#include <cstdlib>
 #include <ctime>
 #include <fstream>
 #include <functional>
@@ -143,6 +144,16 @@ inline int physical_cores() {
 #endif
 }
 
+/// With EAW_SYNC set (power/run.py sets it), wait after a marker until the parent
+/// has taken its snapshot of the counters and answers with a line on stdin, so no
+/// device work of the window starts before its begin snapshot, and none after it
+/// (the precision check) runs before its end snapshot.
+inline void sync_with_parent() {
+    if (!std::getenv("EAW_SYNC")) return;
+    std::string ack;
+    std::getline(std::cin, ack);
+}
+
 /// Warm up, then time updates per `s`. `update` runs one update, and returns
 /// only when its result is complete (device work included).
 inline timing run(const schedule& s, const std::function<void()>& update) {
@@ -156,6 +167,7 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
         : clock::duration::zero();
 
     std::cerr << "eaw: timed begin" << std::endl;
+    sync_with_parent();
     const double cpu0 = process_cpu_seconds();
     const auto start = clock::now();
     const auto deadline = start + std::chrono::duration_cast<clock::duration>(
@@ -185,6 +197,7 @@ inline timing run(const schedule& s, const std::function<void()>& update) {
     // The window's length as the workload measured it: power/run.py uses it for
     // the energy, so a delay in reading the markers cannot shorten the window.
     std::cerr << "eaw: timed end " << t.wall_s << std::endl;
+    sync_with_parent();
     return t;
 }
 
@@ -274,7 +287,8 @@ struct description {
 /// and power/run.py builds the GPU's utilization from it and the GPU's busy time.
 inline json::value utilization_of(const description& d, const timing& t) {
     const int cores = physical_cores();
-    if (d.work_per_update <= 0 || cores <= 0 || t.wall_s <= 0) return {};
+    if (d.work_per_update <= 0 || t.wall_s <= 0) return {};
+    // A device run's server is the GPU: the core count is only a note there.
     if (d.where != space::host) {
         std::ostringstream line;   // every digit: the work is an exact count of flops
         line << std::setprecision(17) << "eaw: device work " << d.work_per_update
@@ -282,6 +296,7 @@ inline json::value utilization_of(const description& d, const timing& t) {
         std::cerr << line.str() << std::endl;
         return {};
     }
+    if (cores <= 0) return {};
     return json::object{
         {"operator", "fma"},
         {"work_per_update", d.work_per_update},
