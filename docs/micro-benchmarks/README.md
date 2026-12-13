@@ -126,11 +126,11 @@ Medians over 2000 samples, after 200 warm-up, with the 10th and 99th percentiles
 | Ventuno Q | Vulkan, Adreno 623 (Mesa Turnip) | 98 µs (p99 938) | 96 µs | 1.6 µs | 0.75 µs host, 0.64 device |
 | IQ-8275 EVK | Vulkan, Adreno 623 (Qualcomm driver) | 108 µs (p99 3548) | 75 µs | 2.9 µs | 3.0 µs host, 1.0 device |
 | Mac mini M2 | Metal, M2 GPU | 149 µs (p99 207) | — | 4.0 µs | 1.09 µs host, 0.81 GPU |
-| Jetson Orin Nano | CUDA | JETSON_RT | — | JETSON_DEV | JETSON_CHAIN |
+| Jetson Orin Nano | CUDA 12.6, Orin GPU | 31 µs (p99 38) | — | 13 µs (events, their own cost included) | 4.9 µs on a stream; 4.0 in a CUDA graph |
 | Mac mini M2 | Core ML, Neural Engine | 213 µs (fit) | — | — | 1.37 µs per add of 65,536 fp16 |
 | Ventuno Q | QNN TFLite delegate, Hexagon HTP | 331 µs mean (min 248) | — | — | 0.28 µs per op of 16 floats |
 
-- **The round trip is two to three orders of magnitude above the operation itself.** On every GPU a dispatch the host waits for costs about 100 to 150 µs; inside a chain it costs about 1 µs. An NPU's round trip is longer still, 200 to 330 µs. A workload made of small dependent operations, each one waited for, is bound by the round trip, whatever the server's peak.
+- **The round trip is one to two orders of magnitude above the operation itself.** A dispatch the host waits for costs 31 µs on the Jetson and 98 to 149 µs on the other GPUs. Inside a chain it costs 0.6 to 1.1 µs on the Adreno (Turnip) and the M2, 3 µs on the Adreno under Qualcomm's driver, and 4 to 5 µs on the Jetson, whose chain is bound by the launch rate of its CPU cores. An NPU's round trip is longer still, 200 to 330 µs. A workload made of small dependent operations, each one waited for, is bound by the round trip, whatever the server's peak.
 - **The Neural Engine is not cheaper per small op than the CPU.** Through Core ML, a chain on the CPU costs 33 µs per prediction plus 1.50 µs per add of the same size, against the Neural Engine's 213 + 1.37.
 - **The IQ-8275's Neural Processing Unit is not reachable.** Its `/dev/fastrpc-cdsp` is readable by the `fastrpc` group only, and this account is not in it: QNN cannot open a session on the DSP (`openSessionForPriority failed`, 0x72). The Jetson Orin Nano has no DLA, and the i7-12700K no NPU.
 - **How the Ventuno ran `benchmark_model`.** The Ventuno Q has QNN 2.49 and its TFLite delegate, but no TFLite. The IQ-8275's `benchmark_model` needs glibc 2.43, against the Ventuno's 2.39. It ran under the IQ-8275's own dynamic loader and C libraries, copied beside it (`DL_LOADER` in `qnn_tflite.sh`), with the Ventuno's own QNN libraries and delegate. Qualcomm's QAIRT SDK, whose headers a direct QNN program would need, is no longer a public download.

@@ -59,11 +59,11 @@ inline void header(const char* api, const std::string& device, const options& o)
 }
 
 inline void row(const char* what, const stats& s) {
-    std::printf("  %-44s median %9.2f us   p10 %9.2f   p99 %9.2f\n", what, s.median, s.p10, s.p99);
+    std::printf("  %-48s median %9.2f us   p10 %9.2f   p99 %9.2f\n", what, s.median, s.p10, s.p99);
 }
 
 inline void row1(const char* what, double us) {
-    std::printf("  %-44s        %9.3f us\n", what, us);
+    std::printf("  %-48s        %9.3f us\n", what, us);
 }
 
 }  // namespace dl
