@@ -269,7 +269,7 @@ def render_sweeps(workload, groups):
     """Latency against the swept parameter. Where a machine has more than one CPU build,
     a chart of its CPU builds, a line each; then the device backends' spaces, each panel
     with the machine's fastest CPU build (lowest geometric mean of p50 over its points) as
-    its host line. Otherwise one chart, the CPU line in every panel."""
+    its host line, named in the panel's title. Otherwise one chart, the CPU line in every panel."""
     key = _sweep_param(groups)
     if not key:
         return []
@@ -313,12 +313,14 @@ def render_sweeps(workload, groups):
             fastest = min(cpu[hw], key=lambda k: _geomean(p[1].get("p50_ms") for p in cpu[hw][k]),
                           default=None) if hw in cpu else None
             host = {"host": cpu[hw][fastest]} if fastest else {}
-            ends = {"host": "host (%s)" % fastest} if fastest and several else {}
+            # The panel's title names the host line's build: as its end label, it would
+            # widen the margin and squeeze the plot.
+            named = ", host %s" % fastest if fastest and several else ""
             backends = sorted(b for h, b in device if h == hw)
             for b in backends:
-                panels.append((MACHINES.get(hw, hw), b, dict(host, **device[(hw, b)]), ends))
+                panels.append((MACHINES.get(hw, hw), b + named, dict(host, **device[(hw, b)])))
             if not backends and not several and host:
-                panels.append((MACHINES.get(hw, hw), "cpu", host, ends))
+                panels.append((MACHINES.get(hw, hw), "cpu", host))
         title = ("%s, %s: the devices against the fastest CPU build, latency against %s" if several
                  else "%s, %s: latency against %s") % (workload, fmt, key)
         svg = charts.sweep_chart(title, key, panels, budget) if panels else ""

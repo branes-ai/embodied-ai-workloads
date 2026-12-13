@@ -665,7 +665,10 @@ def test_several_cpu_builds_get_their_own_chart_and_the_fastest_meets_the_device
     assert "the CPU builds, latency against n" in text
     assert ">simd ×6</text>" in text and ">openblas ×6</text>" in text and ">generic</text>" in text
     assert "the devices against the fastest CPU build" in text
-    assert ">host (simd ×6)</text>" in text      # the fastest build is the device's host line
+    # The fastest build is the device panel's host line, named in the panel's title, so
+    # the line's end label stays short and the plot keeps its width.
+    assert ">Jetson Orin Nano · cuda, host simd ×6</text>" in text
+    assert ">host (simd" not in text
     assert "cpu simd ×6 · host" in text           # and a bar row of its own
 
 
