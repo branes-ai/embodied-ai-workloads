@@ -5,17 +5,60 @@
       "name": "gcc",
       "displayName": "Release, GCC",
       "binaryDir": "${sourceDir}/build/gcc",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_CXX_COMPILER": "g++" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++"
+      }
     },
     {
       "name": "clang",
       "displayName": "Release, Clang",
       "binaryDir": "${sourceDir}/build/clang",
-      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release", "CMAKE_CXX_COMPILER": "clang++" }
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "clang++"
+      }
+    },
+    {
+      "name": "simd",
+      "displayName": "Release, GCC, MTL5's native SIMD kernels (Highway, blocked GEMM, -march=native)",
+      "binaryDir": "${sourceDir}/build/simd",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++",
+        "MTL5_WITH_HIGHWAY": "ON",
+        "MTL5_NATIVE_FAST_GEMM": "ON",
+        "MTL5_NATIVE_ARCH": "ON"
+      }
+    },
+    {
+      "name": "blas",
+      "displayName": "Release, GCC, the host path on the system BLAS and LAPACK",
+      "binaryDir": "${sourceDir}/build/blas",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++",
+        "MTL5_WITH_BLAS": "ON",
+        "MTL5_WITH_LAPACK": "ON"
+      }
     }
   ],
   "buildPresets": [
-    { "name": "gcc", "configurePreset": "gcc" },
-    { "name": "clang", "configurePreset": "clang" }
+    {
+      "name": "gcc",
+      "configurePreset": "gcc"
+    },
+    {
+      "name": "clang",
+      "configurePreset": "clang"
+    },
+    {
+      "name": "simd",
+      "configurePreset": "simd"
+    },
+    {
+      "name": "blas",
+      "configurePreset": "blas"
+    }
   ]
 }

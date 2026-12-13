@@ -52,6 +52,12 @@ endforeach()
 if(MTL5_NATIVE_ARCH)
     string(APPEND _eaw_flags " ${MTL5_NATIVE_ARCH_FLAGS}")
 endif()
+# The MTL5 options that choose the host path, so a result names its CPU build.
+foreach(_opt MTL5_WITH_BLAS MTL5_WITH_LAPACK MTL5_WITH_HIGHWAY MTL5_NATIVE_FAST_GEMM)
+    if(${_opt})
+        string(APPEND _eaw_flags " [${_opt}]")
+    endif()
+endforeach()
 target_compile_definitions(eaw_runner INTERFACE
     "EAW_MTL5_COMMIT=\"${EAW_MTL5_COMMIT}\""
     "EAW_CXX_FLAGS=\"${_eaw_flags}\""
