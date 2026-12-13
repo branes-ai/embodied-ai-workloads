@@ -41,6 +41,7 @@ A measured peak is a lower bound of the hardware's true peak: a better kernel co
 |---|---|---|
 | [`vulkan-fma-peak`](https://github.com/branes-ai/embodied-ai-workloads/tree/main/micro-benchmarks/vulkan-fma-peak) | a Vulkan GPU | peak FP32 FMA throughput: 4, 8, 16 or 32 independent vec4 FMA chains per invocation, workgroups of 64, 128 or 256, timed with GPU timestamps |
 | [`amx-fma-peak`](https://github.com/branes-ai/embodied-ai-workloads/tree/main/micro-benchmarks/amx-fma-peak) | Apple's AMX matrix units | peak FP32 and FP64 FMA throughput: outer products into independent accumulator tiles, from threads on the P and E clusters |
+| [`dispatch-latency`](https://github.com/branes-ai/embodied-ai-workloads/tree/main/micro-benchmarks/dispatch-latency) | GPUs and NPUs | the cost of one operation: a round trip from the host, and one link of a chain of dependent operations in one submission; Vulkan, CUDA, Metal, Core ML (Neural Engine), QNN (Hexagon) |
 
 ### vulkan-fma-peak
 
@@ -90,3 +91,46 @@ Each repeated to within 0.2%.
 - **The P unit runs about 474 flops per core clock** at 3.46 GHz, 93% of one 512-flop outer product per clock.
 - **The E unit is small.** It adds 7% to the P unit, from any number of E threads.
 - **Accelerate's sgemm reaches 1373 GFLOP/s at n = 512 and 1377 to 1397 at n = 1024,** 78% of the peak, the same as the workload's gemm. At n = 4096 it falls to between 974 and 1099 from run to run.
+
+### dispatch-latency
+
+```bash
+cmake -S micro-benchmarks/dispatch-latency -B build/dispatch
+cmake --build build/dispatch
+./build/dispatch/dispatch-vulkan        # or dispatch-cuda, dispatch-metal
+```
+
+**Why it exists.** A peak says what a server can do when it is kept busy. The ESKF at its nominal size (k = 32) does not keep a GPU busy. An update is about 1 MFLOP, in a chain of small dependent operations, each one synchronized with the host. It takes 7.5 ms on the Ventuno Q's GPU, 5.7 ms on the Jetson's, 21.5 ms on the Mac's and 56 ms on the IQ-8275's, as long as 50 to 500 GPU round trips. At k = 512 the GPUs still deliver less than the CPU of the same machine. The cost that bounds such a workload is the cost of one operation, and this benchmark measures it.
+
+**The operation.** One invocation adds 1 to one 32-bit word: the smallest dispatch that does visible work. Chained, each dispatch depends on the one before. Every back end checks at the end that the word counts every dispatch. Each reports:
+
+| Row | What it measures |
+|---|---|
+| round trip | record (or encode), submit and wait for one dispatch, on the host clock: the cost of an operation the host waits for |
+| pre-recorded round trip (Vulkan) | the same, submitting a command buffer recorded once |
+| one dispatch on the device clock | GPU timestamps (Vulkan), events (CUDA) or the command buffer's GPU times (Metal) around one dispatch |
+| chained, per dispatch | 1000 dependent dispatches in one submission (barriers between them; one stream for CUDA, one serial encoder for Metal), divided by 1000: the cost of an operation the host does not wait for |
+| chained in a CUDA graph (CUDA) | the same chain, captured once and launched as one graph |
+
+Medians over 2000 samples, after 200 warm-up, with the 10th and 99th percentiles.
+
+**The NPUs** run an ML runtime's smallest graph rather than a kernel, since neither exposes a kernel interface:
+
+- **The Apple Neural Engine,** through Core ML. `coreml_models.py` (coremltools) writes models that chain 1, 2, 4, … 1000 dependent fp16 adds of 65,536 elements. `dispatch-coreml` times one prediction of each, and reports the device Core ML's compute plan chose for every add. Core ML picks the device by cost and has no Neural-Engine-only setting: it keeps a lone add, and even a chain of 32, on the CPU. A least-squares line through the models planned on the Neural Engine separates its round trip from its per-add cost.
+- **The Qualcomm Hexagon NPU,** through TFLite's `benchmark_model` with Qualcomm's QNN TFLite delegate on the HTP backend (`qnn_tflite.sh`). `tflite_models.py` writes one float32 add of 16 elements, and a chain of 1000 add-multiply pairs, 2000 ops; it refuses a model whose chain the converter folded. The script refuses a run that the delegate did not take whole.
+
+#### Results
+
+| Machine | API, device | Round trip (median) | Pre-recorded | One dispatch, device clock | Chained, per op |
+|---|---|---|---|---|---|
+| Ventuno Q | Vulkan, Adreno 623 (Mesa Turnip) | 98 µs (p99 938) | 96 µs | 1.6 µs | 0.75 µs host, 0.64 device |
+| IQ-8275 EVK | Vulkan, Adreno 623 (Qualcomm driver) | 108 µs (p99 3548) | 75 µs | 2.9 µs | 3.0 µs host, 1.0 device |
+| Mac mini M2 | Metal, M2 GPU | 149 µs (p99 207) | — | 4.0 µs | 1.09 µs host, 0.81 GPU |
+| Jetson Orin Nano | CUDA | JETSON_RT | — | JETSON_DEV | JETSON_CHAIN |
+| Mac mini M2 | Core ML, Neural Engine | 213 µs (fit) | — | — | 1.37 µs per add of 65,536 fp16 |
+| Ventuno Q | QNN TFLite delegate, Hexagon HTP | 331 µs mean (min 248) | — | — | 0.28 µs per op of 16 floats |
+
+- **The round trip is two to three orders of magnitude above the operation itself.** On every GPU a dispatch the host waits for costs about 100 to 150 µs; inside a chain it costs about 1 µs. An NPU's round trip is longer still, 200 to 330 µs. A workload made of small dependent operations, each one waited for, is bound by the round trip, whatever the server's peak.
+- **The Neural Engine is not cheaper per small op than the CPU.** Through Core ML, a chain on the CPU costs 33 µs per prediction plus 1.50 µs per add of the same size, against the Neural Engine's 213 + 1.37.
+- **The IQ-8275's Neural Processing Unit is not reachable.** Its `/dev/fastrpc-cdsp` is readable by the `fastrpc` group only, and this account is not in it: QNN cannot open a session on the DSP (`openSessionForPriority failed`, 0x72). The Jetson Orin Nano has no DLA, and the i7-12700K no NPU.
+- **How the Ventuno ran `benchmark_model`.** The Ventuno Q has QNN 2.49 and its TFLite delegate, but no TFLite. The IQ-8275's `benchmark_model` needs glibc 2.43, against the Ventuno's 2.39. It ran under the IQ-8275's own dynamic loader and C libraries, copied beside it (`DL_LOADER` in `qnn_tflite.sh`), with the Ventuno's own QNN libraries and delegate. Qualcomm's QAIRT SDK, whose headers a direct QNN program would need, is no longer a public download.

@@ -1,0 +1,6 @@
+#version 450
+// One invocation adds 1 to one word: the smallest dispatch that does visible work,
+// and, chained, a dependence from one dispatch to the next.
+layout(local_size_x = 1) in;
+layout(std430, binding = 0) buffer B { uint v[]; } b;
+void main() { b.v[0] += 1u; }
