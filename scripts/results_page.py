@@ -191,7 +191,7 @@ BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop")}
 
 # For a swept workload, the sizes that get bar charts: the sweep chart covers the
 # rest, and the data page every number. A workload not listed gets them all.
-BAR_SIZES = {"eskf": (8, 64, 256)}
+BAR_SIZES = {"eskf": (8, 64, 256), "gemm": (64, 256, 1024)}
 
 
 def _bar_groups(workload, groups):
