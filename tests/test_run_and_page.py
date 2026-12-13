@@ -76,11 +76,16 @@ def _write(tmp_path, machine, session, result):
     (d / run.safe_name(result)).write_text(json.dumps(result))
 
 
+def _charts(results):
+    """Every class page, joined: the charts the tests look for."""
+    return "\n".join(results_page.render_class(c, results) for c in results_page.classes(results))
+
+
 def test_page_from_results(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
     results = results_page.load(str(tmp_path))
-    text = results_page.render(results)
-    assert "## gemm" in text and "### n = 128" in text
+    text = _charts(results)
+    assert "# Matrix product (gemm)" in text and "\n## n = 128" in text
     row, = results_page.index_rows(results)
     assert (row["machine"], row["session"], row["backend"], row["memory_space"], row["format"],
             row["parameters"], row["p50_ms"], row["p99_ms"], row["max_ms"], row["energy_mj"]) == (
@@ -89,9 +94,11 @@ def test_page_from_results(tmp_path):
 
 def test_the_results_page_has_charts_and_no_tables(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
-    text = results_page.render(results_page.load(str(tmp_path)))
-    assert "<svg" in text and "](data.md)" in text
-    assert not any(line.startswith("|") for line in text.splitlines())
+    text = _charts(results_page.load(str(tmp_path)))
+    assert "<svg" in text and "](data/README.md)" in text
+    overview = results_page.render_overview(results_page.load(str(tmp_path)))
+    for page in (text, overview):
+        assert not any(line.startswith("|") for line in page.splitlines())
 
 
 def test_the_data_page_holds_every_row_in_its_table(tmp_path):
@@ -131,22 +138,23 @@ def test_the_index_has_a_column_per_parameter(tmp_path):
 
 
 def test_page_check_detects_a_stale_page(tmp_path):
-    res, page = tmp_path / "results", tmp_path / "page.md"
+    res, page = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
-    assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
-    assert results_page.main(["--check", "--results", str(res), "--page", str(page)]) == 0
-    assert (tmp_path / "data.md").exists() and (res / "index.csv").exists()
+    assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(page)]) == 0
+    assert (page / "data" / "README.md").exists() and (page / "gemm.md").exists()
+    assert (res / "index.csv").exists()
     other = dict(RESULT, timestamp="2026-12-12T19:00:00Z")
     _write(res, "intel_core_i7_12700k", "s1", other)
-    assert results_page.main(["--check", "--results", str(res), "--page", str(page)]) == 1
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(page)]) == 1
 
 
 def test_the_check_covers_the_index(tmp_path):
-    res, page = tmp_path / "results", tmp_path / "page.md"
+    res, page = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
-    assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
+    assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
     (res / "index.json").write_text("{}")
-    assert results_page.main(["--check", "--results", str(res), "--page", str(page)]) == 1
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(page)]) == 1
 
 
 def test_invalid_result_is_rejected(tmp_path):
@@ -219,8 +227,8 @@ def test_page_in_the_current_directory(tmp_path, monkeypatch):
     res = tmp_path / "results"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     monkeypatch.chdir(tmp_path)
-    assert results_page.main(["--results", str(res), "--page", "page.md"]) == 0
-    assert (tmp_path / "page.md").exists()
+    assert results_page.main(["--results", str(res), "--pages-dir", "."]) == 0
+    assert (tmp_path / "README.md").exists() and (tmp_path / "gemm.md").exists()
 
 
 def test_a_failed_idle_measurement_raises():
@@ -238,10 +246,10 @@ def test_a_failed_idle_measurement_raises():
 
 
 def test_page_is_utf8(tmp_path):
-    res, page = tmp_path / "results", tmp_path / "page.md"
+    res, page = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
-    assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
-    assert "·".encode("utf-8") in page.read_bytes()
+    assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
+    assert "·".encode("utf-8") in (page / "gemm.md").read_bytes()
 
 
 def test_ina232_found_by_name(tmp_path):
@@ -313,8 +321,8 @@ def test_parameter_sets_sort_as_numbers(tmp_path):
         r["conditions"]["parameters"] = {"n": n}
         r["timestamp"] = "2026-12-12T18:00:%02dZ" % (n % 60)
         _write(tmp_path, "intel_core_i7_12700k", "s1", r)
-    text = results_page.render(results_page.load(str(tmp_path)))
-    assert text.index("### n = 64") < text.index("### n = 256") < text.index("### n = 1024")
+    text = _charts(results_page.load(str(tmp_path)))
+    assert text.index("\n## n = 64") < text.index("\n## n = 256") < text.index("\n## n = 1024")
 
 
 def test_powermetrics_exit_mid_run_is_an_error(tmp_path):
@@ -331,7 +339,7 @@ def test_powermetrics_exit_mid_run_is_an_error(tmp_path):
 
 
 def test_powermetrics_command_matches_the_documented_rule():
-    doc = open(os.path.join(os.path.dirname(results_page.PAGE), "..", "getting-started",
+    doc = open(os.path.join(results_page.PAGES, "..", "getting-started",
                             "running.md"), encoding="utf-8").read()
     cmd = power.PowermetricsBackend.COMMAND[2:]  # after sudo -n
     rule = " ".join(cmd).replace(",", "\\,")
@@ -343,7 +351,7 @@ import charts  # noqa: E402
 
 def test_one_style_block_and_hover_titles(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
-    text = results_page.render(results_page.load(str(tmp_path)))
+    text = _charts(results_page.load(str(tmp_path)))
     assert text.count("<style>") == 1
     assert "<title>i7-12700K · cpu · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
 
@@ -367,7 +375,7 @@ def test_charts_use_each_machines_newest_session(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", old)
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-13", new)
     results = results_page.load(str(tmp_path))
-    text = results_page.render(results)
+    text = _charts(results)
     assert "p50 0.25 ms" in text and "p50 0.35 ms" not in text
     assert [r["session"] for r in results_page.index_rows(results)] == ["2026-12-12", "2026-12-13"]
 
@@ -384,9 +392,9 @@ def _sweep_result(k, space="host", backend="cpu", p50=1.0):
 def test_a_one_parameter_sweep_gets_a_line_chart_with_its_budget(tmp_path):
     for k in (1, 2, 4, 8):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
-    text = results_page.render(results_page.load(str(tmp_path)))
+    text = _charts(results_page.load(str(tmp_path)))
     assert "eskf, f64: latency against landmarks" in text
-    assert text.index("latency against landmarks") < text.index("### landmarks = 1")
+    assert text.index("latency against landmarks") < text.index("## landmarks = 1")
     assert 'class="budget"' in text and "200 Hz" in text
     assert text.count('class="s1 dot"') == 4
 
@@ -394,7 +402,7 @@ def test_a_one_parameter_sweep_gets_a_line_chart_with_its_budget(tmp_path):
 def test_two_sizes_are_not_a_sweep(tmp_path):
     for k in (1, 2):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
-    assert "latency against" not in results_page.render(results_page.load(str(tmp_path)))
+    assert "latency against" not in _charts(results_page.load(str(tmp_path)))
 
 
 def test_sweep_panels_are_per_machine_with_a_line_per_space():
@@ -460,18 +468,60 @@ def test_a_machine_with_two_device_backends_gets_a_panel_each(tmp_path):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
         _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k, "device", "cuda", 3.0))
         _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k, "device", "vulkan", 5.0))
-    text = results_page.render(results_page.load(str(tmp_path)))
+    text = _charts(results_page.load(str(tmp_path)))
     assert ">i7-12700K · cuda</text>" in text and ">i7-12700K · vulkan</text>" in text
     assert text.count('class="line l1"') == 2 and text.count('class="line l2"') == 2
 
 
 def test_the_pages_link_to_each_other_where_they_are_written(tmp_path):
-    res = tmp_path / "results"
+    res, pages = tmp_path / "results", tmp_path / "site" / "r"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
-    page, data = tmp_path / "a" / "charts.md", tmp_path / "b" / "rows.md"
-    assert results_page.main(["--results", str(res), "--page", str(page),
-                              "--data-page", str(data)]) == 0
-    assert "](../b/rows.md)" in page.read_text() and "](../a/charts.md)" in data.read_text()
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    overview, cls, data = (pages / "README.md").read_text(), (pages / "gemm.md").read_text(), \
+        (pages / "data" / "README.md").read_text()
+    assert "](gemm.md)" in overview and "](data/README.md)" in overview
+    assert "](README.md)" in cls and "](data/README.md)" in cls
+    assert '<a href="../data/?workload=gemm">' in cls
+    assert "](../README.md)" in data
+
+
+def test_each_class_gets_its_page_in_the_overview_order(tmp_path):
+    for k in (1, 2, 4):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
+    _write(tmp_path, "intel_core_i7_12700k", "s1", RESULT)
+    other = copy.deepcopy(RESULT)
+    other["model_id"] = "softmax"
+    _write(tmp_path, "intel_core_i7_12700k", "s1", other)
+    results = results_page.load(str(tmp_path))
+    assert [c["name"] for c in results_page.classes(results)] == ["gemm", "eskf", "softmax"]
+    gemm = results_page.render_class(results_page.classes(results)[0], results)
+    assert "landmarks" not in gemm and "softmax" not in gemm   # a page holds its class only
+    overview = results_page.render_overview(results)
+    assert overview.index("(gemm.md)") < overview.index("(eskf.md)") < overview.index("(softmax.md)")
+
+
+def test_a_workload_named_like_a_reserved_page_gets_another_name(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["model_id"] = "data"
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    names = [c["name"] for c in results_page.classes(results_page.load(str(tmp_path)))]
+    assert names == ["data-workload"]
+
+
+def test_a_page_no_class_needs_is_removed_and_the_check_reports_it(tmp_path):
+    res, pages = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    (pages / "old.md").write_text("# Old\n\n" + results_page.MARKER + "\n")
+    (pages / "notes.md").write_text("# Hand-written\n")
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(pages)]) == 1
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    assert not (pages / "old.md").exists() and (pages / "notes.md").exists()
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(pages)]) == 0
+
+
+def test_the_data_page_presets_its_menus_from_the_link():
+    assert "URLSearchParams(window.location.search)" in results_page.DATA_TABLE_JS
 
 
 def test_text_parameters_sort_as_text(tmp_path):
@@ -484,22 +534,6 @@ def test_text_parameters_sort_as_text(tmp_path):
     assert '"numeric":["n"]' in text
 
 
-def test_outputs_that_share_a_path_are_refused(tmp_path):
-    res = tmp_path / "results"
-    _write(res, "intel_core_i7_12700k", "s1", RESULT)
-    assert results_page.main(["--results", str(res), "--page", str(tmp_path / "data.md")]) == 2
-    assert not (tmp_path / "data.md").exists()
-
-
 def test_the_table_shows_every_index_column():
     for k in results_page.INDEX_TAIL:
         assert "k: '%s'" % k in results_page.DATA_TABLE_JS, k
-
-
-def test_outputs_that_share_a_file_through_a_symlink_are_refused(tmp_path):
-    res = tmp_path / "results"
-    _write(res, "intel_core_i7_12700k", "s1", RESULT)
-    (tmp_path / "pages").mkdir()
-    (tmp_path / "alias").symlink_to(tmp_path / "pages", target_is_directory=True)
-    assert results_page.main(["--results", str(res), "--page", str(tmp_path / "pages" / "r.md"),
-                              "--data-page", str(tmp_path / "alias" / "r.md")]) == 2

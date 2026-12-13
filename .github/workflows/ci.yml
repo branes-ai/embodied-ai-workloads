@@ -52,8 +52,8 @@ jobs:
               --results "$RUNNER_TEMP/results" \
               -- build/${{ matrix.compiler }}/workloads/eskf/eaw-eskf --landmarks 8 --updates 200 --format $fmt
           done
-          python scripts/results_page.py --results "$RUNNER_TEMP/results" --page "$RUNNER_TEMP/page.md"
-          cat "$RUNNER_TEMP/page.md"
+          python scripts/results_page.py --results "$RUNNER_TEMP/results" --pages-dir "$RUNNER_TEMP/pages"
+          cat "$RUNNER_TEMP/pages/README.md"
 
   results:
     name: Results and page

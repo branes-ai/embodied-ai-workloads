@@ -93,8 +93,8 @@ It also records the OS, the CPU governor, the power mode (`nvpmodel` on a Jetson
 A session is one machine's runs, at one commit of this repository and of MTL5.
 
 1. Run the workloads on the machine with `power/run.py --session <date>[-label]`. Lab machines are run by hand, not on a schedule, since they are powered on for the session.
-2. Regenerate the pages and the index: `python3 scripts/results_page.py`. It writes the [Results](../results/README.md) page (charts), the [Results data](../results/data.md) page (every row, to filter and sort), and `results/index.csv` and `results/index.json` (the same rows, for tools and language models).
-3. Open a pull request with the new `results/<machine>/<session>/` folder and the four generated files. CI validates every result against embodied_schemas, checks that each file's `hardware_id` is its machine folder, and checks that the pages and the index match the files.
+2. Regenerate the pages and the index: `python3 scripts/results_page.py`. It writes a page of charts per operator class (`docs/results/<class>.md`, the classes listed in the script's `CLASSES`), the [Results](../results/README.md) overview that links them, the [Results data](../results/data/README.md) page (every row, to filter and sort), and `results/index.csv` and `results/index.json` (the same rows, for tools and language models). A new workload gets a class page of its own until `CLASSES` places it; a class page no workload needs any more is deleted.
+3. Open a pull request with the new `results/<machine>/<session>/` folder and the generated files. CI validates every result against embodied_schemas, checks that each file's `hardware_id` is its machine folder, and checks that the pages and the index match the files.
 4. On merge, the site redeploys with the new results.
 
-The charts are on the [Results](../results/README.md) page, and every number on the [Results data](../results/data.md) page.
+The charts are on the class pages listed on [Results](../results/README.md), and every number on the [Results data](../results/data/README.md) page.

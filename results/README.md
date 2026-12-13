@@ -14,7 +14,8 @@ Each file is one run, an embodied_schemas `BenchmarkResult`, written by
   machine, session, backend, memory space, format, each size parameter,
   latency, energy, precision, commits, and the file), for tools and language
   models;
-- `docs/results/README.md`, the charts, and `docs/results/data.md`, the same
-  rows in a table to filter and sort.
+- `docs/results/<class>.md`, a page of charts per operator class;
+  `docs/results/README.md`, the overview that links them; and
+  `docs/results/data/README.md`, the same rows in a table to filter and sort.
 
 See `docs/getting-started/running.md`.
