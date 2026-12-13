@@ -278,8 +278,39 @@ struct description {
     double work_per_update = 0.0;
 };
 
+/// The CPU's matrix units: on Apple silicon one AMX unit per CPU cluster, the cores
+/// that share an L2 cache. 0 where there are none this code knows of.
+inline int matrix_units() {
+#if defined(__APPLE__) && defined(__aarch64__)
+    auto get = [](const std::string& name) {
+        int v = 0;
+        std::size_t size = sizeof v;
+        return sysctlbyname(name.c_str(), &v, &size, nullptr, 0) == 0 ? v : 0;
+    };
+    int units = 0;
+    for (int level = 0, n = get("hw.nperflevels"); level < n; ++level) {
+        const std::string p = "hw.perflevel" + std::to_string(level) + ".";
+        const int cores = get(p + "physicalcpu"), per = get(p + "cpusperl2");
+        if (cores > 0 && per > 0) units += (cores + per - 1) / per;
+    }
+    return units;
+#else
+    return 0;
+#endif
+}
+
+/// The server of a host run: the matrix units for a BLAS that runs on them
+/// (Accelerate on Apple silicon runs on AMX), else the cores' FP and vector pipes.
+/// {name, units}; units 0 when they cannot be counted.
+inline std::pair<std::string, int> host_server(const std::string& runtime) {
+    if (runtime == "MTL5 over Accelerate" && matrix_units() > 0) return {"matrix", matrix_units()};
+    return {"cpu", physical_cores()};
+}
+
 /// What an XUE analysis needs of a host run: the work per update, and the busy time
-/// of the CPU, its server, over the timed window, from the process's CPU time.
+/// of its server over the timed window, from the process's CPU time. For the CPU's
+/// cores that is their busy time; for its matrix units, the time of the cores that
+/// feed them, one unit per cluster, an upper bound of the units' own busy time.
 ///
 /// A device space's server is the GPU, whose busy time the workload cannot read:
 /// its result carries no utilization, so it is never measured against the CPU's
@@ -296,15 +327,16 @@ inline json::value utilization_of(const description& d, const timing& t) {
         std::cerr << line.str() << std::endl;
         return {};
     }
-    if (cores <= 0) return {};
+    const auto [server, units] = host_server(runtime_of(d.where));
+    if (units <= 0) return {};
     return json::object{
         {"operator", "fma"},
         {"work_per_update", d.work_per_update},
-        {"server", "cpu"},
-        {"server_units", cores},
+        {"server", server},
+        {"server_units", units},
         {"window_s", t.wall_s},
         {"busy_s", t.cpu_s},
-        {"utilization", t.cpu_s / (t.wall_s * cores)},
+        {"utilization", t.cpu_s / (t.wall_s * units)},
         {"source", "process_cpu_time"},
     };
 }

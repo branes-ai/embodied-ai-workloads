@@ -1,0 +1,12 @@
+# Standalone: cmake -S micro-benchmarks/amx-fma-peak -B build/amxpeak && cmake --build build/amxpeak
+cmake_minimum_required(VERSION 3.20)
+project(amxpeak C)
+if(NOT APPLE OR NOT CMAKE_SYSTEM_PROCESSOR MATCHES "arm64|aarch64")
+  message(FATAL_ERROR "amxpeak needs Apple silicon")
+endif()
+if(NOT CMAKE_BUILD_TYPE)
+  set(CMAKE_BUILD_TYPE Release)
+endif()
+add_executable(amxpeak amxpeak.c)
+target_compile_definitions(amxpeak PRIVATE AMXPEAK_ACCELERATE ACCELERATE_NEW_LAPACK)
+target_link_libraries(amxpeak PRIVATE "-framework Accelerate")

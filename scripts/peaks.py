@@ -2,15 +2,30 @@
 efficiency E in the results pages' XUE analysis.
 
 A server is the set of ALUs that executes the workloads' bottleneck operator,
-the FMA: all of a machine's CPU cores (every kind, whatever number a run used),
-or its GPU. Its peak is its throughput at 100% utilization, from the datasheet
-and the microarchitecture:
+the FMA. Each kind of unit that can execute it is a server of its own, with its
+own peak:
+
+- cpu: the FP and vector pipes of all of a machine's CPU cores (every kind,
+  whatever number a run used). Scalar and SIMD floating point execute on the
+  same pipes, so code that uses one lane of them is measured against the same
+  peak, and shows a low E;
+- matrix: the CPU's matrix units, separate hardware beside the cores' pipes.
+  Apple's AMX units (one per CPU cluster) run Accelerate's BLAS;
+- gpu: the GPU.
+
+A run's server is the one its operator ran on: a run that executes on one server
+measured against another's peak gives an E that means nothing, and can pass 100%.
+
+A server's peak is its throughput at 100% utilization, from the datasheet and the
+microarchitecture:
 
     peak = units x FMA lanes per unit per clock x 2 flops x the maximum sustained clock
 
 with the CPUs at their all-core turbo clock and the GPUs at their maximum clock
-(the clocks of the power mode the machine ran in). A unit count that the vendor
-does not publish leaves the peak unknown: None, and E is not shown.
+(the clocks of the power mode the machine ran in), or measured with
+micro-benchmarks/ where the vendor publishes no unit count or no architecture
+(the Adreno 623, Apple's AMX). A peak neither published nor measured is None,
+and E is not shown.
 
 PEAKS[hardware_id][server][format] = (GFLOP/s, derivation). A machine whose clocks
 depend on a power mode holds the peaks of one mode, POWER_MODES[hardware_id]; a run
@@ -54,9 +69,20 @@ PEAKS = {
     },
     "apple_mac_mini_m2": {
         # 3.504 GHz P-cores, 2.424 GHz E-cores.
-        "cpu": {fmt: (gf, how + "; NEON only: Accelerate runs on the AMX units, outside this "
-                      "peak, so its E can pass 100%")
+        "cpu": {fmt: (gf, how + "; the cores' NEON pipes: Accelerate's BLAS runs on the "
+                      "matrix units, a server of their own")
                 for fmt, (gf, how) in _cpu([("avalanche", 4, 3.504), ("blizzard", 4, 2.424)]).items()},
+        # Apple publishes nothing on AMX: measured with micro-benchmarks/amx-fma-peak,
+        # both units fed at once (one thread on each cluster).
+        "matrix": {
+            "f32": (1758.2, "measured, micro-benchmarks/amx-fma-peak: the 2 AMX units, fma32 "
+                            "(16 x 16 outer product, 4 tiles); P-cluster unit 1639 at 3.46 GHz + "
+                            "E-cluster unit 120; a lower bound of the true peak, so E is an "
+                            "upper bound"),
+            "f64": (440.2, "measured, micro-benchmarks/amx-fma-peak: the 2 AMX units, fma64 "
+                           "(8 x 8 outer product, 8 tiles); P-cluster unit 410 + E-cluster unit "
+                           "30; a lower bound of the true peak, so E is an upper bound"),
+        },
         # 10 cores x 128 ALUs at 1.398 GHz. Apple's GPUs have no FP64.
         "gpu": {"f32": (round(1280 * 2 * 1.398, 1), "1280 ALUs x 2 flops x 1.398 GHz"),
                 "f64": (None, "no FP64 on Apple GPUs")},

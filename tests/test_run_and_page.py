@@ -847,3 +847,37 @@ def test_a_measured_gpu_peak_gives_the_ventuno_an_efficiency(tmp_path):
     assert "measured, micro-benchmarks/vulkan-fma-peak" in summary
     # The EVK has the same GPU on Qualcomm's driver: its own measured peak.
     assert peaks.peak("qualcomm_iq8275_evk", "gpu", "f32")[0] == 329.5
+
+
+def test_an_accelerate_run_on_the_matrix_units_is_measured_against_their_peak():
+    # The Mac's Accelerate gemm: 1363 GFLOP/s, on the AMX units. Against the cores'
+    # NEON peak (604) it was E = 226%; against the matrix units' (1758), 78%.
+    updates = round(1363e9 / (2.0 * 512 ** 3))     # in a 1 s window
+    r = _xue_result(hw="apple_mac_mini_m2", server="matrix", units=2, busy=1.0,
+                    updates=updates)
+    v = results_page.xue(r)
+    assert v["server"] == "matrix" and v["peak"] == 1758.2 and v["u"] == 0.5
+    assert 0.77 < v["e"] < 0.78
+    assert peaks.peak("apple_mac_mini_m2", "matrix", "f64")[0] == 440.2
+
+
+def test_an_efficiency_above_100_percent_stops_the_pages(tmp_path, capsys):
+    # The same run recorded on the cores' pipes, as before the matrix server: no
+    # server passes its peak, so the pages are not generated.
+    updates = round(1363e9 / (2.0 * 512 ** 3))
+    _write(tmp_path, "apple_mac_mini_m2", "s1",
+           _xue_result(hw="apple_mac_mini_m2", server="cpu", units=8, busy=1.0, updates=updates))
+    results = results_page.load(str(tmp_path))
+    over = results_page.impossible_efficiency(results)
+    assert len(over) == 1 and "on cpu, whose peak is 603.6 (E 226%)" in over[0]
+    pages = tmp_path / "pages"
+    assert results_page.main(["--results", str(tmp_path), "--pages-dir", str(pages)]) == 1
+    assert "E above 100%" in capsys.readouterr().err and not pages.exists()
+    # On its own server the run is within its peak, and the pages are written.
+    _write(tmp_path, "apple_mac_mini_m2", "s1",
+           _xue_result(hw="apple_mac_mini_m2", server="matrix", units=2, busy=1.0,
+                       updates=updates))
+    for f in (tmp_path / "apple_mac_mini_m2" / "s1").glob("*.json"):
+        if json.loads(f.read_text())["utilization"]["server"] == "cpu":
+            f.unlink()
+    assert results_page.impossible_efficiency(results_page.load(str(tmp_path))) == []
