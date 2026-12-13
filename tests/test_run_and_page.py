@@ -766,7 +766,7 @@ def test_xue_is_work_over_time_busy_over_capacity_and_throughput_over_peak():
 
 
 def test_an_unknown_peak_leaves_efficiency_out_but_keeps_x_and_u():
-    r = _xue_result(hw="arduino_ventuno_q", server="gpu", units=1, backend="vulkan",
+    r = _xue_result(hw="some_new_board", server="gpu", units=1, backend="vulkan",
                     space="device", busy=0.9)
     v = results_page.xue(r)
     assert v["e"] is None and v["peak"] is None and v["u"] == 0.9 and v["x"] > 0
@@ -775,19 +775,19 @@ def test_an_unknown_peak_leaves_efficiency_out_but_keeps_x_and_u():
 def test_the_summary_reports_xue_at_the_nominal_size_only(tmp_path):
     for n in (256, 512, 1024):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=n))
-    _write(tmp_path, "arduino_ventuno_q", "s1",
-           _xue_result(hw="arduino_ventuno_q", server="gpu", units=1, backend="vulkan",
+    _write(tmp_path, "some_new_board", "s1",
+           _xue_result(hw="some_new_board", server="gpu", units=1, backend="vulkan",
                        space="device", busy=0.9))
     results = results_page.load(str(tmp_path))
     pages = results_page.render_class(results_page.classes(results)[0], results)
     summary = pages["README.md"]
     assert "### f32, n = 512" in summary and "n = 256" not in summary and "n = 1024" not in summary
-    rows = [l for l in summary.splitlines() if l.startswith("| i7-12700K") or l.startswith("| Ventuno")]
+    rows = [l for l in summary.splitlines() if l.startswith("| i7-12700K") or l.startswith("| some_new_board")]
     xue_rows = [l for l in rows if "GFLOP" not in l and l.count("|") == 8]
     assert len(xue_rows) == 2                      # one row per run at n = 512, not three sizes
-    vent = next(l for l in xue_rows if "Ventuno" in l)
-    assert "| 90% | — | — |" in vent                # U, no E, no peak
-    assert "## Peak throughput" in summary and "Qualcomm does not publish" in summary
+    new = next(l for l in xue_rows if "some_new_board" in l)
+    assert "| 90% | — | — |" in new                 # U, no E, no peak
+    assert "## Peak throughput" in summary and "not in the table" in summary
     assert "](xue.md)" in summary and "](latency.md)" in summary
 
 
@@ -832,3 +832,18 @@ def test_a_jetson_peak_holds_only_for_its_power_mode():
     assert results_page.xue(r)["e"] is None
     assert peaks.peak("nvidia_jetson_orin_nano_8gb", "gpu", "f32") == (None, None)
     assert peaks.peak("intel_core_i7_12700k", "cpu", "f32")[0] > 0   # no modes: any run
+
+
+def test_a_measured_gpu_peak_gives_the_ventuno_an_efficiency(tmp_path):
+    # The Adreno 623's ALU count is unpublished; micro-benchmarks/vulkan-fma-peak
+    # measured it on the Ventuno Q.
+    _write(tmp_path, "arduino_ventuno_q", "s1",
+           _xue_result(hw="arduino_ventuno_q", server="gpu", units=1, backend="vulkan",
+                       space="device", busy=0.9))
+    results = results_page.load(str(tmp_path))
+    v = results_page.xue(results[0][1])
+    assert v["peak"] == 348.3 and abs(v["e"] - v["x"] / 348.3) < 1e-12
+    summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
+    assert "measured, micro-benchmarks/vulkan-fma-peak" in summary
+    # The EVK has the same GPU on Qualcomm's driver: its own measured peak.
+    assert peaks.peak("qualcomm_iq8275_evk", "gpu", "f32")[0] == 329.5

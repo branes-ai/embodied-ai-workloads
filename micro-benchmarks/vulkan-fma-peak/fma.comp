@@ -1,0 +1,25 @@
+#version 450
+#extension GL_EXT_control_flow_attributes : require
+// Peak FP32 FMA throughput: ACC independent vec4 FMA chains per invocation,
+// ITERS steps each, so the ALUs never wait on a result. ACC is a compile-time
+// define (glslc -DACC=n); ITERS and the workgroup size are specialization constants.
+#ifndef ACC
+#define ACC 8
+#endif
+layout(local_size_x_id = 0) in;
+layout(constant_id = 1) const int ITERS = 1024;
+layout(std430, binding = 0) writeonly buffer Out { vec4 o[]; };
+layout(push_constant) uniform P { float a; float b; } p;
+
+void main() {
+    const uint id = gl_GlobalInvocationID.x;
+    vec4 x[ACC];
+    for (int k = 0; k < ACC; ++k) x[k] = vec4(float(id) * 1e-7 + float(k));
+    const vec4 a = vec4(p.a), b = vec4(p.b);
+    for (int i = 0; i < ITERS; ++i) {
+        [[unroll]] for (int k = 0; k < ACC; ++k) x[k] = fma(x[k], a, b);
+    }
+    vec4 s = vec4(0.0);
+    for (int k = 0; k < ACC; ++k) s += x[k];
+    o[id] = s;   // keeps every chain live
+}

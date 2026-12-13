@@ -45,10 +45,7 @@ def _cpu(clusters):
 
 
 QCS8300_CPU = _cpu([("cortex_a78", 2, 2.112), ("cortex_a78", 2, 2.3616), ("cortex_a55", 4, 1.9584)])
-ADRENO_623 = {
-    "f32": (None, "Adreno 623 at 877 MHz: Qualcomm does not publish its ALU count"),
-    "f64": (None, "Adreno 623: no FP64 in Vulkan on this driver"),
-}
+ADRENO_623_F64 = (None, "Adreno 623: no FP64 in Vulkan on these drivers")
 
 PEAKS = {
     "intel_core_i7_12700k": {
@@ -73,8 +70,19 @@ PEAKS = {
                 "f64": (round(8 * 2 * 2 * 0.918, 1),
                         "8 SMs x 2 FP64 FMA/clk (as compute capability 8.6) x 2 flops x 0.918 GHz")},
     },
-    "arduino_ventuno_q": {"cpu": QCS8300_CPU, "gpu": ADRENO_623},
-    "qualcomm_iq8275_evk": {"cpu": QCS8300_CPU, "gpu": ADRENO_623},
+    # Qualcomm does not publish the Adreno 623's ALU count: its peak is measured with
+    # micro-benchmarks/vulkan-fma-peak, on each machine's own driver.
+    "arduino_ventuno_q": {"cpu": QCS8300_CPU, "gpu": {
+        "f32": (348.3, "measured, micro-benchmarks/vulkan-fma-peak: Adreno 623 at 877 MHz, Mesa "
+                       "Turnip, 16 vec4 FMA chains per invocation (199 FMA/clk); a lower bound of "
+                       "the true peak, so E is an upper bound"),
+        "f64": ADRENO_623_F64}},
+    "qualcomm_iq8275_evk": {"cpu": QCS8300_CPU, "gpu": {
+        "f32": (329.5, "measured, micro-benchmarks/vulkan-fma-peak: Adreno 623 at 877 MHz, "
+                       "Qualcomm's driver (0877.3), 32 vec4 FMA chains per invocation; Mesa "
+                       "Turnip reaches 348.3 on the same GPU (Ventuno Q). A lower bound of the "
+                       "true peak, so E is an upper bound"),
+        "f64": ADRENO_623_F64}},
 }
 
 
