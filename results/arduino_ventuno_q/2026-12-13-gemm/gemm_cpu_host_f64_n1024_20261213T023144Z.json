@@ -1,0 +1,64 @@
+{
+  "id": "gemm/arduino_ventuno_q/cpu/host/f64/n=1024/2026-12-13T02:31:44Z",
+  "model_id": "gemm",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1024,
+      1024
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 24,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 1024
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 433.1947975416667,
+    "std_ms": 4.446757800407756,
+    "min_ms": 429.894435,
+    "max_ms": 440.429384,
+    "p50_ms": 430.58081749999997,
+    "p90_ms": 440.0714503,
+    "p95_ms": 440.20244025,
+    "p99_ms": 440.38219858
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 7.40572213547928e-14,
+    "max_rel_error": 2.8712257189264894e-16,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/gemm/eaw-gemm --n 1024 --format f64 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0293ebbc40b24c989c26c11c76b0c7a9428a29ed",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T02:31:44Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 24 updates in 10.396701 s; power: 520 samples of ina232 (board input) over 10.397 s",
+  "power": {
+    "mean_watts": 13.751230769230768,
+    "peak_watts": 14.16,
+    "idle_watts": 8.687265469061876,
+    "energy_per_inference_mj": 2193.6886681777464,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

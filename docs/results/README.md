@@ -6,7 +6,7 @@ The charts and the data come from the result files under [`results/`](https://gi
 
 ## Operator classes
 
-- **[Matrix product (gemm)](gemm.md)**: 90 results from IQ-8275 EVK, Jetson Orin Nano, Mac mini M2, Ventuno Q, i7-12700K; cpu, cuda, metal, vulkan; newest session 2026-12-12-power. C = A B for square n × n matrices: the dense kernel under most of the other workloads, and the first measure of each backend and memory space.
+- **[Matrix product (gemm)](gemm.md)**: 265 results from IQ-8275 EVK, Jetson Orin Nano, Mac mini M2, Ventuno Q, i7-12700K; cpu, cuda, metal, vulkan; newest session 2026-12-13-gemm. C = A B for square n × n matrices: the dense kernel under most of the other workloads, and the first measure of each backend and memory space.
 
 - **[State estimation: error-state EKF](eskf.md)**: 136 results from Jetson Orin Nano, Mac mini M2, Ventuno Q, i7-12700K; cpu, cuda, metal, vulkan; newest session 2026-12-12-eskf. A 15-state error-state Kalman filter for an IMU: each step, at 200 Hz, is one predict and one update from k landmarks, each measured in the body frame (3k measurement rows), swept over k. On a GPU the products, the factorization and the solves go to the device backend (Metal and Vulkan factor these sizes on the host), and the rest runs on the host.
 
