@@ -27,6 +27,7 @@ import os
 import re
 import sys
 from collections import defaultdict
+from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import charts  # noqa: E402
@@ -279,7 +280,7 @@ def render_class(cls, results, data_link="data/README.md", overview_link="README
     """A class's page: charts only. The links are relative to the page. The preset link is
     an HTML one to the site's route (a page is a folder there, the data page its sibling's
     folder), since the docs build checks markdown links and a query is no file."""
-    route = "../data/?" + "&".join("workload=" + w for w in cls["workloads"][:1])
+    route = "../data/?" + "&".join("workload=" + quote(w, safe="") for w in cls["workloads"][:1])
     lines = [CLASS_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
                                  about=cls["about"] or "The %s workload." % cls["title"],
                                  data_link=data_link, data_route=route,
@@ -571,6 +572,12 @@ def main(argv=None):
         print("results_page: %s" % e, file=sys.stderr)
         return 1
     files = outputs(results, args.pages_dir, index_dir)
+    # realpath: two names for one file (a symlink) are one output, and one would overwrite the other.
+    real = [os.path.normcase(os.path.realpath(p)) for p in files]
+    if len(set(real)) != len(real):
+        print("results_page: two outputs resolve to one file (a symlink in --pages-dir or "
+              "--index-dir?); give each its own", file=sys.stderr)
+        return 2
     old = orphans(args.pages_dir, files)
     if args.check:
         stale = []

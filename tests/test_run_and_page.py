@@ -551,3 +551,21 @@ def test_text_parameters_sort_as_text(tmp_path):
 def test_the_table_shows_every_index_column():
     for k in results_page.INDEX_TAIL:
         assert "k: '%s'" % k in results_page.DATA_TABLE_JS, k
+
+
+def test_a_preset_link_encodes_the_workload_id(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["model_id"] = "a+b&c#d"
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    assert '<a href="../data/?workload=a%2Bb%26c%23d">' in results_page.render_class(cls, results)
+
+
+def test_outputs_that_resolve_to_one_file_are_refused(tmp_path):
+    res, pages = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    (pages / "data").mkdir(parents=True)
+    (pages / "data" / "README.md").symlink_to(pages / "README.md")
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
+    assert not (pages / "README.md").exists()
