@@ -8,5 +8,6 @@ The method, and each benchmark's results: [docs/micro-benchmarks](../docs/micro-
 |---|---|
 | [`vulkan-fma-peak/`](vulkan-fma-peak/) | a Vulkan GPU's peak FP32 FMA throughput |
 | [`amx-fma-peak/`](amx-fma-peak/) | the peak FP32 and FP64 FMA throughput of Apple's AMX matrix units |
+| [`dispatch-latency/`](dispatch-latency/) | the cost of one operation on a GPU or NPU: a host round trip, and one link of a chain |
 
 Each folder builds on its own, outside the workloads' build.

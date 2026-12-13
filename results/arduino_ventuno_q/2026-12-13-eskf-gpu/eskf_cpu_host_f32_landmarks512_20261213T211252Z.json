@@ -1,0 +1,75 @@
+{
+  "id": "eskf/arduino_ventuno_q/cpu/host/f32/landmarks=512/2026-12-13T21:12:52Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      1536
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 81,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 512
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 123.87036990123454,
+    "std_ms": 11.326983225218578,
+    "min_ms": 120.089533,
+    "max_ms": 198.690157,
+    "p50_ms": 121.425628,
+    "p90_ms": 123.129693,
+    "p95_ms": 132.645383,
+    "p99_ms": 174.00495780000008
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 7.253896952909983e-06,
+    "max_rel_error": 7.787138587813364e-07,
+    "norm": "after 20 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1351663992,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.033532206,
+    "busy_s": 79.375539,
+    "utilization": 0.9888783103787449,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 512 --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "4c82c652c27840541bd1ef28eea46823812366dc",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T21:12:52Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 81 updates in 10.033532 s; power: 502 samples of ina232 (board input) over 10.034 s",
+  "power": {
+    "mean_watts": 13.642788844621514,
+    "peak_watts": 14.479999999999999,
+    "idle_watts": 9.952415169660679,
+    "energy_per_inference_mj": 457.12795392246335,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,74 @@
+{
+  "id": "eskf/apple_mac_mini_m2/metal/shared/f32/landmarks=256/2026-12-13T21:12:11Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      768
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 35,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "shared",
+    "parameters": {
+      "landmarks": 256
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 289.21344042857146,
+    "std_ms": 1.4455335660755047,
+    "min_ms": 287.206542,
+    "max_ms": 294.735042,
+    "p50_ms": 288.952916,
+    "p90_ms": 290.7406914,
+    "p95_ms": 291.0853877,
+    "p99_ms": 293.72631878
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.1611533535258474e-06,
+    "max_rel_error": 8.474449024717575e-07,
+    "norm": "after 20 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 187471224.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.1225,
+    "busy_s": 8.980871796875,
+    "utilization": 0.88721875,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/eskf/eaw-eskf --landmarks 256 --format f32 --space shared --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "4c82c652c27840541bd1ef28eea46823812366dc",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T21:12:11Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 35 updates in 10.122472 s; host CPU time 1.486 s over 8 cores; power: 97 samples of powermetrics (CPU + GPU + ANE) over 10.123 s",
+  "power": {
+    "mean_watts": 1.0842164948453608,
+    "peak_watts": 3.105,
+    "idle_watts": 0.030804597701149378,
+    "energy_per_inference_mj": 304.66176939549376,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
