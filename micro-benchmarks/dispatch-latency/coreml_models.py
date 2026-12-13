@@ -15,6 +15,7 @@ its round trip.
 """
 import argparse
 import os
+import re
 import shutil
 
 import numpy as np
@@ -52,7 +53,7 @@ def main():
     # dispatch-coreml times every addK.mlpackage in the directory with one input:
     # remove an earlier sweep's, which may have another shape or chain lengths.
     for old in os.listdir(a.outdir):
-        if old.startswith("add") and old.endswith(".mlpackage"):
+        if re.fullmatch(r"add[0-9]+\.mlpackage", old):
             shutil.rmtree(os.path.join(a.outdir, old))
     k, ks = 1, []
     while k < a.chain:
