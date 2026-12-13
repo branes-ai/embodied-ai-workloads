@@ -24,6 +24,7 @@ import argparse
 import glob
 import json
 import os
+import re
 import sys
 from collections import defaultdict
 
@@ -256,11 +257,17 @@ def classes(results):
         taken.update(workloads)
         if mine:
             out.append(dict(name=name, title=title, label=label, about=about, workloads=mine))
-    names = {c["name"].lower() for c in out}
+    names = {c["name"] for c in out}
     for w in sorted(present - taken):
-        name = w if w.lower() not in RESERVED | names else w + "-workload"
+        # The page name is a file name: letters, digits and dashes only, so a workload
+        # id can never name a path outside the pages' folder.
+        base = re.sub(r"[^a-z0-9]+", "-", w.lower()).strip("-") or "workload"
+        name, i = base, 1
+        while name in RESERVED or name in names:
+            i += 1
+            name = "%s-workload%s" % (base, "" if i == 2 else i - 1)
         out.append(dict(name=name, title=w, label=w, about="", workloads=[w]))
-        names.add(name.lower())
+        names.add(name)
     return out
 
 

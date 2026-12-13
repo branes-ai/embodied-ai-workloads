@@ -508,6 +508,18 @@ def test_a_workload_named_like_a_reserved_page_gets_another_name(tmp_path):
     assert names == ["data-workload"]
 
 
+def test_a_workload_id_never_names_a_path_outside_the_pages(tmp_path):
+    for w in ("../getting-started/running", "Data", "data!"):
+        r = copy.deepcopy(RESULT)
+        r["model_id"], r["id"] = w, "%s/%d" % (RESULT["id"], len(w))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    results = results_page.load(str(tmp_path))
+    names = sorted(c["name"] for c in results_page.classes(results))
+    assert names == ["data-workload", "data-workload2", "getting-started-running"]
+    files = results_page.outputs(results, str(tmp_path / "pages"), str(tmp_path / "idx"))
+    assert all(os.path.realpath(p).startswith(str(tmp_path)) and ".." not in p for p in files)
+
+
 def test_a_page_no_class_needs_is_removed_and_the_check_reports_it(tmp_path):
     res, pages = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
