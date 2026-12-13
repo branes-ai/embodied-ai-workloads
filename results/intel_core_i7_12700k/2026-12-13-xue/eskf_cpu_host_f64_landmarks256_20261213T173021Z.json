@@ -1,0 +1,65 @@
+{
+  "id": "eskf/intel_core_i7_12700k/cpu/host/f64/landmarks=256/2026-12-13T17:30:21Z",
+  "model_id": "eskf",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      768
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 300,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 256
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 1,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 33.364595726666664,
+    "std_ms": 0.2527931144309597,
+    "min_ms": 33.027798,
+    "max_ms": 34.736481,
+    "p50_ms": 33.2828645,
+    "p90_ms": 33.6708389,
+    "p95_ms": 33.83717625,
+    "p99_ms": 34.26446678999999
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f80",
+    "max_abs_error": 1.7409762731934383e-15,
+    "max_rel_error": 1.905946679866241e-15,
+    "norm": "after 20 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 187471224,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.009391736,
+    "busy_s": 10.008764,
+    "utilization": 0.08332810710833254,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/eskf/eaw-eskf --landmarks 256 --format f64 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:30:21Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 300 updates in 10.009392 s"
+}

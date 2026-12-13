@@ -1,0 +1,74 @@
+{
+  "id": "gemm/arduino_ventuno_q/vulkan/device/f32/n=2048/2026-12-13T17:04:37Z",
+  "model_id": "gemm",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      2048,
+      2048
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 42,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "n": 2048
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 239.53462409523806,
+    "std_ms": 5.264379778910386,
+    "min_ms": 233.699496,
+    "max_ms": 261.025393,
+    "p50_ms": 239.0713055,
+    "p90_ms": 242.0964379,
+    "p95_ms": 242.84824634999998,
+    "p99_ms": 260.60221642
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 9.067471462082541e-05,
+    "max_rel_error": 1.7379458161550503e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 17179869184.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0605,
+    "busy_s": 9.642083238000001,
+    "utilization": 0.9584099436409723,
+    "source": "drm_fdinfo"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/gemm/eaw-gemm --n 2048 --format f32 --space device --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:04:37Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 42 updates in 10.060522 s; host CPU time 0.074 s over 8 cores; power: 504 samples of ina232 (board input) over 10.060 s",
+  "power": {
+    "mean_watts": 12.12936507936508,
+    "peak_watts": 12.639999999999999,
+    "idle_watts": 8.248702594810378,
+    "energy_per_inference_mj": 929.5572601395851,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "id": "eskf/qualcomm_iq8275_evk/vulkan/device/f32/landmarks=128/2026-12-13T18:46:17Z",
+  "model_id": "eskf",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      384
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 62,
+    "runtime_version": "Adreno (TM) 623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "landmarks": 128
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 162.15584862903228,
+    "std_ms": 7.135760053316085,
+    "min_ms": 140.037405,
+    "max_ms": 177.721398,
+    "p50_ms": 163.5166785,
+    "p90_ms": 170.4721223,
+    "p95_ms": 171.51428245,
+    "p99_ms": 175.99353639999998
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.3267823570917159e-06,
+    "max_rel_error": 1.024706704049133e-06,
+    "norm": "after 31 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 28278648.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0538,
+    "busy_s": 0.1765055560744477,
+    "utilization": 0.017556103769166654,
+    "source": "kgsl_gpubusy"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-eskf --landmarks 128 --format f32 --space device --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "7e447808a551a392b2d91c4ca03a8ef55e7fd0df",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T18:46:17Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 62 updates in 10.053751 s; host CPU time 6.999 s over 8 cores; commit recorded by hand: the EVK has no git or compiler, so the binaries were built on arduino-ventuno (same QCS8300) at 24d8258, whose C++ is the same at this commit, and copied over with power/ from this commit (#28 fixed the KGSL reader)"
+}

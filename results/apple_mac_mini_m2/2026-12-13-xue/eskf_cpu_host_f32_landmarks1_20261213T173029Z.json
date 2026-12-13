@@ -1,0 +1,74 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f32/landmarks=1/2026-12-13T17:30:29Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      3
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1516427,
+    "runtime_version": "MTL5 over Accelerate",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 1
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.006535995647671947,
+    "std_ms": 0.0006913220383165224,
+    "min_ms": 0.005542,
+    "max_ms": 0.112,
+    "p50_ms": 0.006334,
+    "p90_ms": 0.00725,
+    "p95_ms": 0.007291,
+    "p99_ms": 0.007334
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0001352051282643707,
+    "max_rel_error": 0.00014313626469006469,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 31689,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000000667,
+    "busy_s": 9.999977,
+    "utilization": 0.12499970416251972,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 1 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:30:29Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1516427 updates in 10.000001 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 3.2899894736842104,
+    "peak_watts": 3.576,
+    "idle_watts": 0.07001149425287352,
+    "energy_per_inference_mj": 0.02123397947564464,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

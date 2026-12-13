@@ -1,0 +1,65 @@
+{
+  "id": "gemm/qualcomm_iq8275_evk/cpu/host/f32/n=128/2026-12-13T18:49:52Z",
+  "model_id": "gemm",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      128,
+      128
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 116397,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 128
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.08567856005739499,
+    "std_ms": 0.041532760132964884,
+    "min_ms": 0.071823,
+    "max_ms": 8.08163,
+    "p50_ms": 0.075521,
+    "p90_ms": 0.115885,
+    "p95_ms": 0.118021,
+    "p99_ms": 0.16625415999999935
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 6.6526442265013586e-06,
+    "max_rel_error": 2.0874070793618277e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 4194304,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000030197,
+    "busy_s": 79.663676,
+    "utilization": 0.9957929430040501,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/gemm/eaw-gemm --n 128 --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "7e447808a551a392b2d91c4ca03a8ef55e7fd0df",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T18:49:52Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 116397 updates in 10.000030 s; commit recorded by hand: the EVK has no git or compiler, so the binaries were built on arduino-ventuno (same QCS8300) at 24d8258, whose C++ is the same at this commit, and copied over with power/ from this commit (#28 fixed the KGSL reader)"
+}
