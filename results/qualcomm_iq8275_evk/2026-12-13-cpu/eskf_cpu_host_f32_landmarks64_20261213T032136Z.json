@@ -1,0 +1,55 @@
+{
+  "id": "eskf/qualcomm_iq8275_evk/cpu/host/f32/landmarks=64/2026-12-13T03:21:36Z",
+  "model_id": "eskf",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      192
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 3922,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 64
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 2.549446289393174,
+    "std_ms": 0.022071033392437336,
+    "min_ms": 2.516144,
+    "max_ms": 3.417915,
+    "p50_ms": 2.551353,
+    "p90_ms": 2.563957,
+    "p95_ms": 2.56853575,
+    "p99_ms": 2.59783675
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.229390639956307e-06,
+    "max_rel_error": 2.9618785766650666e-05,
+    "norm": "after 250 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 64 --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:21:36Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3922 updates in 10.000373 s; commit recorded by hand: the EVK has no git or compiler, so the binary was built on arduino-ventuno (same QCS8300) at this commit, with -static-libstdc++ -static-libgcc, and copied over; OpenBLAS 0.3.26 (pthread) and libgfortran 5 copied from arduino-ventuno, through LD_LIBRARY_PATH"
+}

@@ -1,0 +1,65 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f32/landmarks=32/2026-12-13T03:26:06Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      96
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 23203,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 32
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -mcpu=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.4309291543765877,
+    "std_ms": 0.10076370322377594,
+    "min_ms": 0.236834,
+    "max_ms": 0.971292,
+    "p50_ms": 0.4075,
+    "p90_ms": 0.5605,
+    "p95_ms": 0.5820797999999999,
+    "p99_ms": 0.6415344999999998
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.5571825511837574e-06,
+    "max_rel_error": 5.988036950020799e-06,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/eskf/eaw-eskf --landmarks 32 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:26:06Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 23203 updates in 10.000323 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 10.659852631578948,
+    "peak_watts": 12.413,
+    "idle_watts": 0.06844827586206904,
+    "energy_per_inference_mj": 4.56480717917836,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

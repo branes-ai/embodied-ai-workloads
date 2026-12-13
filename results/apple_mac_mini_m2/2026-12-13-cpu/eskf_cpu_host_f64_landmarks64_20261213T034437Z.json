@@ -1,0 +1,64 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f64/landmarks=64/2026-12-13T03:44:37Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      192
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 18956,
+    "runtime_version": "MTL5 over Accelerate",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 64
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.5274968406837023,
+    "std_ms": 0.02217063305235375,
+    "min_ms": 0.511875,
+    "max_ms": 2.789708,
+    "p50_ms": 0.524042,
+    "p90_ms": 0.532375,
+    "p95_ms": 0.545875,
+    "p99_ms": 0.56406045
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f64",
+    "max_abs_error": 8.881784197001252e-16,
+    "max_rel_error": 2.308015418439663e-14,
+    "norm": "after 250 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 64 --format f64 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:44:37Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 18956 updates in 10.000267 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 3.9928000000000035,
+    "peak_watts": 5.056,
+    "idle_watts": 0.3151264367816092,
+    "energy_per_inference_mj": 1.9401687557635,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

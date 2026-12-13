@@ -1,0 +1,65 @@
+{
+  "id": "eskf/arduino_ventuno_q/cpu/host/f64/landmarks=256/2026-12-13T03:56:52Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      768
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 294,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 256
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 34.03052849659864,
+    "std_ms": 0.4715723312864605,
+    "min_ms": 33.239512,
+    "max_ms": 40.137332,
+    "p50_ms": 33.9881845,
+    "p90_ms": 34.3368884,
+    "p95_ms": 34.470255449999996,
+    "p99_ms": 35.18159749
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 2.121416208622804e-15,
+    "max_rel_error": 1.905786907735729e-15,
+    "norm": "after 20 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 256 --format f64 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "89c87974cdc034505dc4244d0f11be18b3ac6007",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T03:56:52Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 294 updates in 10.005044 s; power: 500 samples of ina232 (board input) over 10.005 s",
+  "power": {
+    "mean_watts": 13.760399999999999,
+    "peak_watts": 15.2,
+    "idle_watts": 8.874491017964072,
+    "energy_per_inference_mj": 166.27047403152875,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
