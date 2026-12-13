@@ -73,7 +73,13 @@ PEAKS = {
                 "f64": (round(8 * 2 * 2 * 0.918, 1),
                         "8 SMs x 2 FP64 FMA/clk (as compute capability 8.6) x 2 flops x 0.918 GHz")},
     },
-    "arduino_ventuno_q": {"cpu": QCS8300_CPU, "gpu": ADRENO_623},
+    # Qualcomm does not publish the Adreno 623's ALU count: its peak is measured with
+    # micro-benchmarks/vulkan-fma-peak, on each machine's own driver.
+    "arduino_ventuno_q": {"cpu": QCS8300_CPU, "gpu": {
+        "f32": (348.3, "measured, micro-benchmarks/vulkan-fma-peak: Adreno 623 at 877 MHz, Mesa "
+                       "Turnip, 16 vec4 FMA chains per invocation (199 FMA/clk); a lower bound of "
+                       "the true peak, so E is an upper bound"),
+        "f64": ADRENO_623["f64"]}},
     "qualcomm_iq8275_evk": {"cpu": QCS8300_CPU, "gpu": ADRENO_623},
 }
 
