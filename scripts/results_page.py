@@ -79,10 +79,13 @@ sidebar:
 
 Latency spans six decades across these machines and sizes, so it gives no nominal guidance. This page reports XUE at the workload's nominal size, the one its application runs at: {nominal}.
 
-- **The server** is the set of ALUs that executes the bottleneck operator, the FMA: all of the machine's CPU cores for a host run, whatever number it used, or the GPU for a device run.
+- **The server** is the set of ALUs that executes the bottleneck operator, the FMA. Each kind of unit that executes it is a server of its own, with its own peak:
+  - `cpu`: the FP and vector pipes of all the machine's CPU cores, whatever number the run used. Scalar and SIMD code run on the same pipes, so a scalar build's low E is how little of them it uses.
+  - `matrix`: the CPU's matrix units, separate hardware beside the cores. Apple's AMX units, one per CPU cluster, run Accelerate's BLAS on the Mac.
+  - `gpu`: the GPU, for a device run.
 - **X, throughput:** the FMA work per update in flops (an FMA counts two), times the updates, over the timed window, in GFLOP/s.
-- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac).
-- **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock{peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle.
+- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On the matrix units: the CPU time of the cores that feed them, capped at the window times the units, over the window times the units. It is an upper bound, since no counter reads the units' own busy time. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac).
+- **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock or measured by a [micro-benchmark](../../micro-benchmarks/README.md){peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle. E cannot pass 100%. A measured peak is a lower bound, though, so a run can land a little above it: up to 105% that is reported for the peak to be measured again, and above it these pages are not generated, since the run was measured against another server's peak.
 
 [XUE across the sizes](xue.md) shows U and E over the whole sweep, and [Latency](latency.md) the latencies. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. All classes: [Results]({overview_link}).
 """
@@ -132,7 +135,7 @@ The same rows are in [`results/index.csv`]({repo}/blob/main/results/index.csv) a
 | the size columns (`n`, `landmarks`, ...) | the workload's parameters; empty where a workload has no such parameter |
 | `p50_ms`, `p99_ms`, `max_ms`, `mean_ms` | latency per update, in milliseconds |
 | `updates` | the number of timed updates |
-| `server`, `gflops`, `utilization`, `efficiency` | the XUE analysis: the server that executes the FMA (`cpu`, all cores, or `gpu`), the throughput X in GFLOP/s, its utilization U and its efficiency E (fractions), against the peaks in `scripts/peaks.py`; empty for a run that does not record its utilization |
+| `server`, `gflops`, `utilization`, `efficiency` | the XUE analysis: the server that executes the FMA (`cpu`, the cores' pipes; `matrix`, the CPU's matrix units; or `gpu`), the throughput X in GFLOP/s, its utilization U and its efficiency E (fractions), against the peaks in `scripts/peaks.py`; empty for a run that does not record its utilization |
 | `energy_mj`, `power_w`, `idle_w` | energy per update above idle, and mean and idle power, where a monitor was read |
 | `power_source`, `power_scope` | the monitor, and what it measures: `board`, `module` or `package` |
 | `max_rel_error`, `max_abs_error` | the precision against the workload's reference, as the workload defines it |
@@ -270,6 +273,30 @@ def xue(r):
                            r["conditions"].get("power_mode"))
     return {"x": x, "u": u["utilization"], "e": x / peak if peak else None, "peak": peak,
             "how": how, "server": u["server"]}
+
+
+# No server passes its peak. A measured peak is a lower bound (a better kernel can go
+# higher) and an analytical one is rounded, so a correct run can land a little above
+# 100%: up to E_SLACK it is reported for the peak to be measured again, above it the
+# run was measured against another server's peak.
+E_SLACK = 1.05
+
+
+def _over(v):
+    return "%.4g GFLOP/s on %s, whose peak is %.4g (E %.1f%%)" % (
+        v["x"], v["server"], v["peak"], v["e"] * 100)
+
+
+def impossible_efficiency(results):
+    """The results whose E passes E_SLACK: "path: X GFLOP/s on <server>, ..."."""
+    return ["%s: %s" % (rel, _over(v)) for rel, r in results
+            for v in [xue(r)] if v and v["e"] is not None and v["e"] > E_SLACK]
+
+
+def peak_exceeded(results):
+    """The results whose E is above 100% but within E_SLACK: their server's peak is too low."""
+    return ["%s: %s" % (rel, _over(v)) for rel, r in results
+            for v in [xue(r)] if v and v["e"] is not None and 1 < v["e"] <= E_SLACK]
 
 
 def _run_label(r):
@@ -929,6 +956,15 @@ def main(argv=None):
     except ValueError as e:
         print("results_page: %s" % e, file=sys.stderr)
         return 1
+    over = impossible_efficiency(results)
+    if over:
+        print("results_page: E above %.0f%%, which no server reaches: the run's server, or that "
+              "server's peak in scripts/peaks.py, is wrong:\n  %s"
+              % (E_SLACK * 100, "\n  ".join(over)), file=sys.stderr)
+        return 1
+    for line in peak_exceeded(results):
+        print("results_page: warning: E above 100%%, within %.0f%%: measure the peak again: %s"
+              % (E_SLACK * 100 - 100, line), file=sys.stderr)
     files = outputs(results, args.pages_dir, index_dir)
     # realpath: two names for one file (a symlink) are one output, and one would overwrite the other.
     real = [os.path.normcase(os.path.realpath(p)) for p in files]
