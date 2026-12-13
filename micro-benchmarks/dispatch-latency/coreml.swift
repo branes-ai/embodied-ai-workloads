@@ -54,7 +54,11 @@ let fm = FileManager.default
 let names = ((try? fm.contentsOfDirectory(atPath: dir)) ?? [])
     .filter { $0.hasPrefix("add") && $0.hasSuffix(".mlpackage") }
     .compactMap { n -> (Int, String)? in
-        Int(n.dropFirst(3).dropLast(".mlpackage".count)).map { ($0, n) }
+        // add, digits only, .mlpackage: the names coreml_models.py writes and removes
+        // (Int alone would also take "+1").
+        let k = n.dropFirst(3).dropLast(".mlpackage".count)
+        guard !k.isEmpty, k.allSatisfy({ ("0"..."9").contains($0) }) else { return nil }
+        return Int(k).map { ($0, n) }
     }
     .sorted { $0.0 < $1.0 }
 if names.isEmpty {
