@@ -238,7 +238,7 @@ PANEL_COLS = 2
 PANEL_W = (WIDTH - 16) // PANEL_COLS        # 332: two panels and a gutter
 PANEL_H = 168
 PANEL_GAP = 28                               # between panel rows
-P_LEFT, P_RIGHT, P_TOP, P_BOTTOM = 40, 50, 22, 30   # inside a panel; P_RIGHT holds end labels
+P_LEFT, P_RIGHT, P_TOP, P_BOTTOM = 40, 50, 22, 30   # inside a panel; P_RIGHT: the least room for end labels
 
 
 def _space_label(space, backend):
@@ -267,7 +267,12 @@ def sweep_chart(title, param, panels, budget=None, series=None):
     hi = 10 ** math.ceil(math.log10(max(ys) * 1.05))
     decades = max(1, round(math.log10(hi / lo)))
     x_lo, x_hi = math.log2(xs[0]), math.log2(xs[-1])
-    plot_w = PANEL_W - P_LEFT - P_RIGHT
+    # The right margin holds the lines' end labels, 7 px past their last point: wide
+    # enough for the longest, and never narrower than P_RIGHT.
+    longest = max((len(end_labels.get(k, k)) for _, _, by, end_labels in panels
+                   for k in by), default=0)
+    p_right = max(P_RIGHT, math.ceil(7 + longest * FONT_W) + 2)
+    plot_w = PANEL_W - P_LEFT - p_right
     plot_h = PANEL_H - P_TOP - P_BOTTOM
 
     def px(xv):
@@ -309,7 +314,7 @@ def sweep_chart(title, param, panels, budget=None, series=None):
             v = lo * 10 ** d
             yy = py(v)
             out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                       % ("axis" if d == 0 else "grid", P_LEFT, PANEL_W - P_RIGHT, yy, yy))
+                       % ("axis" if d == 0 else "grid", P_LEFT, PANEL_W - p_right, yy, yy))
             out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>'
                        % (P_LEFT - 5, yy + 4, _tick(v)))
         for xv in xs:
@@ -318,7 +323,7 @@ def sweep_chart(title, param, panels, budget=None, series=None):
         if budget:
             yb = py(budget[0])
             out.append('<line class="budget" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                       % (P_LEFT, PANEL_W - P_RIGHT, yb, yb))
+                       % (P_LEFT, PANEL_W - p_right, yb, yb))
         ends = []
         for s, _, cls in series:
             line = sorted((p for p in by.get(s, []) if _plottable(p[1].get("p50_ms")) and p[0] > 0),

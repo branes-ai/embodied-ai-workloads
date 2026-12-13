@@ -693,3 +693,17 @@ def test_two_builds_of_one_kind_are_two_lines_and_one_legend_entry(tmp_path):
     assert cpu_chart.count(">MTL5 generic</text>") == 1
     assert cpu_chart.count('class="line l3"') == 3     # no line joins the 2- and 6-core points
 
+
+def test_end_labels_fit_inside_their_panel():
+    # A long end label ("host (openblas ×12)") widens the right margin: it ends inside
+    # its panel, whose right edge is PANEL_W, in the right column as in the left.
+    import re
+    lat = {"p50_ms": 1.0}
+    pts = [(n, lat, "t") for n in (64, 256, 1024)]
+    panels = [("m%d" % i, "cuda", {"host": pts, "device": pts}, {"host": "host (openblas ×12)"})
+              for i in range(2)]
+    svg = charts.sweep_chart("t", "n", panels)
+    for g in svg.split('<g transform="translate(')[1:]:
+        for x, text in re.findall(r'<text x="([0-9.]+)" y="[0-9.]+">([^<]*)</text>', g):
+            assert float(x) + len(text) * charts.FONT_W <= charts.PANEL_W, (x, text)
+
