@@ -817,3 +817,14 @@ def test_every_peak_has_a_derivation():
             for fmt, (gf, how) in fmts.items():
                 assert how, (hw, server, fmt)
                 assert gf is None or gf > 0
+
+
+def test_a_jetson_peak_holds_only_for_its_power_mode():
+    r = _xue_result(hw="nvidia_jetson_orin_nano_8gb", server="gpu", units=1, backend="cuda",
+                    space="device", busy=0.8)
+    r["conditions"]["power_mode"] = "25W"
+    assert results_page.xue(r)["e"] is not None
+    r["conditions"]["power_mode"] = "15W"      # other clocks: no peak, so no E, not a wrong one
+    assert results_page.xue(r)["e"] is None
+    assert peaks.peak("nvidia_jetson_orin_nano_8gb", "gpu", "f32") == (None, None)
+    assert peaks.peak("intel_core_i7_12700k", "cpu", "f32")[0] > 0   # no modes: any run

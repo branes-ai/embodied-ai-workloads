@@ -49,6 +49,25 @@ def test_fdinfo_busy_is_the_engine_time_between_the_marks(tmp_path):
     assert g.busy(10.0) == (pytest.approx(9.5), "drm_fdinfo")
 
 
+def test_drm_engine_time_counts_a_shared_client_once(tmp_path):
+    # Two descriptors of one client (dup or fork) report the same counter.
+    one = "drm-driver:\tmsm\ndrm-pdev:\t0000:00:00.0\ndrm-client-id:\t7\ndrm-engine-gpu:\t400 ns\n"
+    _fdinfo(tmp_path, 42, 9, one)
+    _fdinfo(tmp_path, 42, 10, one)
+    _fdinfo(tmp_path, 42, 11, one.replace("client-id:\t7", "client-id:\t8").replace("400", "50"))
+    assert busy.drm_engine_ns(42, str(tmp_path)) == 450
+
+
+def test_a_drm_counter_that_steps_back_gives_no_reading(tmp_path):
+    g = busy.GpuBusy(proc_root=str(tmp_path), kgsl=str(tmp_path / "none"), tegra=())
+    g.started(42)
+    _fdinfo(tmp_path, 42, 9, "drm-driver:\tmsm\ndrm-engine-gpu:\t1000000000 ns\n")
+    g.mark("begin", 1.0)
+    _fdinfo(tmp_path, 42, 9, "drm-driver:\tmsm\ndrm-engine-gpu:\t900000000 ns\n")
+    g.mark("end", 11.0)
+    assert g.busy(10.0) is None
+
+
 def test_kgsl_counters_are_a_window_ratio_sampled_and_averaged(tmp_path):
     kgsl = tmp_path / "gpubusy"
     kgsl.write_text(" 756132 1018182\n")

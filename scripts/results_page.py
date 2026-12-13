@@ -266,7 +266,8 @@ def xue(r):
         return None
     updates = r["conditions"].get("test_iterations") or 0
     x = u["work_per_update"] * updates / u["window_s"] / 1e9
-    peak, how = peaks.peak(r["hardware_id"], u["server"], r["variant"])
+    peak, how = peaks.peak(r["hardware_id"], u["server"], r["variant"],
+                           r["conditions"].get("power_mode"))
     return {"x": x, "u": u["utilization"], "e": x / peak if peak else None, "peak": peak,
             "how": how, "server": u["server"]}
 
@@ -333,7 +334,8 @@ def render_peaks(results, workloads):
     for _, r in results:
         u = r.get("utilization")
         if r["model_id"] in workloads and u:
-            seen[(r["hardware_id"], u["server"], r["variant"])] = True
+            seen[(r["hardware_id"], u["server"], r["variant"],
+                  r["conditions"].get("power_mode") or "")] = True
     if not seen:
         return []
     lines = ["## Peak throughput\n",
@@ -341,9 +343,13 @@ def render_peaks(results, workloads):
              "`scripts/peaks.py`. A peak the vendor's data does not give is left out, and so is "
              "the E it would divide.\n",
              "| Machine | Server | Format | Peak (GFLOP/s) | Derivation |", "|---|---|---|---|---|"]
-    for hw, server, fmt in sorted(seen):
-        peak, how = peaks.peak(hw, server, fmt)
-        lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), server, fmt,
+    for hw, server, fmt, mode in sorted(seen):
+        peak, how = peaks.peak(hw, server, fmt, mode or None)
+        if how is None and peaks.POWER_MODES.get(hw):
+            how = "the table holds the %s mode's peak, not %s" % (peaks.POWER_MODES[hw],
+                                                                   mode or "an unrecorded mode")
+        name = MACHINES.get(hw, hw) + (" (%s)" % mode if mode else "")
+        lines.append("| %s | %s | %s | %s | %s |" % (name, server, fmt,
                                                      "—" if peak is None else _fmt_x(peak),
                                                      how or "not in the table"))
     return lines + [""]

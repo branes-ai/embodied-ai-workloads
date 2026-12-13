@@ -30,6 +30,8 @@ import time
 KGSL = "/sys/class/kgsl/kgsl-3d0/gpubusy"
 TEGRA_LOADS = ("/sys/devices/platform/bus@0/17000000.gpu/load", "/sys/devices/gpu.0/load")
 _ENGINE = re.compile(r"^drm-engine-[a-z0-9_-]+:\s*([0-9]+)\s*ns", re.M)
+_CLIENT = re.compile(r"^drm-client-id:\s*(\S+)", re.M)
+_PDEV = re.compile(r"^drm-pdev:\s*(\S+)", re.M)
 
 
 def _read(path):
@@ -38,9 +40,12 @@ def _read(path):
 
 
 def drm_engine_ns(pid, root="/proc"):
-    """The sum of the process's drm-engine-* times over its DRM files, in ns; None if
-    it has none (no DRM file, or a driver that does not report engine time)."""
-    total, found = 0, False
+    """The sum of the process's drm-engine-* times over its DRM clients, in ns; None if
+    it has none (no DRM file, or a driver that does not report engine time).
+
+    Several descriptors can share one client (dup, fork): the DRM usage-stats contract
+    says to count a (drm-pdev, drm-client-id) pair once."""
+    clients = {}
     for fd in glob.glob(os.path.join(root, str(pid), "fdinfo", "*")):
         try:
             text = _read(fd)
@@ -48,10 +53,13 @@ def drm_engine_ns(pid, root="/proc"):
             continue
         if "drm-driver:" not in text:
             continue
-        for m in _ENGINE.finditer(text):
-            total += int(m.group(1))
-            found = True
-    return total if found else None
+        times = [int(m.group(1)) for m in _ENGINE.finditer(text)]
+        if not times:
+            continue
+        cid, pdev = _CLIENT.search(text), _PDEV.search(text)
+        key = (pdev.group(1) if pdev else None, cid.group(1)) if cid else ("fd", fd)
+        clients[key] = sum(times)
+    return sum(clients.values()) if clients else None
 
 
 class _Poller(object):
@@ -137,7 +145,9 @@ class GpuBusy(object):
             return None
         if self.source == "drm_fdinfo":
             b, e = self._ns.get("begin"), self._ns.get("end")
-            if b is None or e is None:
+            # The contract lets a counter step back for a while; a window whose end
+            # reads below its begin has no valid busy time.
+            if b is None or e is None or e < b:
                 return None
             return (e - b) * 1e-9, self.source
         if self.source == "powermetrics":

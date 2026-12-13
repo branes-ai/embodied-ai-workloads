@@ -12,7 +12,9 @@ with the CPUs at their all-core turbo clock and the GPUs at their maximum clock
 (the clocks of the power mode the machine ran in). A unit count that the vendor
 does not publish leaves the peak unknown: None, and E is not shown.
 
-PEAKS[hardware_id][server][format] = (GFLOP/s, derivation).
+PEAKS[hardware_id][server][format] = (GFLOP/s, derivation). A machine whose clocks
+depend on a power mode holds the peaks of one mode, POWER_MODES[hardware_id]; a run
+recorded in another mode gets no peak, rather than a wrong one.
 """
 
 # Flops per clock per core of an FMA pipe set, by core: f32, f64.
@@ -76,7 +78,15 @@ PEAKS = {
 }
 
 
-def peak(hardware_id, server, fmt):
+# The power mode whose clocks a machine's peaks use, as run.py records it
+# (conditions.power_mode).
+POWER_MODES = {"nvidia_jetson_orin_nano_8gb": "25W"}
+
+
+def peak(hardware_id, server, fmt, power_mode=None):
     """(GFLOP/s or None, derivation) of a server, or (None, None) if the machine or
-    server is not in the table."""
+    server is not in the table, or the run's power mode is not the table's."""
+    mode = POWER_MODES.get(hardware_id)
+    if mode is not None and power_mode != mode:
+        return None, None
     return PEAKS.get(hardware_id, {}).get(server, {}).get(fmt, (None, None))
