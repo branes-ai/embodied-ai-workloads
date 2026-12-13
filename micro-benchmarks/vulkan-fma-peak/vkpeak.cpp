@@ -5,7 +5,8 @@
 // steps each) over many workgroups, times each dispatch with GPU timestamps, and
 // reports the best throughput over the variants (ACC 4, 8, 16, 32; workgroup 64, 128,
 // 256), counting an FMA as two flops. It also prints the GPU clock it can read
-// (a devfreq cur_freq), so the measured peak can be tied to a clock.
+// (a devfreq cur_freq) after each variant, and with the peak the clock read after the
+// variant that reached it, so the measured peak can be tied to a clock.
 //
 //   vkpeak [--device N] [--seconds S]
 #include <vulkan/vulkan.h>
@@ -211,7 +212,7 @@ int main(int argc, char** argv) {
 
         const int iters = 1024;
         double best = 0;
-        std::string best_what;
+        std::string best_what, best_clock;
         for (int acc : {4, 8, 16, 32}) {
             const auto words = read_spv(std::string(VKPEAK_SPV_DIR) + "/fma" + std::to_string(acc) + ".spv");
             VkShaderModuleCreateInfo smci{VK_STRUCTURE_TYPE_SHADER_MODULE_CREATE_INFO};
@@ -238,7 +239,9 @@ int main(int argc, char** argv) {
 
                 const float pc[2] = {0.999f, 1e-6f};
                 double variant_best = 0, total_s = 0;
-                for (int rep = 0; rep < 1000 && (rep < 3 || total_s < seconds); ++rep) {
+                int zero_runs = 0;
+                // At least 3 dispatches, and until --seconds of GPU time is measured.
+                for (int rep = 0; rep < 3 || total_s < seconds; ++rep) {
                     VK(vkResetCommandBuffer(cb, 0));
                     VkCommandBufferBeginInfo cbbi{VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO};
                     cbbi.flags = VK_COMMAND_BUFFER_USAGE_ONE_TIME_SUBMIT_BIT;
@@ -263,23 +266,32 @@ int main(int argc, char** argv) {
                     const uint64_t mask = qf[family].timestampValidBits >= 64
                         ? ~uint64_t(0) : ((uint64_t(1) << qf[family].timestampValidBits) - 1);
                     const double s = double((ts[1] - ts[0]) & mask) * props.limits.timestampPeriod * 1e-9;
-                    if (s <= 0) continue;
+                    if (s <= 0) {
+                        if (++zero_runs >= 100)
+                            throw std::runtime_error("100 dispatches in a row timed as 0 s: "
+                                                     "the timestamps do not advance");
+                        continue;
+                    }
+                    zero_runs = 0;
                     total_s += s;
                     const double invocations = double(groups) * max_local;
                     const double flops = invocations * iters * acc * 4 * 2;
                     variant_best = std::max(variant_best, flops / s / 1e9);
                 }
-                std::printf("  ACC %2d, workgroup %3u: %8.1f GFLOP/s\n", acc, local, variant_best);
+                const std::string clock = gpu_clocks();
+                std::printf("  ACC %2d, workgroup %3u: %8.1f GFLOP/s  (clock: %s)\n", acc, local,
+                            variant_best, clock.c_str());
                 if (variant_best > best) {
                     best = variant_best;
                     best_what = "ACC " + std::to_string(acc) + ", workgroup " + std::to_string(local);
+                    best_clock = clock;
                 }
                 vkDestroyPipeline(dev, pipe, nullptr);
             }
             vkDestroyShaderModule(dev, sm, nullptr);
         }
-        std::printf("peak: %.1f GFLOP/s FP32 FMA (%s)\n", best, best_what.c_str());
-        std::printf("gpu clock after the run: %s\n", gpu_clocks().c_str());
+        std::printf("peak: %.1f GFLOP/s FP32 FMA (%s), clock: %s\n", best, best_what.c_str(),
+                    best_clock.c_str());
 
         vkDestroyFence(dev, fence, nullptr);
         vkDestroyQueryPool(dev, qp, nullptr);

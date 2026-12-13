@@ -30,7 +30,7 @@ cmake --build build/vkpeak
 ./build/vkpeak/vkpeak --seconds 1
 ```
 
-It needs the Vulkan headers and loader and `glslc`. It prints each variant's throughput, the best, and the GPU clock that devfreq reports.
+It needs the Vulkan headers and loader and `glslc`. It prints each variant's throughput with the GPU clock that devfreq reports after it, and the best with its clock. Each variant runs at least 3 dispatches, and until `--seconds` of GPU time is measured.
 
 | Machine | GPU, driver | Clock | Measured peak, FP32 | Best variant |
 |---|---|---|---|---|
