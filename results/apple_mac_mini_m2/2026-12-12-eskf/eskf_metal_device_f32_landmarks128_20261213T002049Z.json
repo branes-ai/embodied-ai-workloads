@@ -1,0 +1,64 @@
+{
+  "id": "eskf/apple_mac_mini_m2/metal/device/f32/landmarks=128/2026-12-13T00:20:49Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      384
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 124,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "device",
+    "parameters": {
+      "landmarks": 128
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 81.06501010483873,
+    "std_ms": 0.9346762242724183,
+    "min_ms": 77.536459,
+    "max_ms": 82.315917,
+    "p50_ms": 81.47104150000001,
+    "p90_ms": 81.9824955,
+    "p95_ms": 82.06234825,
+    "p99_ms": 82.21525609
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 2.2383083229521317e-06,
+    "max_rel_error": 1.0324725726871056e-06,
+    "norm": "after 31 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/eskf/eaw-eskf --landmarks 128 --format f32 --space device --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:20:49Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 124 updates in 10.052070 s; power: 96 samples of powermetrics (CPU + GPU + ANE) over 10.052 s",
+  "power": {
+    "mean_watts": 0.7902812499999999,
+    "peak_watts": 1.2670000000000001,
+    "idle_watts": 0.053298850574712626,
+    "energy_per_inference_mj": 59.7437159456688,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

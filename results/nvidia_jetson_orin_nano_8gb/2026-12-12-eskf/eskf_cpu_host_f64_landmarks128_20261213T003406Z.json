@@ -1,0 +1,64 @@
+{
+  "id": "eskf/nvidia_jetson_orin_nano_8gb/cpu/host/f64/landmarks=128/2026-12-13T00:34:06Z",
+  "model_id": "eskf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      384
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 464,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 128
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 21.592222489224135,
+    "std_ms": 0.23056945639755555,
+    "min_ms": 21.437358,
+    "max_ms": 23.891856,
+    "p50_ms": 21.48144,
+    "p90_ms": 21.9133828,
+    "p95_ms": 21.9916248,
+    "p99_ms": 22.276164639999998
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 3.0525373165242092e-15,
+    "max_rel_error": 2.6867746708121603e-15,
+    "norm": "after 31 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/eskf/eaw-eskf --landmarks 128 --format f64 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:34:06Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 464 updates in 10.018880 s; power: 501 samples of jetson (VDD_IN) over 10.019 s",
+  "power": {
+    "mean_watts": 5.919966275449093,
+    "peak_watts": 5.9409279999999995,
+    "idle_watts": 5.207736463073852,
+    "energy_per_inference_mj": 15.378791524151525,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,64 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f64/landmarks=1/2026-12-13T00:05:06Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      3
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1547429,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 1
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.00641392470919839,
+    "std_ms": 0.0006859919925757162,
+    "min_ms": 0.006041,
+    "max_ms": 0.080542,
+    "p50_ms": 0.006375,
+    "p90_ms": 0.006541,
+    "p95_ms": 0.006584,
+    "p99_ms": 0.006916
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f64",
+    "max_abs_error": 0,
+    "max_rel_error": 0,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/eskf/eaw-eskf --landmarks 1 --format f64 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:05:06Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1547429 updates in 10.000003 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 6.35582105263158,
+    "peak_watts": 7.84,
+    "idle_watts": 0.044137931034482714,
+    "energy_per_inference_mj": 0.04078819203722496,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

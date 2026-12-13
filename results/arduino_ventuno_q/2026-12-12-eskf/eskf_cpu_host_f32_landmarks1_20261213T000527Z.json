@@ -1,0 +1,64 @@
+{
+  "id": "eskf/arduino_ventuno_q/cpu/host/f32/landmarks=1/2026-12-13T00:05:27Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      3
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1267716,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 1
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.007774595338576932,
+    "std_ms": 0.0010006898611186526,
+    "min_ms": 0.007552,
+    "max_ms": 0.56198,
+    "p50_ms": 0.007708,
+    "p90_ms": 0.00776,
+    "p95_ms": 0.007761,
+    "p99_ms": 0.009479
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.00013618304985696383,
+    "max_rel_error": 1.8013645934988174e-05,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/eskf/eaw-eskf --landmarks 1 --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:05:27Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1267716 updates in 10.000007 s; power: 500 samples of ina232 (board input) over 10.000 s",
+  "power": {
+    "mean_watts": 10.512,
+    "peak_watts": 11.24,
+    "idle_watts": 8.459401197604791,
+    "energy_per_inference_mj": 0.01619131416180919,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
