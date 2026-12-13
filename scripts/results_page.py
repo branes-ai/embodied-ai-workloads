@@ -31,6 +31,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import charts  # noqa: E402
+import peaks  # noqa: E402
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 RESULTS = os.path.join(ROOT, "results")
@@ -58,24 +59,58 @@ RESERVED = {"readme", "data", "index"}   # names the overview and the data page 
 
 OVERVIEW_HEADER = """# Results
 
-One page per operator class, each with charts only. Every number, with energy, error and the run's file, is on the [data page]({data_link}), and in [`results/index.csv`]({repo}/blob/main/results/index.csv) and [`results/index.json`]({repo}/blob/main/results/index.json) for tools and language models.
+One section per operator class. Its summary reports throughput, utilization and efficiency (XUE) at the workload's nominal size: what the machine delivered, how busy it kept the server that executes the FMA, and what fraction of that server's peak it reached. Two pages hang off each summary: XUE across the sizes, and the latencies. Every number, with energy, error and the run's file, is on the [data page]({data_link}), and in [`results/index.csv`]({repo}/blob/main/results/index.csv) and [`results/index.json`]({repo}/blob/main/results/index.json) for tools and language models.
 
 The charts and the data come from the result files under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` draws them, and CI fails if a page and the files disagree. How to run and publish a session: [Running the workloads](../getting-started/running.md).
 
 ## Operator classes
 """
 
-CLASS_HEADER = """---
+SUMMARY_HEADER = """---
 sidebar:
-  label: "{label}"
+  label: "Summary"
+  group: "{label}"
 ---
 # {title}
 
 {about}
 
+## Throughput, utilization and efficiency (XUE)
+
+Latency spans six decades across these machines and sizes, so it gives no nominal guidance. This page reports XUE at the workload's nominal size, the one its application runs at: {nominal}.
+
+- **The server** is the set of ALUs that executes the bottleneck operator, the FMA: all of the machine's CPU cores for a host run, whatever number it used, or the GPU for a device run.
+- **X, throughput:** the FMA work per update in flops (an FMA counts two), times the updates, over the timed window, in GFLOP/s.
+- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac).
+- **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock{peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle.
+
+[XUE across the sizes](xue.md) shows U and E over the whole sweep, and [Latency](latency.md) the latencies. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. All classes: [Results]({overview_link}).
+"""
+
+XUE_HEADER = """---
+sidebar:
+  label: "XUE across sizes"
+  group: "{label}"
+---
+# {title}: XUE across sizes
+
+Utilization U and efficiency E over the size sweep, on linear axes: the server's busy fraction, and the fraction of its peak it delivered. The CPU charts have a panel per machine and a line per CPU build; the GPU charts a panel per machine and device backend, and a line per memory space. The method and the peaks: [{title}](README.md).
+
+The ESKF's device path is a hybrid: its FMA work runs on the GPU, the glue on the host, so its GPU utilization is the GPU's busy time and its X counts only the FMA work.
+"""
+
+LATENCY_HEADER = """---
+sidebar:
+  label: "Latency"
+  group: "{label}"
+---
+# {title}: latency
+
+{about}
+
 - **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs. The bar charts show the median (p50), the 99th percentile and the worst update (max); the sweep charts show the median. Both use logarithmic axes, since one chart spans two or three decades.
 - **Like with like:** a bar chart holds one size and one number format, with every machine, backend and memory space from its newest session. A sweep chart holds one number format, one panel per machine and backend.
-- **Hover** over a bar or a point for its values. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. All classes: [Results]({overview_link}).
+- **Hover** over a bar or a point for its values. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. The XUE analysis: [{title}](README.md).
 """
 
 DATA_HEADER = """# Results data
@@ -97,6 +132,7 @@ The same rows are in [`results/index.csv`]({repo}/blob/main/results/index.csv) a
 | the size columns (`n`, `landmarks`, ...) | the workload's parameters; empty where a workload has no such parameter |
 | `p50_ms`, `p99_ms`, `max_ms`, `mean_ms` | latency per update, in milliseconds |
 | `updates` | the number of timed updates |
+| `server`, `gflops`, `utilization`, `efficiency` | the XUE analysis: the server that executes the FMA (`cpu`, all cores, or `gpu`), the throughput X in GFLOP/s, its utilization U and its efficiency E (fractions), against the peaks in `scripts/peaks.py`; empty for a run that does not record its utilization |
 | `energy_mj`, `power_w`, `idle_w` | energy per update above idle, and mean and idle power, where a monitor was read |
 | `power_source`, `power_scope` | the monitor, and what it measures: `board`, `module` or `package` |
 | `max_rel_error`, `max_abs_error` | the precision against the workload's reference, as the workload defines it |
@@ -214,6 +250,157 @@ def render_bars(workload, params, rows):
         svg = charts.latency_chart("%s, %s, %s" % (workload, params, fmt), bars)
         if svg:
             lines += [svg, ""]
+    return lines
+
+
+# The nominal size of each workload, the one its application runs at: the XUE
+# summary's size. (parameter, value)
+NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
+
+
+def xue(r):
+    """{x, u, e, peak, how, server} of a result that records its utilization: X in
+    GFLOP/s, U and E as fractions (E None where the server's peak is unknown); else None."""
+    u = r.get("utilization")
+    if not u or not u.get("window_s"):
+        return None
+    updates = r["conditions"].get("test_iterations") or 0
+    x = u["work_per_update"] * updates / u["window_s"] / 1e9
+    peak, how = peaks.peak(r["hardware_id"], u["server"], r["variant"])
+    return {"x": x, "u": u["utilization"], "e": x / peak if peak else None, "peak": peak,
+            "how": how, "server": u["server"]}
+
+
+def _run_label(r):
+    """The run's backend, CPU build and memory space, for a row label."""
+    c = r["conditions"]
+    backend = c.get("backend") or "?"
+    if _config(r):
+        backend += " " + _config(r)
+    return "%s · %s" % (backend, c.get("memory_space") or "?")
+
+
+def _fmt_x(v):
+    return "%.3g" % v if v < 1000 else "%.0f" % v
+
+
+def _fmt_pct(v):
+    return "—" if v is None else ("%.3g%%" % (v * 100) if v * 100 < 100 else "%.0f%%" % (v * 100))
+
+
+def render_xue_summary(workload, groups):
+    """At the nominal size: per format, a chart of U and E per run and a table of X, U, E."""
+    key, nominal = NOMINAL.get(workload, (None, None))
+    rows = []
+    for params, g in groups.items():
+        for rel, r in g:
+            if key and r["conditions"]["parameters"].get(key) == nominal and xue(r):
+                rows.append((rel, r))
+    if not rows:
+        return ["No result at %s = %s records its utilization yet: the XUE analysis needs "
+                "a session run with the utilization recorded (embodied-ai-schemas 0.45.0)." % (key, nominal)
+                if key else "This workload has no nominal size yet.", ""]
+    lines = []
+    for fmt in sorted({r["variant"] for _, r in rows}):
+        bars, table = [], []
+        for r in _newest([x for x in rows if x[1]["variant"] == fmt]):
+            m = MACHINES.get(r["hardware_id"], r["hardware_id"])
+            v = xue(r)
+            label = _run_label(r)
+            tip = "%s · %s, %s %s = %s (%s): X %s GFLOP/s" % (m, label, workload, key, nominal, fmt,
+                                                              _fmt_x(v["x"]))
+            vals = {"u": v["u"]}
+            if v["e"] is not None:
+                vals["e"] = v["e"]
+            bars.append((m, label, tip, vals))
+            table.append("| %s | %s | %s | %s | %s | %s | %s |" % (
+                m, label, v["server"], _fmt_x(v["x"]), _fmt_pct(v["u"]), _fmt_pct(v["e"]),
+                "—" if v["peak"] is None else _fmt_x(v["peak"])))
+        lines.append("### %s, %s = %s\n" % (fmt, key, nominal))
+        svg = charts.latency_chart("%s, %s = %s, %s: utilization U and efficiency E"
+                                   % (workload, key, nominal, fmt), bars,
+                                   series=charts.PERCENT_SERIES, scale="linear")
+        if svg:
+            lines += [svg, ""]
+        lines += ["| Machine | Run | Server | X (GFLOP/s) | U | E | Peak (GFLOP/s) |",
+                  "|---|---|---|---|---|---|---|"] + table + [""]
+    return lines
+
+
+def render_peaks(results, workloads):
+    """The peak of each server these workloads' XUE results ran on, with its derivation."""
+    seen = {}
+    for _, r in results:
+        u = r.get("utilization")
+        if r["model_id"] in workloads and u:
+            seen[(r["hardware_id"], u["server"], r["variant"])] = True
+    if not seen:
+        return []
+    lines = ["## Peak throughput\n",
+             "The denominator of E: each server's FMA throughput at 100% utilization, from "
+             "`scripts/peaks.py`. A peak the vendor's data does not give is left out, and so is "
+             "the E it would divide.\n",
+             "| Machine | Server | Format | Peak (GFLOP/s) | Derivation |", "|---|---|---|---|---|"]
+    for hw, server, fmt in sorted(seen):
+        peak, how = peaks.peak(hw, server, fmt)
+        lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), server, fmt,
+                                                     "—" if peak is None else _fmt_x(peak),
+                                                     how or "not in the table"))
+    return lines + [""]
+
+
+def render_xue_sweeps(workload, groups):
+    """U and E against the swept parameter: CPU charts (a line per build) and GPU charts
+    (a line per memory space), each a panel per machine (and backend)."""
+    key = _sweep_param(groups)
+    if not key:
+        return []
+    best = {}
+    for g in groups.values():
+        for rel, r in g:
+            v = xue(r)
+            if not v:
+                continue
+            c = r["conditions"]
+            k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+                 c.get("memory_space") or "", c["parameters"][key])
+            if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
+                best[k] = r
+    lines = []
+    for fmt in sorted({k[0] for k in best}):
+        cpu = defaultdict(lambda: defaultdict(list))
+        kinds = {}
+        gpu = defaultdict(lambda: defaultdict(list))
+        for (f, hw, backend, config, space, xv), r in sorted(best.items()):
+            if f != fmt:
+                continue
+            m = MACHINES.get(hw, hw)
+            v = xue(r)
+            tip = "%s · %s · %s, %s = %g (%s): X %s GFLOP/s, U %s, E %s" % (
+                m, "%s %s" % (backend, config) if config else backend, space, key, xv, fmt,
+                _fmt_x(v["x"]), _fmt_pct(v["u"]), _fmt_pct(v["e"]))
+            point = (xv, {"u": v["u"], "e": v["e"]}, tip)
+            if backend == "cpu":
+                cpu[hw][config].append(point)
+                kinds[config] = cpu_build(r["conditions"])[0]
+            else:
+                gpu[(hw, backend)][space].append(point)
+        order = list(CPU_KINDS)
+        series = [(b,) + CPU_KINDS[kinds[b]] for b in sorted(kinds, key=lambda b: (order.index(kinds[b]), b))]
+        for value, name in (("e", "efficiency E"), ("u", "utilization U")):
+            note = "%s against %s (linear scale)" % (name, key)
+            panels = [(MACHINES.get(hw, hw), "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
+            svg = charts.sweep_chart("%s, %s: %s of the CPU, against %s" % (workload, fmt, name, key),
+                                     key, panels, series=series, value=value, scale="linear",
+                                     note=note) if panels else ""
+            if svg:
+                lines += [svg, ""]
+            panels = [(MACHINES.get(hw, hw), b, dict(gpu[(hw, b)])) for hw, b in sorted(gpu)]
+            svg = charts.sweep_chart("%s, %s: %s of the GPU, against %s" % (workload, fmt, name, key),
+                                     key, panels, value=value, scale="linear",
+                                     note=note) if panels else ""
+            if svg:
+                lines += [svg, ""]
     return lines
 
 
@@ -357,23 +544,79 @@ def _quote(text):
     return text.replace("\\", "\\\\").replace('"', '\\"')
 
 
-def render_class(cls, results, data_link="data/README.md", overview_link="README.md"):
-    """A class's page: charts only. The links are relative to the page. The preset link is
-    an HTML one to the site's route (a page is a folder there, the data page its sibling's
-    folder), since the docs build checks markdown links and a query is no file."""
-    route = "../data/?" + "&".join("workload=" + quote(w, safe="") for w in cls["workloads"][:1])
-    lines = [CLASS_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
-                                 about=cls["about"] or "The %s workload." % cls["title"],
-                                 data_link=data_link, data_route=route,
-                                 overview_link=overview_link)]
-    by_workload = defaultdict(lambda: defaultdict(list))
+# A class's pages, in its folder: the XUE summary (the folder's index), the XUE
+# progression across sizes, and the latencies.
+CLASS_PAGES = ("README.md", "xue.md", "latency.md")
+
+
+def _by_workload(cls, results):
+    by = defaultdict(lambda: defaultdict(list))
     for rel, r in results:
         if r["model_id"] in cls["workloads"]:
-            by_workload[r["model_id"]][_params(r["conditions"])].append((rel, r))
+            by[r["model_id"]][_params(r["conditions"])].append((rel, r))
+    return by
+
+
+def _route(cls, depth):
+    """The data page's route, with this class's preset, from a page `depth` folders below
+    the results folder on the site (a page is a folder there)."""
+    return "../" * depth + "data/?" + "&".join("workload=" + quote(w, safe="")
+                                               for w in cls["workloads"][:1])
+
+
+def render_summary(cls, results, data_link="../data/README.md", overview_link="../README.md"):
+    """A class's summary: XUE at each workload's nominal size, and the peaks it uses.
+    The links are relative to the page."""
+    by = _by_workload(cls, results)
+    nominal = ", ".join("%s = %s" % NOMINAL[w] if w in NOMINAL else "%s: none yet" % w
+                        for w in cls["workloads"])
+    peak_lines = render_peaks(results, cls["workloads"])
+    lines = [SUMMARY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
+                                   about=cls["about"] or "The %s workload." % cls["title"],
+                                   nominal=nominal, data_link=data_link,
+                                   data_route=_route(cls, 1), overview_link=overview_link,
+                                   peaks_link=" ([the peaks](#peak-throughput))" if peak_lines
+                                   else " (`scripts/peaks.py`)")]
     lines += [charts.style_block(), ""]
-    several = len(by_workload) > 1
-    for workload in sorted(by_workload):
-        groups = by_workload[workload]
+    several = len(by) > 1
+    for workload in sorted(by):
+        if several:
+            lines.append("## %s\n" % workload)
+        lines += render_xue_summary(workload, by[workload])
+    lines += peak_lines
+    lines.append(MARKER + "\n")
+    return "\n".join(lines)
+
+
+def render_xue(cls, results):
+    """A class's XUE progression: U and E against the swept size."""
+    by = _by_workload(cls, results)
+    lines = [XUE_HEADER.format(label=_quote(cls["label"]), title=cls["title"]),
+             charts.style_block(), ""]
+    several = len(by) > 1
+    drawn = False
+    for workload in sorted(by):
+        sweeps = render_xue_sweeps(workload, by[workload])
+        if several and sweeps:
+            lines.append("## %s\n" % workload)
+        lines += sweeps
+        drawn = drawn or bool(sweeps)
+    if not drawn:
+        lines += ["No sweep with the utilization recorded yet.", ""]
+    lines.append(MARKER + "\n")
+    return "\n".join(lines)
+
+
+def render_latency(cls, results, data_link="../data/README.md"):
+    """A class's latencies: the sweep charts, then bar charts at chosen sizes."""
+    lines = [LATENCY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
+                                   about=cls["about"] or "The %s workload." % cls["title"],
+                                   data_link=data_link, data_route=_route(cls, 2))]
+    by = _by_workload(cls, results)
+    lines += [charts.style_block(), ""]
+    several = len(by) > 1
+    for workload in sorted(by):
+        groups = by[workload]
         if several:
             lines.append("## %s\n" % workload)
         lines += render_sweeps(workload, groups)
@@ -387,6 +630,13 @@ def render_class(cls, results, data_link="data/README.md", overview_link="README
     return "\n".join(lines)
 
 
+def render_class(cls, results, data_link="../data/README.md", overview_link="../README.md"):
+    """All of a class's pages: {file name in its folder: text}."""
+    return {"README.md": render_summary(cls, results, data_link, overview_link),
+            "xue.md": render_xue(cls, results),
+            "latency.md": render_latency(cls, results, data_link)}
+
+
 def render_overview(results, data_link="data/README.md"):
     """The overview: what each class's page holds, linked. No charts, no tables."""
     lines = [OVERVIEW_HEADER.format(repo=REPO, data_link=data_link)]
@@ -398,7 +648,7 @@ def render_overview(results, data_link="data/README.md"):
         machines = sorted({MACHINES.get(r["hardware_id"], r["hardware_id"]) for r in mine})
         backends = sorted({r["conditions"].get("backend") or "?" for r in mine})
         sessions = sorted({r["_session"] for r in mine})
-        lines.append("- **[%s](%s.md)**: %d results from %s; %s; newest session %s.%s\n" % (
+        lines.append("- **[%s](%s/README.md)**: %d results from %s; %s; newest session %s.%s\n" % (
             c["title"], c["name"], len(mine), ", ".join(machines), ", ".join(backends),
             sessions[-1], (" " + c["about"]) if c["about"] else ""))
     lines.append(MARKER + "\n")
@@ -407,7 +657,8 @@ def render_overview(results, data_link="data/README.md"):
 
 INDEX_FIELDS = ("workload", "machine", "session", "backend", "runtime", "threads", "memory_space",
                 "format")
-INDEX_TAIL = ("p50_ms", "p99_ms", "max_ms", "mean_ms", "updates", "energy_mj", "power_w", "idle_w",
+INDEX_TAIL = ("p50_ms", "p99_ms", "max_ms", "mean_ms", "updates", "server", "gflops", "utilization",
+              "efficiency", "energy_mj", "power_w", "idle_w",
               "power_source", "power_scope", "max_rel_error", "max_abs_error", "commit", "mtl5",
               "file")
 
@@ -416,7 +667,7 @@ def index_rows(results):
     """One flat row per result file, sorted: the index's and the data page's rows."""
     rows = []
     for rel, r in results:
-        c, lat = r["conditions"], r.get("latency") or {}
+        c, lat, v = r["conditions"], r.get("latency") or {}, xue(r)
         p, prec, rep = r.get("power") or {}, r.get("precision") or {}, r.get("reproducibility") or {}
         row = {"workload": r["model_id"], "machine": r["hardware_id"], "session": r["_session"],
                "backend": c.get("backend"), "runtime": c.get("runtime_version"),
@@ -424,6 +675,9 @@ def index_rows(results):
                "format": r["variant"], "parameters": dict(c.get("parameters") or {}),
                "p50_ms": lat.get("p50_ms"), "p99_ms": lat.get("p99_ms"), "max_ms": lat.get("max_ms"),
                "mean_ms": lat.get("mean_ms"), "updates": c.get("test_iterations"),
+               "server": (r.get("utilization") or {}).get("server"),
+               "gflops": v["x"] if v else None, "utilization": v["u"] if v else None,
+               "efficiency": v["e"] if v else None,
                "energy_mj": p.get("energy_per_inference_mj"), "power_w": p.get("mean_watts"),
                "idle_w": p.get("idle_watts"), "power_source": p.get("source"),
                "power_scope": p.get("scope"), "max_rel_error": prec.get("max_rel_error"),
@@ -510,6 +764,8 @@ DATA_TABLE_JS = r"""(function () {
     {k: 'p50_ms', h: 'p50 ms', num: true}, {k: 'p99_ms', h: 'p99 ms', num: true},
     {k: 'max_ms', h: 'max ms', num: true}, {k: 'mean_ms', h: 'mean ms', num: true},
     {k: 'updates', h: 'updates', num: true, count: true},
+    {k: 'server', h: 'server'}, {k: 'gflops', h: 'X GFLOP/s', num: true},
+    {k: 'utilization', h: 'U', num: true}, {k: 'efficiency', h: 'E', num: true},
     {k: 'energy_mj', h: 'energy mJ', num: true}, {k: 'power_w', h: 'power W', num: true},
     {k: 'idle_w', h: 'idle W', num: true}, {k: 'power_source', h: 'power source'},
     {k: 'power_scope', h: 'power scope'}, {k: 'max_rel_error', h: 'rel. error', num: true},
@@ -624,8 +880,10 @@ def outputs(results, pages_dir, index_dir):
     files = {overview: render_overview(results, _link(overview, data)),
              data: render_data(results, _link(data, overview))}
     for c in classes(results):
-        page = os.path.join(pages_dir, c["name"] + ".md")
-        files[page] = render_class(c, results, _link(page, data), _link(page, overview))
+        folder = os.path.join(pages_dir, c["name"])
+        index = os.path.join(folder, CLASS_PAGES[0])
+        for name, text in render_class(c, results, _link(index, data), _link(index, overview)).items():
+            files[os.path.join(folder, name)] = text
     files[os.path.join(index_dir, INDEX_NAMES[0])] = render_index_csv(rows)
     files[os.path.join(index_dir, INDEX_NAMES[1])] = render_index_json(rows)
     return files
@@ -674,6 +932,12 @@ def main(argv=None):
         return 2
     # Never overwrite a hand-written page that has a class page's name.
     taken = [p for p in files if p.endswith(".md") and os.path.exists(p) and not generated(p)]
+    # A class's summary is its folder's index: a hand-written page of the folder's name
+    # would have the same route on the site.
+    taken += [p for p in (os.path.dirname(f) + ".md" for f in files
+                          if os.path.basename(f) == CLASS_PAGES[0]
+                          and os.path.dirname(os.path.dirname(f)) == os.path.normpath(args.pages_dir))
+              if os.path.exists(p) and not generated(p)]
     if taken:
         print("results_page: %s not written by this script; rename it, or add the workload to "
               "CLASSES under another name" % ", ".join(os.path.relpath(p, ROOT) for p in taken),

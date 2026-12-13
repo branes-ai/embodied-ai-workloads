@@ -1,14 +1,15 @@
 ---
 sidebar:
-  label: "Matrix product (gemm)"
+  label: "Latency"
+  group: "Matrix product (gemm)"
 ---
-# Matrix product (gemm)
+# Matrix product (gemm): latency
 
 C = A B for square n × n matrices: the dense kernel under most of the other workloads, and the first measure of each backend and memory space.
 
 - **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs. The bar charts show the median (p50), the 99th percentile and the worst update (max); the sweep charts show the median. Both use logarithmic axes, since one chart spans two or three decades.
 - **Like with like:** a bar chart holds one size and one number format, with every machine, backend and memory space from its newest session. A sweep chart holds one number format, one panel per machine and backend.
-- **Hover** over a bar or a point for its values. These results as rows: the [data page](data/README.md), or <a href="../data/?workload=gemm">this class's rows only</a>. All classes: [Results](README.md).
+- **Hover** over a bar or a point for its values. These results as rows: the [data page](../data/README.md), or <a href="../../data/?workload=gemm">this class's rows only</a>. The XUE analysis: [Matrix product (gemm)](README.md).
 
 <style>.eaw-chart{--c1:#257de0;--c2:#f47230;--c3:#00b894;--ink:#191919;--ink2:#666666;--grid:#e7e7e7;--axis:#c2c2c2;--surface:#ffffff;max-width:100%;height:auto;font-family:system-ui,-apple-system,'Segoe UI',sans-serif;font-variant-numeric:tabular-nums}:root[data-theme='dark'] .eaw-chart{--c1:#338ced;--c2:#e76624;--c3:#00a888;--ink:#efefef;--ink2:#9c9c9c;--grid:#303030;--axis:#474747;--surface:#191919}.eaw-chart .s1{fill:var(--c1)}.eaw-chart .s2{fill:var(--c2)}.eaw-chart .s3{fill:var(--c3)}.eaw-chart .grid{stroke:var(--grid);stroke-width:1}.eaw-chart .axis{stroke:var(--axis);stroke-width:1}.eaw-chart text{fill:var(--ink2);font-size:11px}.eaw-chart text.title{fill:var(--ink);font-size:13px;font-weight:600}.eaw-chart text.machine{fill:var(--ink);font-weight:600}.eaw-chart .bar:hover{opacity:.8}.eaw-chart{--c4:#f2a600}:root[data-theme='dark'] .eaw-chart{--c4:#d28e05}.eaw-chart .s4{fill:var(--c4)}.eaw-chart .l1{stroke:var(--c1)}.eaw-chart .l2{stroke:var(--c2)}.eaw-chart .l3{stroke:var(--c3)}.eaw-chart .l4{stroke:var(--c4)}.eaw-chart .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.eaw-chart .dot{stroke:var(--surface);stroke-width:2}.eaw-chart .budget{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:6 4}.eaw-chart text.panel{fill:var(--ink);font-weight:600}</style>
 

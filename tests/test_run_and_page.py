@@ -77,8 +77,9 @@ def _write(tmp_path, machine, session, result):
 
 
 def _charts(results):
-    """Every class page, joined: the charts the tests look for."""
-    return "\n".join(results_page.render_class(c, results) for c in results_page.classes(results))
+    """Every class's pages, joined: the charts the tests look for."""
+    return "\n".join(text for c in results_page.classes(results)
+                     for text in results_page.render_class(c, results).values())
 
 
 def test_page_from_results(tmp_path):
@@ -94,10 +95,12 @@ def test_page_from_results(tmp_path):
 
 def test_the_results_page_has_charts_and_no_tables(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
-    text = _charts(results_page.load(str(tmp_path)))
-    assert "<svg" in text and "](data/README.md)" in text
-    overview = results_page.render_overview(results_page.load(str(tmp_path)))
-    for page in (text, overview):
+    results = results_page.load(str(tmp_path))
+    pages = results_page.render_class(results_page.classes(results)[0], results)
+    text = pages["latency.md"]
+    assert "<svg" in text and "](../data/README.md)" in text
+    overview = results_page.render_overview(results)
+    for page in (text, pages["xue.md"], overview):   # tables only on the summary and data pages
         assert not any(line.startswith("|") for line in page.splitlines())
 
 
@@ -142,7 +145,7 @@ def test_page_check_detects_a_stale_page(tmp_path):
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
     assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(page)]) == 0
-    assert (page / "data" / "README.md").exists() and (page / "gemm.md").exists()
+    assert (page / "data" / "README.md").exists() and (page / "gemm" / "README.md").exists()
     assert (res / "index.csv").exists()
     other = dict(RESULT, timestamp="2026-12-12T19:00:00Z")
     _write(res, "intel_core_i7_12700k", "s1", other)
@@ -228,7 +231,7 @@ def test_page_in_the_current_directory(tmp_path, monkeypatch):
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     monkeypatch.chdir(tmp_path)
     assert results_page.main(["--results", str(res), "--pages-dir", "."]) == 0
-    assert (tmp_path / "README.md").exists() and (tmp_path / "gemm.md").exists()
+    assert (tmp_path / "README.md").exists() and (tmp_path / "gemm" / "README.md").exists()
 
 
 def test_a_failed_idle_measurement_raises():
@@ -249,7 +252,7 @@ def test_page_is_utf8(tmp_path):
     res, page = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
-    assert "·".encode("utf-8") in (page / "gemm.md").read_bytes()
+    assert "·".encode("utf-8") in (page / "gemm" / "latency.md").read_bytes()
 
 
 def test_ina232_found_by_name(tmp_path):
@@ -347,12 +350,15 @@ def test_powermetrics_command_matches_the_documented_rule():
 
 
 import charts  # noqa: E402
+import peaks  # noqa: E402
 
 
 def test_one_style_block_and_hover_titles(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
-    text = _charts(results_page.load(str(tmp_path)))
-    assert text.count("<style>") == 1
+    results = results_page.load(str(tmp_path))
+    pages = results_page.render_class(results_page.classes(results)[0], results)
+    assert all(page.count("<style>") == 1 for page in pages.values())   # one per page
+    text = pages["latency.md"]
     assert "<title>i7-12700K · cpu generic · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
 
 
@@ -477,11 +483,15 @@ def test_the_pages_link_to_each_other_where_they_are_written(tmp_path):
     res, pages = tmp_path / "results", tmp_path / "site" / "r"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
-    overview, cls, data = (pages / "README.md").read_text(), (pages / "gemm.md").read_text(), \
-        (pages / "data" / "README.md").read_text()
-    assert "](gemm.md)" in overview and "](data/README.md)" in overview
-    assert "](README.md)" in cls and "](data/README.md)" in cls
-    assert '<a href="../data/?workload=gemm">' in cls
+    overview, data = (pages / "README.md").read_text(), (pages / "data" / "README.md").read_text()
+    summary, xue, latency = ((pages / "gemm" / n).read_text() for n in results_page.CLASS_PAGES)
+    assert "](gemm/README.md)" in overview and "](data/README.md)" in overview
+    assert "](../README.md)" in summary and "](../data/README.md)" in summary
+    assert "](xue.md)" in summary and "](latency.md)" in summary
+    # The site's routes: the summary is the folder's index, the others a folder below it.
+    assert '<a href="../data/?workload=gemm">' in summary
+    assert '<a href="../../data/?workload=gemm">' in latency
+    assert "](README.md)" in xue and "](README.md)" in latency
     assert "](../README.md)" in data
 
 
@@ -494,10 +504,11 @@ def test_each_class_gets_its_page_in_the_overview_order(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "s1", other)
     results = results_page.load(str(tmp_path))
     assert [c["name"] for c in results_page.classes(results)] == ["gemm", "eskf", "softmax"]
-    gemm = results_page.render_class(results_page.classes(results)[0], results)
+    gemm = "\n".join(results_page.render_class(results_page.classes(results)[0], results).values())
     assert "landmarks" not in gemm and "softmax" not in gemm   # a page holds its class only
     overview = results_page.render_overview(results)
-    assert overview.index("(gemm.md)") < overview.index("(eskf.md)") < overview.index("(softmax.md)")
+    assert (overview.index("(gemm/README.md)") < overview.index("(eskf/README.md)")
+            < overview.index("(softmax/README.md)"))
 
 
 def test_a_workload_named_like_a_reserved_page_gets_another_name(tmp_path):
@@ -559,7 +570,7 @@ def test_a_preset_link_encodes_the_workload_id(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     results = results_page.load(str(tmp_path))
     cls, = results_page.classes(results)
-    assert '<a href="../data/?workload=a%2Bb%26c%23d">' in results_page.render_class(cls, results)
+    assert '<a href="../data/?workload=a%2Bb%26c%23d">' in results_page.render_class(cls, results)["README.md"]
 
 
 def test_outputs_that_resolve_to_one_file_are_refused(tmp_path):
@@ -593,10 +604,24 @@ def test_a_hand_written_page_with_a_class_name_is_never_overwritten(tmp_path):
     res, pages = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     pages.mkdir()
-    (pages / "gemm.md").write_text("# My notes on gemm\n")
+    (pages / "gemm.md").write_text("# My notes on gemm\n")   # the route of gemm/README.md
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
     assert (pages / "gemm.md").read_text() == "# My notes on gemm\n"
     assert not (pages / "README.md").exists()
+    (pages / "gemm.md").unlink()
+    (pages / "gemm").mkdir()
+    (pages / "gemm" / "latency.md").write_text("# My latency notes\n")
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
+    assert (pages / "gemm" / "latency.md").read_text() == "# My latency notes\n"
+
+
+def test_a_generated_single_page_from_before_is_replaced_by_the_folder(tmp_path):
+    res, pages = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    pages.mkdir()
+    (pages / "gemm.md").write_text("# gemm\n\n" + results_page.MARKER + "\n")
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    assert not (pages / "gemm.md").exists() and (pages / "gemm" / "README.md").exists()
 
 
 def test_a_swept_workload_gets_bar_charts_at_its_chosen_sizes_only(tmp_path):
@@ -710,3 +735,85 @@ def test_end_labels_fit_inside_their_panel():
         for x, text in re.findall(r'<text x="([0-9.]+)" y="[0-9.]+">([^<]*)</text>', g):
             assert float(x) + len(text) * charts.FONT_W <= charts.PANEL_W, (x, text)
 
+
+
+def _xue_result(n=512, hw="intel_core_i7_12700k", server="cpu", units=12, backend="cpu",
+                space="host", busy=6.0, window=1.0, updates=1000, fmt="f32"):
+    r = copy.deepcopy(RESULT)
+    r["hardware_id"], r["variant"] = hw, fmt
+    r["timestamp"] = "2026-12-13T10:%02d:%02dZ" % (n % 60, units % 60)
+    c = r["conditions"]
+    c["parameters"], c["backend"], c["memory_space"], c["test_iterations"] = {"n": n}, backend, space, updates
+    work = 2.0 * n ** 3
+    r["utilization"] = {"operator": "fma", "work_per_update": work, "server": server,
+                        "server_units": units, "window_s": window, "busy_s": busy,
+                        "utilization": busy / (window * units), "source": "process_cpu_time"}
+    return r
+
+
+def test_xue_is_work_over_time_busy_over_capacity_and_throughput_over_peak():
+    r = _xue_result(n=512, busy=6.0, window=2.0, updates=1000)
+    v = results_page.xue(r)
+    x = 2.0 * 512 ** 3 * 1000 / 2.0 / 1e9          # 134.2 GFLOP/s
+    assert abs(v["x"] - x) < 1e-9 and v["u"] == 0.25 and v["server"] == "cpu"
+    peak, _ = peaks.peak("intel_core_i7_12700k", "cpu", "f32")
+    assert abs(peak - (8 * 32 * 4.7 + 4 * 16 * 3.6)) < 0.05 and abs(v["e"] - x / peak) < 1e-12
+    assert results_page.xue(RESULT) is None       # no utilization recorded
+
+
+def test_an_unknown_peak_leaves_efficiency_out_but_keeps_x_and_u():
+    r = _xue_result(hw="arduino_ventuno_q", server="gpu", units=1, backend="vulkan",
+                    space="device", busy=0.9)
+    v = results_page.xue(r)
+    assert v["e"] is None and v["peak"] is None and v["u"] == 0.9 and v["x"] > 0
+
+
+def test_the_summary_reports_xue_at_the_nominal_size_only(tmp_path):
+    for n in (256, 512, 1024):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=n))
+    _write(tmp_path, "arduino_ventuno_q", "s1",
+           _xue_result(hw="arduino_ventuno_q", server="gpu", units=1, backend="vulkan",
+                       space="device", busy=0.9))
+    results = results_page.load(str(tmp_path))
+    pages = results_page.render_class(results_page.classes(results)[0], results)
+    summary = pages["README.md"]
+    assert "### f32, n = 512" in summary and "n = 256" not in summary and "n = 1024" not in summary
+    rows = [l for l in summary.splitlines() if l.startswith("| i7-12700K") or l.startswith("| Ventuno")]
+    xue_rows = [l for l in rows if "GFLOP" not in l and l.count("|") == 8]
+    assert len(xue_rows) == 2                      # one row per run at n = 512, not three sizes
+    vent = next(l for l in xue_rows if "Ventuno" in l)
+    assert "| 90% | — | — |" in vent                # U, no E, no peak
+    assert "## Peak throughput" in summary and "Qualcomm does not publish" in summary
+    assert "](xue.md)" in summary and "](latency.md)" in summary
+
+
+def test_the_summary_says_so_when_no_result_records_its_utilization(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "s1", RESULT)
+    results = results_page.load(str(tmp_path))
+    summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
+    assert "No result at n = 512 records its utilization" in summary
+
+
+def test_the_xue_page_draws_u_and_e_on_a_linear_percentage_axis(tmp_path):
+    for n in (256, 512, 1024):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=n, busy=12.0 * n / 1024))
+    results = results_page.load(str(tmp_path))
+    xue = results_page.render_class(results_page.classes(results)[0], results)["xue.md"]
+    assert "efficiency E of the CPU, against n" in xue and "utilization U of the CPU" in xue
+    assert ">100%<" in xue and ">0%<" in xue and "(log scales)" not in xue
+    assert "U 25%" in xue or "U 25.0%" in xue      # 3 / 12 cores busy at n = 256
+
+
+def test_the_index_carries_the_xue_columns(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(busy=6.0))
+    row, = results_page.index_rows(results_page.load(str(tmp_path)))
+    assert row["server"] == "cpu" and row["utilization"] == 0.5 and row["efficiency"] > 0
+    assert "gflops" in results_page.render_index_csv([row]).splitlines()[0]
+
+
+def test_every_peak_has_a_derivation():
+    for hw, servers in peaks.PEAKS.items():
+        for server, fmts in servers.items():
+            for fmt, (gf, how) in fmts.items():
+                assert how, (hw, server, fmt)
+                assert gf is None or gf > 0

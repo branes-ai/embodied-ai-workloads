@@ -5,7 +5,7 @@ These documents are published at <https://branes-ai.github.io/embodied-ai-worklo
 | Folder | Contents |
 |---|---|
 | [getting-started/](getting-started/introduction.md) | [Introduction](getting-started/introduction.md), [Running the workloads](getting-started/running.md) |
-| [results/](results/README.md) | [Results](results/README.md): a page of charts per operator class, then the Results data table, generated from `results/` by `scripts/results_page.py`; do not edit |
+| [results/](results/README.md) | [Results](results/README.md): per operator class, an XUE summary (throughput, utilization, efficiency at the nominal size) with its XUE-across-sizes and latency pages (gemm: [summary](results/gemm/README.md), [XUE](results/gemm/xue.md), [latency](results/gemm/latency.md); ESKF: [summary](results/eskf/README.md), [XUE](results/eskf/xue.md), [latency](results/eskf/latency.md)), then the [Results data](results/data/README.md) table, generated from `results/` by `scripts/results_page.py`; do not edit |
 | [plan/](plan/workload-suite/README.md) | [The embodied AI workload suite](plan/workload-suite/README.md) (published on the architecture site) |
 | sessions/ | Dated session records (`YYYY-MM-DD-short-topic.md`), not published |
 

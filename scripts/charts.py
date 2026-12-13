@@ -55,6 +55,12 @@ def _fmt(ms):
     return "%.0f" % ms if ms >= 100 else "%.3g" % ms
 
 
+def _pct(f):
+    """A fraction as a percentage for a tooltip: 3 significant digits."""
+    p = f * 100
+    return "%.0f" % p if p >= 100 else "%.3g" % p
+
+
 def _tick(v):
     return ("%g" % v) if v >= 0.001 else ("%.0e" % v)
 
@@ -110,31 +116,52 @@ def _wrap(text, width_px, char_w=BOLD_W):
     return lines
 
 
-def latency_chart(title, groups):
+PERCENT_SERIES = (("U", "u"), ("E", "e"))
+
+
+def latency_chart(title, groups, series=SERIES, scale="log"):
     """An SVG for one chart.
 
     groups: [(machine, label, tooltip, {"p50_ms": .., "p99_ms": .., "max_ms": ..})], with
     each machine's groups next to each other. The machine's name labels its segment of
-    rows; label (backend and memory space) labels each row.
+    rows; label (backend and memory space) labels each row. series: the bars of a row,
+    (name, key). scale: "log" for latency in ms, or "linear" for fractions drawn as
+    percentages from 0 (utilization and efficiency, PERCENT_SERIES).
     """
+    linear = scale == "linear"
+
+    def drawn(v):
+        if linear:
+            return isinstance(v, (int, float)) and math.isfinite(v) and v >= 0
+        return _plottable(v)
+
     # A log axis shows only positive, finite values; the raw-data tables keep the rest.
-    groups = [(m, label, tip, {k: v for k, v in vals.items() if _plottable(v)})
+    groups = [(m, label, tip, {k: v for k, v in vals.items() if drawn(v)})
               for m, label, tip, vals in groups]
-    values = [g[3][k] for g in groups for _, k in SERIES if k in g[3]]
+    values = [g[3][k] for g in groups for _, k in series if k in g[3]]
     if not values:
         return ""
-    # The floor sits at least 2x below the smallest value, so its bar stays visible.
-    lo = 10 ** math.floor(math.log10(min(values) / 2))
-    hi = 10 ** math.ceil(math.log10(max(values)))
-    if hi <= lo:
-        hi = lo * 10
-    decades = round(math.log10(hi / lo))
     plot_w = WIDTH - PLOT_X - RIGHT
+    if linear:
+        # 0 to 100%, or past it in steps of 25% when a value is.
+        lo, hi = 0.0, max(1.0, math.ceil(max(values) * 4) / 4)
+        ticks = [i / 4 for i in range(int(round(hi * 4)) + 1)]
 
-    def x(v):
-        return PLOT_X + plot_w * math.log10(v / lo) / decades
+        def x(v):
+            return PLOT_X + plot_w * v / hi
+    else:
+        # The floor sits at least 2x below the smallest value, so its bar stays visible.
+        lo = 10 ** math.floor(math.log10(min(values) / 2))
+        hi = 10 ** math.ceil(math.log10(max(values)))
+        if hi <= lo:
+            hi = lo * 10
+        decades = round(math.log10(hi / lo))
+        ticks = [lo * 10 ** d for d in range(decades + 1)]
 
-    row_h = len(SERIES) * BAR + (len(SERIES) - 1) * GAP
+        def x(v):
+            return PLOT_X + plot_w * math.log10(v / lo) / decades
+
+    row_h = len(series) * BAR + (len(series) - 1) * GAP
 
     # Segments: [machine, [row indexes]], in the order given.
     segments = []
@@ -168,21 +195,21 @@ def latency_chart(title, groups):
                                                                      escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
     lx = 0
-    for i, (name, _) in enumerate(SERIES, 1):
+    for i, (name, _) in enumerate(series, 1):
         out.append('<rect class="s%d" x="%d" y="26" width="10" height="10" rx="2"/>' % (i, lx))
         out.append('<text x="%d" y="35">%s</text>' % (lx + 14, name))
         lx += 50
-    out.append('<text x="%d" y="35">latency, ms (log scale: each gridline is 10&#215;)</text>'
-               % (lx + 6))
+    out.append('<text x="%d" y="35">%s</text>'
+               % (lx + 6, "utilization U and efficiency E, % (linear scale)" if linear
+                  else "latency, ms (log scale: each gridline is 10&#215;)"))
 
-    # Decade gridlines over the plot's full height, labelled below it.
-    for d in range(decades + 1):
-        v = lo * 10 ** d
+    # Gridlines over the plot's full height, labelled below it: decades, or quarters.
+    for d, v in enumerate(ticks):
         xx = x(v)
         out.append('<line class="%s" x1="%.1f" x2="%.1f" y1="%d" y2="%.1f"/>'
                    % ("axis" if d == 0 else "grid", xx, xx, TOP - 6, plot_bottom + 4))
         out.append('<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>'
-                   % (xx, plot_bottom + 18, _tick(v)))
+                   % (xx, plot_bottom + 18, ("%d%%" % round(v * 100)) if linear else _tick(v)))
 
     # Segment spacers: a hairline across the labels and the plot, in each gap.
     for (_, _, prev_end), (_, start, _) in zip(seg_spans, seg_spans[1:]):
@@ -201,14 +228,15 @@ def latency_chart(title, groups):
         _, label, tip, vals = groups[gi]
         out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>'
                    % (PLOT_X - 8, yy + row_h / 2 + 4, escape(label)))
-        for si, (name, key) in enumerate(SERIES):
+        for si, (name, key) in enumerate(series):
             v = vals.get(key)
             if v is None:
                 continue
             by = yy + si * (BAR + GAP)
-            out.append('<path class="s%d bar" d="%s"><title>%s: %s %s ms</title></path>'
-                       % (si + 1, bar_path(PLOT_X, by, x(v) - PLOT_X, BAR), escape(tip), name,
-                          _fmt(v)))
+            shown = ("%s %s%%" % (name, _pct(v))) if linear else ("%s %s ms" % (name, _fmt(v)))
+            out.append('<path class="s%d bar" d="%s"><title>%s: %s</title></path>'
+                       % (si + 1, bar_path(PLOT_X, by, max(x(v) - PLOT_X, 0.5), BAR), escape(tip),
+                          shown))
     out.append("</svg>")
     return "".join(out)
 
@@ -245,8 +273,13 @@ def _space_label(space, backend):
     return "host (cpu)" if space == "host" else space
 
 
-def sweep_chart(title, param, panels, budget=None, series=None):
+def sweep_chart(title, param, panels, budget=None, series=None, value="p50_ms", scale="log",
+                note=None):
     """An SVG of small multiples: latency (p50) against the parameter `param`.
+
+    value: the key of each point's dict that is drawn. scale: "log" (latency), or
+    "linear" for a fraction from 0, drawn as a percentage (utilization, efficiency).
+    note: the line under the legend, instead of the latency one.
 
     panels: [(machine, backend, {key: [(x, {"p50_ms":.., "p99_ms":.., "max_ms":..}, tip)]})
     [, {key: end label}]], in order; a line's end label is its key unless given.
@@ -257,15 +290,29 @@ def sweep_chart(title, param, panels, budget=None, series=None):
     if series is None:
         series = [(s, _space_label(s, None), SPACE_CLASS[s]) for s in SPACE_ORDER]
     panels = [tuple(p) + ({},) * (4 - len(p)) for p in panels]
-    pts = [(xv, lat["p50_ms"]) for _, _, by, _ in panels for s in by.values()
-           for xv, lat, _ in s if _plottable(lat.get("p50_ms")) and xv > 0]
+    linear = scale == "linear"
+
+    def drawn(v):
+        if linear:
+            return isinstance(v, (int, float)) and math.isfinite(v) and v >= 0
+        return _plottable(v)
+
+    pts = [(xv, lat[value]) for _, _, by, _ in panels for s in by.values()
+           for xv, lat, _ in s if drawn(lat.get(value)) and xv > 0]
     if not pts:
         return ""
     xs = sorted({x for x, _ in pts})
     ys = [y for _, y in pts] + ([budget[0]] if budget else [])
-    lo = 10 ** math.floor(math.log10(min(ys) / 1.2))
-    hi = 10 ** math.ceil(math.log10(max(ys) * 1.05))
-    decades = max(1, round(math.log10(hi / lo)))
+    if linear:
+        # From 0 to 100%, or past it in steps of 25% when a value is (E over 100%
+        # marks a server other than the one the peak counts).
+        lo, hi = 0.0, max(1.0, math.ceil(max(ys) * 4) / 4)
+        ticks = [i / 4 for i in range(int(round(hi * 4)) + 1)]
+    else:
+        lo = 10 ** math.floor(math.log10(min(ys) / 1.2))
+        hi = 10 ** math.ceil(math.log10(max(ys) * 1.05))
+        decades = max(1, round(math.log10(hi / lo)))
+        ticks = [lo * 10 ** d for d in range(decades + 1)]
     x_lo, x_hi = math.log2(xs[0]), math.log2(xs[-1])
     # The right margin holds the lines' end labels, 7 px past their last point: wide
     # enough for the longest, and never narrower than P_RIGHT.
@@ -279,7 +326,12 @@ def sweep_chart(title, param, panels, budget=None, series=None):
         return P_LEFT + (plot_w * (math.log2(xv) - x_lo) / (x_hi - x_lo) if x_hi > x_lo else plot_w / 2)
 
     def py(v):
+        if linear:
+            return P_TOP + plot_h * (1 - v / hi)
         return P_TOP + plot_h * (1 - math.log10(v / lo) / decades)
+
+    def tick(v):
+        return "%d%%" % round(v * 100) if linear else _tick(v)
 
     shown = []    # the legend: one entry per label and color, in order
     for key, label, cls in series:
@@ -299,7 +351,7 @@ def sweep_chart(title, param, panels, budget=None, series=None):
                    % (cls, lx))
         out.append('<text x="%d" y="35">%s</text>' % (lx + 14, escape(label)))
         lx += 22 + int(len(label) * FONT_W)
-    note = "p50 latency, ms, against %s (log scales)" % param
+    note = note or "p50 latency, ms, against %s (log scales)" % param
     if budget:
         note += "; dashed: %s" % budget[1]
     out.append('<text x="0" y="52">%s</text>' % escape(note))
@@ -310,13 +362,12 @@ def sweep_chart(title, param, panels, budget=None, series=None):
         out.append('<g transform="translate(%d %d)">' % (ox, oy))
         name = machine if backend == "cpu" else "%s · %s" % (machine, backend)
         out.append('<text class="panel" x="0" y="12">%s</text>' % escape(name))
-        for d in range(decades + 1):
-            v = lo * 10 ** d
+        for d, v in enumerate(ticks):
             yy = py(v)
             out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
                        % ("axis" if d == 0 else "grid", P_LEFT, PANEL_W - p_right, yy, yy))
             out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>'
-                       % (P_LEFT - 5, yy + 4, _tick(v)))
+                       % (P_LEFT - 5, yy + 4, tick(v)))
         for xv in xs:
             out.append('<text x="%.1f" y="%d" text-anchor="middle">%g</text>'
                        % (px(xv), PANEL_H - P_BOTTOM + 16, xv))
@@ -326,20 +377,21 @@ def sweep_chart(title, param, panels, budget=None, series=None):
                        % (P_LEFT, PANEL_W - p_right, yb, yb))
         ends = []
         for s, _, cls in series:
-            line = sorted((p for p in by.get(s, []) if _plottable(p[1].get("p50_ms")) and p[0] > 0),
+            line = sorted((p for p in by.get(s, []) if drawn(p[1].get(value)) and p[0] > 0),
                           key=lambda p: p[0])
             if not line:
                 continue
-            path = " ".join("%s%.1f %.1f" % ("M" if i == 0 else "L", px(xv), py(lat["p50_ms"]))
+            path = " ".join("%s%.1f %.1f" % ("M" if i == 0 else "L", px(xv), py(lat[value]))
                             for i, (xv, lat, _) in enumerate(line))
             out.append('<path class="line l%s" d="%s"/>' % (cls[1], path))
             for xv, lat, tip in line:
                 extra = ", ".join("%s %s ms" % (n, _fmt(lat[k])) for n, k in SERIES
                                   if _plottable(lat.get(k)))
-                out.append('<circle class="%s dot" cx="%.1f" cy="%.1f" r="4"><title>%s: %s</title>'
-                           '</circle>' % (cls, px(xv), py(lat["p50_ms"]), escape(tip), extra))
+                out.append('<circle class="%s dot" cx="%.1f" cy="%.1f" r="4"><title>%s%s</title>'
+                           '</circle>' % (cls, px(xv), py(lat[value]), escape(tip),
+                                          (": " + extra) if extra else ""))
             last = line[-1]
-            ends.append([py(last[1]["p50_ms"]), px(last[0]), end_labels.get(s, s)])
+            ends.append([py(last[1][value]), px(last[0]), end_labels.get(s, s)])
         # Direct labels at the line ends, nudged apart where they would collide.
         ends.sort()
         for i in range(1, len(ends)):
