@@ -610,10 +610,23 @@ def test_a_swept_workload_gets_bar_charts_at_its_chosen_sizes_only(tmp_path):
 
 
 def test_a_workload_without_chosen_sizes_keeps_every_bar_chart(tmp_path):
-    for n in (64, 256, 1024):
+    assert "softmax" not in results_page.BAR_SIZES
+    for n in (64, 128, 256, 1024):
         r = copy.deepcopy(RESULT)
+        r["model_id"] = "softmax"
         r["conditions"]["parameters"] = {"n": n}
-        r["timestamp"] = "2026-12-12T18:00:%02dZ" % (n % 60)
+        r["timestamp"] = "2026-12-12T18:%02d:00Z" % (n % 60)
         _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     text = _charts(results_page.load(str(tmp_path)))
-    assert text.count("\n## n = ") == 3 and "Bar charts at" not in text
+    assert text.count("\n## n = ") == 4 and "Bar charts at" not in text
+
+
+def test_gemm_gets_bar_charts_at_its_chosen_sizes(tmp_path):
+    for n in (32, 64, 128, 256, 1024):
+        r = copy.deepcopy(RESULT)
+        r["conditions"]["parameters"] = {"n": n}
+        r["timestamp"] = "2026-12-12T18:%02d:00Z" % (n % 60)
+        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    text = _charts(results_page.load(str(tmp_path)))
+    assert [l for l in text.splitlines() if l.startswith("## n = ")] == [
+        "## n = 64", "## n = 256", "## n = 1024"]
