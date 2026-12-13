@@ -38,6 +38,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
 
+import busy  # noqa: E402
 import power  # noqa: E402
 
 REPOSITORY = "https://github.com/branes-ai/embodied-ai-workloads"
@@ -149,11 +150,33 @@ def add_power(result, be, samples, idle, window_s, error=None):
     return note
 
 
-def run_workload(cmd):
+def add_gpu_utilization(result, gpu, window_s):
+    """On a device space the server is the GPU: replace the runner's CPU utilization
+    with the GPU's busy time over the window, keeping the work per update. Where the
+    machine has no reading of the GPU's busy time, drop it: the CPU's would be
+    measured against the wrong server. The host's CPU time goes to the notes."""
+    u = result.get("utilization")
+    if not u or (result.get("conditions") or {}).get("memory_space") in (None, "host"):
+        return
+    reading = gpu.busy(window_s) if gpu else None
+    host = "host CPU time %.3f s over %d cores" % (u["busy_s"], u["server_units"])
+    result["notes"] = "; ".join(x for x in (result.get("notes"), host) if x)
+    if reading is None:
+        result["utilization"] = None
+        return
+    busy_s, source = reading
+    result["utilization"] = dict(u, server="gpu", server_units=1, window_s=window_s,
+                                 busy_s=busy_s, utilization=busy_s / window_s, source=source)
+
+
+def run_workload(cmd, gpu=None):
     """Run cmd; return (stdout, perf_counter at the begin and end markers, the
-    window's length as the workload reported it)."""
+    window's length as the workload reported it). gpu, a busy.GpuBusy, is told the
+    process and the window's marks as they arrive."""
     marks = {}
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    if gpu:
+        gpu.started(proc.pid)
     out = []
     reader = threading.Thread(target=lambda: out.append(proc.stdout.read()), daemon=True)
     reader.start()
@@ -161,8 +184,12 @@ def run_workload(cmd):
         t = time.perf_counter()
         if line.startswith("eaw: timed begin"):
             marks["begin"] = t
+            if gpu:
+                gpu.mark("begin", t)
         elif line.startswith("eaw: timed end"):
             marks["end"] = t
+            if gpu:
+                gpu.mark("end", t)
             marks["wall"] = float(line.split()[3])
         else:
             sys.stderr.write(line)
@@ -210,12 +237,17 @@ def main(argv=None):
         except RuntimeError as e:
             idle, idle_error = None, e
         sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
-        stdout, t0, t1, wall_s = run_workload(cmd)
+        gpu = busy.GpuBusy(be)
+        try:
+            stdout, t0, t1, wall_s = run_workload(cmd, gpu)
+        finally:
+            gpu.stop()
     finally:
         if sampler:
             sampler.stop()
         be.close()
     result = json.loads(stdout)
+    add_gpu_utilization(result, gpu, wall_s)
 
     notes = [result.get("notes")] if result.get("notes") else []
     if sampler:

@@ -163,6 +163,7 @@ class PowermetricsBackend(Backend):
     source, scope = "powermetrics", "package"
     _rail = re.compile(r"^(CPU|GPU|ANE) Power:\s*([0-9.]+)\s*mW")
     _combined = re.compile(r"^Combined Power[^:]*:\s*([0-9.]+)\s*mW")
+    _residency = re.compile(r"^GPU HW active residency:\s*([0-9.]+)%")
 
     # The exact command, so the sudoers rule can allow it and nothing else
     # (docs/getting-started/running.md); change both together.
@@ -176,6 +177,7 @@ class PowermetricsBackend(Backend):
                                      text=True)
         self._lock = threading.Lock()
         self._new = []  # (W, {rail: W}) not yet read
+        self._gpu_active = []  # (perf_counter when read, the GPU's active fraction)
         self._reader = threading.Thread(target=self._loop, daemon=True)
         self._reader.start()
         deadline = time.monotonic() + first_sample_s
@@ -200,6 +202,11 @@ class PowermetricsBackend(Backend):
             if m:
                 rails[m.group(1)] = float(m.group(2)) * 1e-3
                 continue
+            m = self._residency.match(line)
+            if m:
+                with self._lock:
+                    self._gpu_active.append((time.perf_counter(), float(m.group(1)) / 100.0))
+                continue
             m = self._combined.match(line)
             if m:
                 with self._lock:
@@ -222,6 +229,13 @@ class PowermetricsBackend(Backend):
             for k, v in r.items():
                 rails.setdefault(k, []).append(v)
         return total, {k: sum(v) / len(v) for k, v in rails.items()}
+
+    def gpu_residency(self, t0, t1):
+        """The mean GPU active residency (0..1) of the samples read between t0 and t1
+        (perf_counter), or None. A sample is timed when read, as the power is."""
+        with self._lock:
+            vs = [v for t, v in self._gpu_active if t0 <= t <= t1]
+        return sum(vs) / len(vs) if vs else None
 
     def close(self):
         if self.proc.poll() is None:

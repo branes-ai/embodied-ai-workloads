@@ -91,6 +91,23 @@ constexpr double SIGMA_Z = 0.05;     // landmark position in the body frame, m
 // leaves the pose partly unobservable: about 0.12 m; 8 or more: a few mm.
 constexpr double TRACKING_LIMIT = 0.5;
 
+// The FMA work of one update with m measurement rows, in flops (an FMA counts
+// two): the products, the factorization and the solves, which are what runs on
+// a device; the Jacobians, additions and transposes are not counted. With n = 15:
+//   predict  P F^T, F (P F^T)                          2 x 2n^3
+//   update   P H^T, H (P H^T)                          2n^2 m + 2n m^2
+//            Cholesky of S (m x m)                     m^3 / 3
+//            n solves, forward and back                n x 2m^2
+//            K y, K H, K K^T                           2n m + 2 x 2n^2 m
+//            (I - K H) P, then times (I - K H)^T       2 x 2n^3
+// = 27000 + 1380 m + 60 m^2 + m^3 / 3.
+constexpr double flops_per_update(std::size_t rows) {
+    const double n = static_cast<double>(NX), m = static_cast<double>(rows);
+    return 4 * 2 * n * n * n + (2 * n * n + 2 * n * n + 2 * n * n + 2 * n) * m +
+           (2 * n + 2 * n) * m * m + m * m * m / 3;
+}
+static_assert(flops_per_update(3) == 27000.0 + 1380.0 * 3 + 60.0 * 9 + 9.0);
+
 // The steps of the precision check for m measurement rows: one period up to
 // 96 rows, then fewer in proportion to the O(m^3) work per step, at least 20.
 constexpr std::size_t reference_steps(std::size_t m) {
@@ -631,6 +648,7 @@ int main(int argc, char** argv) try {
     const auto uk = static_cast<std::size_t>(k);
     d.parameters = {{"landmarks", k}};
     d.input_shape = {NX, 3 * uk};
+    d.work_per_update = flops_per_update(3 * uk);
 
     if (d.format == "f64") return dispatch_space<double>(o, d, uk, seed);
     if (d.format == "f32") return dispatch_space<float>(o, d, uk, seed);

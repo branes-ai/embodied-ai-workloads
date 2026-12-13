@@ -1,0 +1,149 @@
+"""A GPU's busy time over a workload's timed window, for the XUE analysis.
+
+The workload's runner records the CPU's busy time itself (its process CPU
+time). For a device space the server is the GPU, and its busy time comes from
+the GPU driver, which differs by platform:
+
+- drm_fdinfo     Linux DRM drivers that report engine time per client (msm /
+                 freedreno, amdgpu, i915, ...): the workload process's
+                 drm-engine-* nanoseconds in /proc/PID/fdinfo, read at the
+                 window's begin and end. Exact, and the process's own.
+- kgsl_gpubusy   Qualcomm's KGSL driver: /sys/class/kgsl/kgsl-3d0/gpubusy is
+                 the busy and total time of the driver's last window (about 1 s),
+                 so it is sampled through the window and averaged. Device-wide.
+- tegra_gpu_load Jetson: the GPU's load in sysfs, 0 to 1000, sampled through
+                 the window and averaged. Device-wide.
+- powermetrics   macOS: "GPU HW active residency" of each powermetrics sample
+                 (the power backend's samples), averaged over the window.
+                 Device-wide.
+
+A GpuBusy is created before the workload starts, told the workload's pid, the
+begin and end of its window, and then asked for (busy_s, source).
+"""
+
+import glob
+import os
+import re
+import threading
+import time
+
+KGSL = "/sys/class/kgsl/kgsl-3d0/gpubusy"
+TEGRA_LOADS = ("/sys/devices/platform/bus@0/17000000.gpu/load", "/sys/devices/gpu.0/load")
+_ENGINE = re.compile(r"^drm-engine-[a-z0-9_-]+:\s*([0-9]+)\s*ns", re.M)
+
+
+def _read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def drm_engine_ns(pid, root="/proc"):
+    """The sum of the process's drm-engine-* times over its DRM files, in ns; None if
+    it has none (no DRM file, or a driver that does not report engine time)."""
+    total, found = 0, False
+    for fd in glob.glob(os.path.join(root, str(pid), "fdinfo", "*")):
+        try:
+            text = _read(fd)
+        except OSError:
+            continue
+        if "drm-driver:" not in text:
+            continue
+        for m in _ENGINE.finditer(text):
+            total += int(m.group(1))
+            found = True
+    return total if found else None
+
+
+class _Poller(object):
+    """Reads a fraction (0..1) at a fixed rate in a background thread."""
+
+    def __init__(self, read, period_s):
+        self.read, self.period = read, period_s
+        self.samples = []  # (perf_counter, fraction)
+        self._stop = threading.Event()
+        self._thread = threading.Thread(target=self._loop, daemon=True)
+        self._thread.start()
+
+    def _loop(self):
+        while not self._stop.is_set():
+            try:
+                v = self.read()
+            except (OSError, ValueError):
+                v = None
+            if v is not None:
+                self.samples.append((time.perf_counter(), v))
+            self._stop.wait(self.period)
+
+    def stop(self):
+        self._stop.set()
+        self._thread.join()
+
+    def mean(self, t0, t1):
+        vs = [v for t, v in self.samples if t0 <= t <= t1]
+        return sum(vs) / len(vs) if vs else None
+
+
+def kgsl_fraction(path=KGSL):
+    busy, total = (int(x) for x in _read(path).split()[:2])
+    return busy / total if total > 0 else None
+
+
+def tegra_fraction(path):
+    return int(_read(path).strip()) / 1000.0
+
+
+class GpuBusy(object):
+    """The GPU's busy time over the timed window, from the first source this machine has.
+
+    power_backend: the run's power backend; a powermetrics one supplies the Mac's
+    GPU residency. proc_root and sys paths are parameters for the tests.
+    """
+
+    def __init__(self, power_backend=None, proc_root="/proc", kgsl=KGSL, tegra=TEGRA_LOADS):
+        self.proc_root, self.pid = proc_root, None
+        self.begin = self.end = None
+        self._ns = {}
+        self._poller, self.source = None, None
+        self._pm = power_backend if getattr(power_backend, "name", "") == "powermetrics" else None
+        tegra_path = next((p for p in tegra if os.path.exists(p)), None)
+        if self._pm is not None:
+            self.source = "powermetrics"
+        elif os.path.exists(kgsl):
+            self.source = "kgsl_gpubusy"
+            self._poller = _Poller(lambda: kgsl_fraction(kgsl), 0.2)
+        elif tegra_path:
+            self.source = "tegra_gpu_load"
+            self._poller = _Poller(lambda: tegra_fraction(tegra_path), 0.05)
+        elif os.path.isdir(proc_root):
+            self.source = "drm_fdinfo"   # confirmed at the window's begin
+
+    def started(self, pid):
+        self.pid = pid
+
+    def mark(self, which, t):
+        """The window's begin or end, at perf_counter t."""
+        setattr(self, which, t)
+        if self.source == "drm_fdinfo" and self.pid is not None:
+            self._ns[which] = drm_engine_ns(self.pid, self.proc_root)
+
+    def stop(self):
+        if self._poller:
+            self._poller.stop()
+
+    def busy(self, window_s):
+        """(busy seconds over the window, source), or None when this machine has no
+        reading of it."""
+        if self.begin is None or self.end is None or window_s <= 0:
+            return None
+        if self.source == "drm_fdinfo":
+            b, e = self._ns.get("begin"), self._ns.get("end")
+            if b is None or e is None:
+                return None
+            return (e - b) * 1e-9, self.source
+        if self.source == "powermetrics":
+            frac = self._pm.gpu_residency(self.begin, self.end)
+        elif self._poller:
+            frac = self._poller.mean(self.begin, self.end)
+        else:
+            return None
+        return (None if frac is None else (frac * window_s, self.source))

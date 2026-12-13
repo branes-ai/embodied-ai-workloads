@@ -1,0 +1,149 @@
+"""The XUE inputs a run records: the GPU's busy time over the window (power/busy.py),
+and run.py putting it in place of the runner's CPU utilization on a device space."""
+
+import sys
+import time
+
+import pytest
+
+import busy
+import power
+import run
+
+CPU_UTILIZATION = {"operator": "fma", "work_per_update": 2.0 * 512 ** 3, "server": "cpu",
+                   "server_units": 8, "window_s": 10.0, "busy_s": 9.9, "utilization": 9.9 / 80,
+                   "source": "process_cpu_time"}
+
+
+def _result(space):
+    return {"conditions": {"memory_space": space}, "notes": "timed 10 updates in 10 s",
+            "utilization": dict(CPU_UTILIZATION)}
+
+
+def _fdinfo(root, pid, fd, text):
+    d = root / str(pid) / "fdinfo"
+    d.mkdir(parents=True, exist_ok=True)
+    (d / str(fd)).write_text(text)
+
+
+def test_drm_engine_time_sums_the_processs_drm_files(tmp_path):
+    _fdinfo(tmp_path, 42, 0, "pos:\t0\nflags:\t02\n")                      # not a DRM file
+    _fdinfo(tmp_path, 42, 9, "drm-driver:\tmsm\ndrm-engine-gpu:\t3585982547 ns\n"
+                             "drm-cycles-gpu:\t3144906267\n")
+    _fdinfo(tmp_path, 42, 11, "drm-driver:\tamdgpu\ndrm-engine-gfx:\t10 ns\n"
+                              "drm-engine-compute:\t5 ns\n")
+    assert busy.drm_engine_ns(42, str(tmp_path)) == 3585982547 + 15
+    assert busy.drm_engine_ns(7, str(tmp_path)) is None                     # no such process
+    _fdinfo(tmp_path, 43, 9, "drm-driver:\tnouveau\ndrm-client-id:\t3\n")   # no engine time
+    assert busy.drm_engine_ns(43, str(tmp_path)) is None
+
+
+def test_fdinfo_busy_is_the_engine_time_between_the_marks(tmp_path):
+    g = busy.GpuBusy(proc_root=str(tmp_path), kgsl=str(tmp_path / "none"), tegra=())
+    assert g.source == "drm_fdinfo"
+    g.started(42)
+    _fdinfo(tmp_path, 42, 9, "drm-driver:\tmsm\ndrm-engine-gpu:\t1000000000 ns\n")
+    g.mark("begin", 1.0)
+    _fdinfo(tmp_path, 42, 9, "drm-driver:\tmsm\ndrm-engine-gpu:\t10500000000 ns\n")
+    g.mark("end", 11.0)
+    assert g.busy(10.0) == (pytest.approx(9.5), "drm_fdinfo")
+
+
+def test_kgsl_counters_are_a_window_ratio_sampled_and_averaged(tmp_path):
+    kgsl = tmp_path / "gpubusy"
+    kgsl.write_text(" 756132 1018182\n")
+    assert busy.kgsl_fraction(str(kgsl)) == pytest.approx(756132 / 1018182)
+    kgsl.write_text(" 0 0\n")
+    assert busy.kgsl_fraction(str(kgsl)) is None    # idle: the driver reports no window
+    kgsl.write_text(" 900000 1000000\n")
+    g = busy.GpuBusy(proc_root=str(tmp_path), kgsl=str(kgsl), tegra=())
+    try:
+        assert g.source == "kgsl_gpubusy"
+        g.mark("begin", time.perf_counter())
+        time.sleep(0.5)
+        g.mark("end", time.perf_counter())
+    finally:
+        g.stop()
+    assert g.busy(2.0) == (pytest.approx(1.8), "kgsl_gpubusy")
+
+
+def test_tegra_load_is_per_mille_and_wins_over_fdinfo(tmp_path):
+    load = tmp_path / "load"
+    load.write_text("250\n")
+    g = busy.GpuBusy(proc_root=str(tmp_path), kgsl=str(tmp_path / "none"), tegra=(str(load),))
+    try:
+        assert g.source == "tegra_gpu_load"
+        g.mark("begin", time.perf_counter())
+        time.sleep(0.3)
+        g.mark("end", time.perf_counter())
+    finally:
+        g.stop()
+    assert g.busy(4.0) == (pytest.approx(1.0), "tegra_gpu_load")
+
+
+def test_no_window_no_reading(tmp_path):
+    g = busy.GpuBusy(proc_root=str(tmp_path), kgsl=str(tmp_path / "none"), tegra=())
+    assert g.busy(10.0) is None               # the marks never came
+    g.mark("begin", 1.0)
+    g.mark("end", 2.0)
+    assert g.busy(10.0) is None               # no process told: no fdinfo read
+
+
+def test_a_device_run_reports_the_gpu_as_its_server():
+    class Gpu(object):
+        def busy(self, window_s):
+            return 0.95 * window_s, "drm_fdinfo"
+    r = _result("device")
+    run.add_gpu_utilization(r, Gpu(), 10.0)
+    u = r["utilization"]
+    assert (u["server"], u["server_units"], u["source"]) == ("gpu", 1, "drm_fdinfo")
+    assert u["utilization"] == pytest.approx(0.95) and u["busy_s"] == pytest.approx(9.5)
+    assert u["work_per_update"] == CPU_UTILIZATION["work_per_update"]
+    assert "host CPU time 9.900 s over 8 cores" in r["notes"]
+
+
+def test_a_device_run_without_a_gpu_reading_drops_the_cpus():
+    r = _result("shared")
+    run.add_gpu_utilization(r, None, 10.0)
+    assert r["utilization"] is None           # never the CPU's against a GPU's peak
+    assert "host CPU time" in r["notes"]
+
+
+def test_a_host_run_keeps_the_cpu_utilization():
+    r = _result("host")
+    run.add_gpu_utilization(r, None, 10.0)
+    assert r["utilization"] == CPU_UTILIZATION
+
+
+POWERMETRICS_GPU = """*** Sampled system activity ***
+CPU Power: 1200 mW
+GPU Power: 300 mW
+ANE Power: 0 mW
+Combined Power (CPU + GPU + ANE): 1500 mW
+**** GPU usage ****
+
+GPU HW active frequency: 1398 MHz
+GPU HW active residency:  97.50% (444 MHz:   0% 1398 MHz:  97%)
+"""
+
+
+def test_powermetrics_reads_the_gpus_active_residency(tmp_path):
+    script = tmp_path / "pm.py"
+    script.write_text("import sys, time\ntext = %r\nfor _ in range(3):\n"
+                      "    sys.stdout.write(text); sys.stdout.flush(); time.sleep(0.02)\n"
+                      "time.sleep(30)\n" % POWERMETRICS_GPU)
+    t0 = time.perf_counter()
+    be = power.PowermetricsBackend(cmd=[sys.executable, str(script)])
+    try:
+        deadline = time.monotonic() + 5
+        while len(be._gpu_active) < 3 and time.monotonic() < deadline:
+            time.sleep(0.02)
+        assert be.gpu_residency(t0, time.perf_counter()) == pytest.approx(0.975)
+        assert be.gpu_residency(0.0, t0) is None
+        g = busy.GpuBusy(be)
+        assert g.source == "powermetrics"
+        g.mark("begin", t0)
+        g.mark("end", time.perf_counter())
+        assert g.busy(2.0) == (pytest.approx(1.95), "powermetrics")
+    finally:
+        be.close()

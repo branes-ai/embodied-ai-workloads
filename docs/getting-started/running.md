@@ -98,6 +98,20 @@ Check it with `sudo -n -l /usr/bin/powermetrics --samplers cpu_power,gpu_power -
 
 It also records the OS, the CPU governor, the power mode (`nvpmodel` on a Jetson, or `--power-mode`) and this repository's commit, with `-dirty` when the tree has uncommitted changes. Publish only results from a clean tree.
 
+## Utilization, for the XUE analysis
+
+Each result records what the results pages' XUE analysis needs (`utilization`, embodied-ai-schemas 0.45.0): the FMA work per update in flops, the server, the timed window and the server's busy time over it. The pages compute X = work × updates / window, U = busy / (window × units) and E = X / the server's peak in `scripts/peaks.py`.
+
+| Run | Server | Busy time | Where it is read |
+|---|---|---|---|
+| a host build (`--space host`) | all of the machine's physical CPU cores, whatever number the run used | the process's CPU time | the workload itself (`getrusage`, or `GetProcessTimes` on Windows) |
+| a device space on the Ventuno Q | the GPU | the DRM engine time | `/proc/<pid>/fdinfo` (`drm-engine-*`), between the markers |
+| a device space on the IQ-8275 EVK | the GPU | the busy fraction, sampled every 0.2 s | `/sys/class/kgsl/kgsl-3d0/gpubusy` |
+| a device space on a Jetson | the GPU | the load, sampled every 50 ms | the GPU's `load` file in sysfs (0-1000) |
+| a device space on a Mac | the GPU | the active residency | `powermetrics`, with `--power powermetrics` (the sudoers rule above) |
+
+A device run whose GPU busy time cannot be read records no utilization; its notes keep the host's CPU time.
+
 ## Publish a session
 
 A session is one machine's runs, at one commit of this repository and of MTL5.
