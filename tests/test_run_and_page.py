@@ -511,8 +511,10 @@ def test_a_workload_named_like_a_reserved_page_gets_another_name(tmp_path):
 def test_a_workload_id_never_names_a_path_outside_the_pages(tmp_path):
     for w in ("../getting-started/running", "Data", "data!"):
         r = copy.deepcopy(RESULT)
-        r["model_id"], r["id"] = w, "%s/%d" % (RESULT["id"], len(w))
-        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+        r["model_id"] = w
+        d = tmp_path / "intel_core_i7_12700k" / "s1"   # named here: safe_name keeps the leading ".."
+        d.mkdir(parents=True, exist_ok=True)
+        (d / ("r%d.json" % len(w))).write_text(json.dumps(r))
     results = results_page.load(str(tmp_path))
     names = sorted(c["name"] for c in results_page.classes(results))
     assert names == ["data-workload", "data-workload2", "getting-started-running"]
