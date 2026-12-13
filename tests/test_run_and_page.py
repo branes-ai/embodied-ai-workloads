@@ -578,3 +578,22 @@ def test_a_page_that_only_quotes_the_marker_is_kept(tmp_path):
     (pages / "how.md").write_text("# How\n\n```\n" + results_page.MARKER + "\n```\n\nMore.\n")
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
     assert (pages / "how.md").exists()
+
+
+def test_a_page_whose_last_line_only_ends_with_the_marker_is_kept(tmp_path):
+    res, pages = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    (pages / "how.md").write_text("# How\n\nExample: " + results_page.MARKER + "\n")
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    assert (pages / "how.md").exists()
+
+
+def test_a_hand_written_page_with_a_class_name_is_never_overwritten(tmp_path):
+    res, pages = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    pages.mkdir()
+    (pages / "gemm.md").write_text("# My notes on gemm\n")
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
+    assert (pages / "gemm.md").read_text() == "# My notes on gemm\n"
+    assert not (pages / "README.md").exists()

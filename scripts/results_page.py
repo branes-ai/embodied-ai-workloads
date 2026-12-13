@@ -543,6 +543,13 @@ def outputs(results, pages_dir, index_dir):
     return files
 
 
+def generated(path):
+    """Whether the page at path was written by this script: its last line is MARKER."""
+    with open(path, encoding="utf-8") as f:
+        lines = f.read().rstrip().splitlines()
+    return bool(lines) and lines[-1].strip() == MARKER
+
+
 def orphans(pages_dir, files):
     """Generated pages (they end with MARKER) that no output is any more."""
     keep = {os.path.normcase(os.path.realpath(p)) for p in files}
@@ -551,9 +558,8 @@ def orphans(pages_dir, files):
                        + glob.glob(os.path.join(pages_dir, "*", "*.md"))):
         if os.path.normcase(os.path.realpath(path)) in keep:
             continue
-        with open(path, encoding="utf-8") as f:
-            if f.read().rstrip().endswith(MARKER):   # the last line, not a quotation of it
-                out.append(path)
+        if generated(path):
+            out.append(path)
     return out
 
 
@@ -577,6 +583,13 @@ def main(argv=None):
     if len(set(real)) != len(real):
         print("results_page: two outputs resolve to one file (a symlink in --pages-dir or "
               "--index-dir?); give each its own", file=sys.stderr)
+        return 2
+    # Never overwrite a hand-written page that has a class page's name.
+    taken = [p for p in files if p.endswith(".md") and os.path.exists(p) and not generated(p)]
+    if taken:
+        print("results_page: %s not written by this script; rename it, or add the workload to "
+              "CLASSES under another name" % ", ".join(os.path.relpath(p, ROOT) for p in taken),
+              file=sys.stderr)
         return 2
     old = orphans(args.pages_dir, files)
     if args.check:
