@@ -30,12 +30,12 @@
 // buffers. copy is not offered: device space already copies every operand the
 // host touches.
 //
-// Where the factorization runs is MTL5's policy, measured as it is: with
-// LAPACK linked, Metal factors orders below metal::cholesky_gpu_min_order
-// (6144) on the host, and Vulkan below vulkan::cholesky_gpu_min_order (never
-// on the GPU by default, #1036/#1022), copying S there and back; CUDA factors
-// on the device. At these sizes the Metal and Vulkan factorizations run on
-// the host.
+// Where the factorization runs is MTL5's policy, measured as it is. Only a
+// build with LAPACK linked sends Metal orders below
+// metal::cholesky_gpu_min_order (6144), and Vulkan orders below
+// vulkan::cholesky_gpu_min_order (never on the GPU by default, #1036/#1022),
+// to the host. The device presets link no LAPACK, so there every backend
+// factors S on its device, at every order.
 //
 // The trajectory is a periodic figure-eight with periodic attitude, so one
 // period of IMU samples and measurements (2000 steps at 200 Hz) is generated

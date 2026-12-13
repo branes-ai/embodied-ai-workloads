@@ -5,6 +5,8 @@
   "machine",
   "session",
   "backend",
+  "runtime",
+  "threads",
   "memory_space",
   "format",
   "parameters",
@@ -30,6 +32,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -56,6 +60,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -82,6 +88,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -108,6 +116,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -134,6 +144,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -160,6 +172,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -186,6 +200,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -212,6 +228,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -238,6 +256,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -264,6 +284,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -290,6 +312,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -316,6 +340,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -342,6 +368,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -368,6 +396,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -394,6 +424,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -420,6 +452,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -446,6 +480,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -472,6 +508,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -498,6 +536,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -524,6 +564,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -550,6 +592,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -576,6 +620,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -602,6 +648,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -628,6 +676,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -654,6 +704,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -680,6 +732,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -706,6 +760,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -732,6 +788,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -758,6 +816,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -784,6 +844,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -810,6 +872,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -836,6 +900,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -862,6 +928,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -888,6 +956,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -914,6 +984,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -940,6 +1012,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -966,6 +1040,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -992,6 +1068,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1018,6 +1096,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1044,6 +1124,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1070,6 +1152,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1096,6 +1180,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1122,6 +1208,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1148,6 +1236,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1174,6 +1264,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1200,6 +1292,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -1226,6 +1320,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1252,6 +1348,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -1278,6 +1376,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1304,6 +1404,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1330,6 +1432,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1356,6 +1460,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1382,6 +1488,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1408,6 +1516,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1434,6 +1544,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1460,6 +1572,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1486,6 +1600,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1512,6 +1628,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1538,6 +1656,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1564,6 +1684,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1590,6 +1712,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1616,6 +1740,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -1642,6 +1768,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1668,6 +1796,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -1694,6 +1824,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1720,6 +1852,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1746,6 +1880,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1772,6 +1908,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1798,6 +1936,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1824,6 +1964,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1850,6 +1992,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -1876,6 +2020,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -1902,6 +2048,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1928,6 +2076,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -1954,6 +2104,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -1980,6 +2132,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2006,6 +2160,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2032,6 +2188,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -2058,6 +2216,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2084,6 +2244,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -2110,6 +2272,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2136,6 +2300,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2162,6 +2328,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2188,6 +2356,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2214,6 +2384,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2240,6 +2412,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2266,6 +2440,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2292,6 +2468,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2318,6 +2496,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2344,6 +2524,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2370,6 +2552,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2396,6 +2580,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2422,6 +2608,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2448,6 +2636,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -2474,6 +2664,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2500,6 +2692,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -2526,6 +2720,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2552,6 +2748,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2578,6 +2776,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2604,6 +2804,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2630,6 +2832,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2656,6 +2860,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2682,6 +2888,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2708,6 +2916,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2734,6 +2944,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2760,6 +2972,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2786,6 +3000,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2812,6 +3028,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2838,6 +3056,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -2864,6 +3084,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -2890,6 +3112,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -2916,6 +3140,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -2942,6 +3168,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -2968,6 +3196,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -2994,6 +3224,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -3020,6 +3252,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -3046,6 +3280,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3072,6 +3308,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3098,6 +3336,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -3124,6 +3364,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -3150,6 +3392,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3176,6 +3420,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3202,6 +3448,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3228,6 +3476,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3254,6 +3504,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -3280,6 +3532,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -3306,6 +3560,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -3332,6 +3588,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -3358,6 +3616,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3384,6 +3644,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3410,6 +3672,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3436,6 +3700,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3462,6 +3728,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3488,6 +3756,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3514,6 +3784,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3540,6 +3812,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12-eskf",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3566,6 +3840,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3592,6 +3868,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3618,6 +3896,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -3644,6 +3924,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -3670,6 +3952,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -3696,6 +3980,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3722,6 +4008,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3748,6 +4036,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -3774,6 +4064,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -3800,6 +4092,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -3826,6 +4120,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3852,6 +4148,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3878,6 +4176,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -3904,6 +4204,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -3930,6 +4232,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -3956,6 +4260,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -3982,6 +4288,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4008,6 +4316,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -4034,6 +4344,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4060,6 +4372,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -4086,6 +4400,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4112,6 +4428,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4138,6 +4456,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -4164,6 +4484,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4190,6 +4512,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4216,6 +4540,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4242,6 +4568,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4268,6 +4596,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -4294,6 +4624,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4320,6 +4652,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4346,6 +4680,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4372,6 +4708,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4398,6 +4736,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -4424,6 +4764,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4450,6 +4792,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4476,6 +4820,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4502,6 +4848,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4528,6 +4876,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -4554,6 +4904,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4580,6 +4932,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4606,6 +4960,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4632,6 +4988,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4658,6 +5016,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -4684,6 +5044,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4710,6 +5072,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4736,6 +5100,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4762,6 +5128,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4788,6 +5156,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -4814,6 +5184,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -4840,6 +5212,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -4866,6 +5240,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4892,6 +5268,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4918,6 +5296,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4944,6 +5324,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -4970,6 +5352,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -4996,6 +5380,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5022,6 +5408,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -5048,6 +5436,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -5074,6 +5464,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -5100,6 +5492,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -5126,6 +5520,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -5152,6 +5548,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -5178,6 +5576,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5204,6 +5604,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5230,6 +5632,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -5256,6 +5660,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -5282,6 +5688,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -5308,6 +5716,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -5334,6 +5744,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -5360,6 +5772,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -5386,6 +5800,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5412,6 +5828,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5438,6 +5856,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -5464,6 +5884,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -5490,6 +5912,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -5516,6 +5940,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5542,6 +5968,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5568,6 +5996,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -5594,6 +6024,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -5620,6 +6052,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -5646,6 +6080,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5672,6 +6108,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5698,6 +6136,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -5724,6 +6164,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -5750,6 +6192,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -5776,6 +6220,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5802,6 +6248,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5828,6 +6276,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -5854,6 +6304,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -5880,6 +6332,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -5906,6 +6360,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5932,6 +6388,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -5958,6 +6416,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -5984,6 +6444,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6010,6 +6472,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6036,6 +6500,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -6062,6 +6528,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6088,6 +6556,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -6114,6 +6584,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6140,6 +6612,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -6166,6 +6640,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6192,6 +6668,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6218,6 +6696,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6244,6 +6724,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6270,6 +6752,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6296,6 +6780,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6322,6 +6808,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6348,6 +6836,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6374,6 +6864,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6400,6 +6892,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6426,6 +6920,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6452,6 +6948,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6478,6 +6976,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6504,6 +7004,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6530,6 +7032,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6556,6 +7060,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6582,6 +7088,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6608,6 +7116,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6634,6 +7144,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6660,6 +7172,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6686,6 +7200,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6712,6 +7228,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6738,6 +7256,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6764,6 +7284,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6790,6 +7312,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6816,6 +7340,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6842,6 +7368,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6868,6 +7396,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -6894,6 +7424,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -6920,6 +7452,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -6946,6 +7480,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -6972,6 +7508,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -6998,6 +7536,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7024,6 +7564,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7050,6 +7592,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7076,6 +7620,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7102,6 +7648,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -7128,6 +7676,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -7154,6 +7704,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -7180,6 +7732,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -7206,6 +7760,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -7232,6 +7788,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -7258,6 +7816,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7284,6 +7844,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7310,6 +7872,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -7336,6 +7900,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -7362,6 +7928,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -7388,6 +7956,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -7414,6 +7984,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -7440,6 +8012,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -7466,6 +8040,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7492,6 +8068,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7518,6 +8096,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -7544,6 +8124,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -7570,6 +8152,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -7596,6 +8180,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7622,6 +8208,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7648,6 +8236,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -7674,6 +8264,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -7700,6 +8292,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -7726,6 +8320,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7752,6 +8348,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7778,6 +8376,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -7804,6 +8404,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -7830,6 +8432,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -7856,6 +8460,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -7882,6 +8488,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -7908,6 +8516,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -7934,6 +8544,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -7960,6 +8572,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -7986,6 +8600,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8012,6 +8628,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8038,6 +8656,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8064,6 +8684,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8090,6 +8712,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8116,6 +8740,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -8142,6 +8768,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -8168,6 +8796,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -8194,6 +8824,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -8220,6 +8852,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -8246,6 +8880,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8272,6 +8908,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8298,6 +8936,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8324,6 +8964,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -8350,6 +8992,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -8376,6 +9020,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8402,6 +9048,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8428,6 +9076,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8454,6 +9104,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -8480,6 +9132,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -8506,6 +9160,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8532,6 +9188,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8558,6 +9216,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8584,6 +9244,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -8610,6 +9272,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-12-power",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -8636,6 +9300,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8662,6 +9328,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8688,6 +9356,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8714,6 +9384,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -8740,6 +9412,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -8766,6 +9440,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8792,6 +9468,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8818,6 +9496,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8844,6 +9524,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -8870,6 +9552,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-12-power",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -8896,6 +9580,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -8922,6 +9608,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -8948,6 +9636,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -8974,6 +9664,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -9000,6 +9692,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -9026,6 +9720,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9052,6 +9748,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9078,6 +9776,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9104,6 +9804,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9130,6 +9832,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9156,6 +9860,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9182,6 +9888,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -9208,6 +9916,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -9234,6 +9944,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -9260,6 +9972,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -9286,6 +10000,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -9312,6 +10028,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-12",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -9338,6 +10056,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9364,6 +10084,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9390,6 +10112,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -9416,6 +10140,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -9442,6 +10168,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -9468,6 +10196,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -9494,6 +10224,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -9520,6 +10252,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -9546,6 +10280,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9572,6 +10308,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9598,6 +10336,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -9624,6 +10364,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -9650,6 +10392,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-12",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -9676,6 +10420,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9702,6 +10448,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9728,6 +10476,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -9754,6 +10504,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -9780,6 +10532,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -9806,6 +10560,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9832,6 +10588,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9858,6 +10616,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -9884,6 +10644,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -9910,6 +10672,8 @@
    "machine": "apple_mac_mini_m2",
    "session": "2026-12-13-gemm",
    "backend": "metal",
+   "runtime": "Apple M2",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -9936,6 +10700,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -9962,6 +10728,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -9988,6 +10756,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -10014,6 +10784,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -10040,6 +10812,8 @@
    "machine": "arduino_ventuno_q",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -10066,6 +10840,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -10092,6 +10868,8 @@
    "machine": "intel_core_i7_12700k",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -10118,6 +10896,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -10144,6 +10924,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -10170,6 +10952,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -10196,6 +10980,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "copy",
    "format": "f64",
    "parameters": {
@@ -10222,6 +11008,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -10248,6 +11036,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "device",
    "format": "f64",
    "parameters": {
@@ -10274,6 +11064,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {
@@ -10300,6 +11092,8 @@
    "machine": "nvidia_jetson_orin_nano_8gb",
    "session": "2026-12-13-gemm",
    "backend": "cuda",
+   "runtime": "Orin",
+   "threads": null,
    "memory_space": "shared",
    "format": "f64",
    "parameters": {
@@ -10326,6 +11120,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f32",
    "parameters": {
@@ -10352,6 +11148,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "cpu",
+   "runtime": "MTL5 generic",
+   "threads": null,
    "memory_space": "host",
    "format": "f64",
    "parameters": {
@@ -10378,6 +11176,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "copy",
    "format": "f32",
    "parameters": {
@@ -10404,6 +11204,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "device",
    "format": "f32",
    "parameters": {
@@ -10430,6 +11232,8 @@
    "machine": "qualcomm_iq8275_evk",
    "session": "2026-12-13-gemm",
    "backend": "vulkan",
+   "runtime": "Adreno (TM) 623",
+   "threads": null,
    "memory_space": "shared",
    "format": "f32",
    "parameters": {

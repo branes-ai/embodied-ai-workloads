@@ -11,7 +11,17 @@ cmake --preset gcc            # or clang; Release, in build/gcc
 cmake --build build/gcc -j4
 ```
 
-A device backend is one of MTL5's own options, set at configure time: `-DMTL5_WITH_CUDA=ON`, `-DMTL5_WITH_METAL=ON`, `-DMTL5_WITH_VULKAN=ON` or `-DMTL5_WITH_HIP=ON`. Add `-DMTL5_WITH_BLAS=ON` to run the host path on the system BLAS. A build with a device backend can run every memory space; one without runs only `host`.
+A device backend is one of MTL5's own options, set at configure time: `-DMTL5_WITH_CUDA=ON`, `-DMTL5_WITH_METAL=ON`, `-DMTL5_WITH_VULKAN=ON` or `-DMTL5_WITH_HIP=ON`. A build with a device backend can run every memory space; one without runs only `host`.
+
+The `host` space has three CPU builds, each a preset:
+
+| Preset | Host path | Threads |
+|---|---|---|
+| `gcc` / `clang` | MTL5's generic kernels | one |
+| `simd` | MTL5's native SIMD kernels over Highway (`MTL5_WITH_HIGHWAY`, `MTL5_NATIVE_FAST_GEMM`, `MTL5_NATIVE_ARCH`) | `MTL5_NUM_THREADS`, default one |
+| `blas` | the system BLAS and LAPACK (`MTL5_WITH_BLAS`, `MTL5_WITH_LAPACK`) | the BLAS's own setting, such as `OPENBLAS_NUM_THREADS` |
+
+A result records which one ran in `conditions.runtime_version` ("MTL5 generic", "MTL5 native SIMD", "MTL5 over openblas") and its host threads in `conditions.threads`, and the results pages draw a line for each. On Apple clang, pass `-DMTL5_NATIVE_ARCH_FLAGS=-mcpu=native` to the `simd` configure; on a core GCC does not recognise for `-march=native`, give its flags the same way (the Arduino Ventuno Q: `-march=armv8.2-a+dotprod+fp16+rcpc -mtune=cortex-a78c`). Accelerate reports no thread count, so a Mac's BLAS results have none.
 
 The Python side (power sampling, validation and the results page) needs Python 3.10 or newer and the result format:
 
@@ -45,7 +55,7 @@ Each workload adds its own size options:
 | `eaw-gemm` | `--n N` | C = A B for n x n matrices |
 | `eaw-eskf` | `--landmarks K` | one predict and one update of a 15-state error-state EKF, with K landmarks (3K measurement rows) |
 
-`eaw-eskf` runs on a device backend as a hybrid, since MTL5's device path has products, Cholesky and single right-hand-side solves but no additions or transposes: those operations run on the device, and the additions, transposes and Jacobians on the host. In `device` space each step copies what the host side needs; in `shared` space the host works on the same buffers. It has no `copy` space, which would time the same copies. Where the factorization runs is MTL5's own policy: with LAPACK linked, Metal and Vulkan factor matrices below their GPU crossover orders on the host (Metal from order 6144; Vulkan never, by default), so at these sizes only CUDA factors on the device. Its precision is one period of the trajectory (2000 steps) against the same filter in long double, and a run fails if the filter does not track the trajectory.
+`eaw-eskf` runs on a device backend as a hybrid, since MTL5's device path has products, Cholesky and single right-hand-side solves but no additions or transposes: those operations run on the device, and the additions, transposes and Jacobians on the host. In `device` space each step copies what the host side needs; in `shared` space the host works on the same buffers. It has no `copy` space, which would time the same copies. Where the factorization runs is MTL5's own policy: a build with LAPACK linked has Metal and Vulkan factor matrices below their GPU crossover orders on the host (Metal from order 6144; Vulkan never, by default). The device builds here link no LAPACK, so every backend factors on its device. Its precision is the same filter run in a wider type (double for `f32`, long double for `f64`): one period of the trajectory (2000 steps) up to 96 measurement rows, and above that 2000 × (96 / rows)³ steps, never fewer than 20; the result says how many. A run fails if the filter does not track the trajectory.
 
 The memory spaces are those of MTL5's `mtl5_bench`. Each one says what the time includes:
 
