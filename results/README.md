@@ -6,6 +6,15 @@ catalog id where it has one), and in it one folder per session:
     results/<machine>/<session>/<workload>_<backend>_<space>_<format>_<parameters>_<time>.json
 
 Each file is one run, an embodied_schemas `BenchmarkResult`, written by
-`power/run.py`. Do not edit them by hand. `scripts/results_page.py` writes
-`docs/results/README.md` from them, and CI checks both. See
-`docs/getting-started/running.md`.
+`power/run.py`. Do not edit them by hand. They are the source of truth.
+
+`scripts/results_page.py` writes from them, and CI checks:
+
+- `index.csv` and `index.json` here: one row per result file (workload,
+  machine, session, backend, memory space, format, each size parameter,
+  latency, energy, precision, commits, and the file), for tools and language
+  models;
+- `docs/results/README.md`, the charts, and `docs/results/data.md`, the same
+  rows in a table to filter and sort.
+
+See `docs/getting-started/running.md`.

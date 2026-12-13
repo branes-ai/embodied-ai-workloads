@@ -80,8 +80,54 @@ def test_page_from_results(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
     results = results_page.load(str(tmp_path))
     text = results_page.render(results)
-    assert "## gemm" in text and "**n = 128**" in text
-    assert "| intel_core_i7_12700k | 2026-12-12 | cpu | host | f64 | 0.35 | 0.38 | 0.43 | – |" in text
+    assert "## gemm" in text and "### n = 128" in text
+    row, = results_page.index_rows(results)
+    assert (row["machine"], row["session"], row["backend"], row["memory_space"], row["format"],
+            row["parameters"], row["p50_ms"], row["p99_ms"], row["max_ms"], row["energy_mj"]) == (
+        "intel_core_i7_12700k", "2026-12-12", "cpu", "host", "f64", {"n": 128}, 0.35, 0.38, 0.43, None)
+
+
+def test_the_results_page_has_charts_and_no_tables(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
+    text = results_page.render(results_page.load(str(tmp_path)))
+    assert "<svg" in text and "](data.md)" in text
+    assert not any(line.startswith("|") for line in text.splitlines())
+
+
+def test_the_data_page_holds_every_row_in_its_table(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "s1", RESULT)
+    _write(tmp_path, "intel_core_i7_12700k", "s2", dict(RESULT, timestamp="2026-12-13T18:00:00Z"))
+    text = results_page.render_data(results_page.load(str(tmp_path)))
+    payload = text[text.index('id="eaw-data">') + len('id="eaw-data">'):]
+    data = json.loads(payload[:payload.index("</script>")])
+    assert [r["session"] for r in data["rows"]] == ["s1", "s2"] and data["params"] == ["n"]
+    assert "textContent" in text and "innerHTML" not in text
+
+
+def test_the_data_page_never_closes_its_script_early(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["conditions"]["parameters"] = {"n": 128, "note": "<!--<script></script><b>"}
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    text = results_page.render_data(results_page.load(str(tmp_path)))
+    start = text.index('id="eaw-data">') + len('id="eaw-data">')
+    payload = text[start:text.index("</script>", start)]
+    assert "<" not in payload
+    assert json.loads(payload)["rows"][0]["parameters"]["note"] == "<!--<script></script><b>"
+
+
+def test_the_index_has_a_column_per_parameter(tmp_path):
+    import csv, io
+    _write(tmp_path, "intel_core_i7_12700k", "s1", RESULT)
+    e = copy.deepcopy(RESULT)
+    e["model_id"] = "eskf"
+    e["conditions"]["parameters"] = {"landmarks": 8}
+    _write(tmp_path, "intel_core_i7_12700k", "s1", e)
+    rows = results_page.index_rows(results_page.load(str(tmp_path)))
+    table = list(csv.DictReader(io.StringIO(results_page.render_index_csv(rows))))
+    assert [(t["workload"], t["n"], t["landmarks"]) for t in table] == [("eskf", "", "8"),
+                                                                        ("gemm", "128", "")]
+    assert float(table[1]["p50_ms"]) == 0.35
+    assert json.loads(results_page.render_index_json(rows))["rows"] == rows
 
 
 def test_page_check_detects_a_stale_page(tmp_path):
@@ -89,8 +135,17 @@ def test_page_check_detects_a_stale_page(tmp_path):
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
     assert results_page.main(["--check", "--results", str(res), "--page", str(page)]) == 0
+    assert (tmp_path / "data.md").exists() and (res / "index.csv").exists()
     other = dict(RESULT, timestamp="2026-12-12T19:00:00Z")
     _write(res, "intel_core_i7_12700k", "s1", other)
+    assert results_page.main(["--check", "--results", str(res), "--page", str(page)]) == 1
+
+
+def test_the_check_covers_the_index(tmp_path):
+    res, page = tmp_path / "results", tmp_path / "page.md"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
+    (res / "index.json").write_text("{}")
     assert results_page.main(["--check", "--results", str(res), "--page", str(page)]) == 1
 
 
@@ -156,7 +211,8 @@ def test_coerced_values_render_as_numbers(tmp_path):
     r = copy.deepcopy(RESULT)
     r["latency"]["p50_ms"] = "0.35"
     _write(tmp_path, "intel_core_i7_12700k", "s1", r)
-    assert "| 0.35 |" in results_page.render(results_page.load(str(tmp_path)))
+    row, = results_page.index_rows(results_page.load(str(tmp_path)))
+    assert row["p50_ms"] == 0.35
 
 
 def test_page_in_the_current_directory(tmp_path, monkeypatch):
@@ -185,7 +241,7 @@ def test_page_is_utf8(tmp_path):
     res, page = tmp_path / "results", tmp_path / "page.md"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--page", str(page)]) == 0
-    assert "–".encode("utf-8") in page.read_bytes()
+    assert "·".encode("utf-8") in page.read_bytes()
 
 
 def test_ina232_found_by_name(tmp_path):
@@ -258,7 +314,7 @@ def test_parameter_sets_sort_as_numbers(tmp_path):
         r["timestamp"] = "2026-12-12T18:00:%02dZ" % (n % 60)
         _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     text = results_page.render(results_page.load(str(tmp_path)))
-    assert text.index("**n = 64**") < text.index("**n = 256**") < text.index("**n = 1024**")
+    assert text.index("### n = 64") < text.index("### n = 256") < text.index("### n = 1024")
 
 
 def test_powermetrics_exit_mid_run_is_an_error(tmp_path):
@@ -285,11 +341,10 @@ def test_powermetrics_command_matches_the_documented_rule():
 import charts  # noqa: E402
 
 
-def test_charts_lead_and_tables_follow(tmp_path):
+def test_one_style_block_and_hover_titles(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
     text = results_page.render(results_page.load(str(tmp_path)))
     assert text.count("<style>") == 1
-    assert text.index("<svg") < text.index("## Raw data") < text.index("| machine |")
     assert "<title>i7-12700K · cpu · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
 
 
@@ -311,10 +366,45 @@ def test_charts_use_each_machines_newest_session(tmp_path):
     new["latency"] = dict(new["latency"], p50_ms=0.25)
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", old)
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-13", new)
+    results = results_page.load(str(tmp_path))
+    text = results_page.render(results)
+    assert "p50 0.25 ms" in text and "p50 0.35 ms" not in text
+    assert [r["session"] for r in results_page.index_rows(results)] == ["2026-12-12", "2026-12-13"]
+
+
+def _sweep_result(k, space="host", backend="cpu", p50=1.0):
+    r = copy.deepcopy(RESULT)
+    r["model_id"] = "eskf"
+    r["conditions"].update(parameters={"landmarks": k}, memory_space=space, backend=backend)
+    r["latency"] = dict(r["latency"], p50_ms=p50 * k)
+    r["timestamp"] = "2026-12-12T18:%02d:00Z" % k
+    return r
+
+
+def test_a_one_parameter_sweep_gets_a_line_chart_with_its_budget(tmp_path):
+    for k in (1, 2, 4, 8):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
     text = results_page.render(results_page.load(str(tmp_path)))
-    charts_part = text[:text.index("## Raw data")]
-    assert "p50 0.25 ms" in charts_part and "p50 0.35 ms" not in charts_part
-    assert "| 2026-12-12 |" in text and "| 2026-12-13 |" in text  # both in the raw data
+    assert "eskf, f64: latency against landmarks" in text
+    assert text.index("latency against landmarks") < text.index("### landmarks = 1")
+    assert 'class="budget"' in text and "200 Hz" in text
+    assert text.count('class="s1 dot"') == 4
+
+
+def test_two_sizes_are_not_a_sweep(tmp_path):
+    for k in (1, 2):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
+    assert "latency against" not in results_page.render(results_page.load(str(tmp_path)))
+
+
+def test_sweep_panels_are_per_machine_with_a_line_per_space():
+    pts = lambda s: [(k, {"p50_ms": s * k}, "tip") for k in (1, 2, 4)]
+    svg = charts.sweep_chart("t", "k", [("Jetson", "cuda", {"host": pts(1), "device": pts(3)}),
+                                        ("i7", "cpu", {"host": pts(2)})], (5.0, "budget"))
+    assert svg.count('class="panel"') == 2 and ">Jetson · cuda</text>" in svg and ">i7</text>" in svg
+    assert svg.count('class="line l1"') == 2 and svg.count('class="line l2"') == 1
+    assert svg.count('class="budget"') == 2
+    assert "\n\n" not in svg
 
 
 def test_long_machine_names_wrap():
@@ -363,3 +453,53 @@ def test_machines_label_segments_with_spacers_between():
     assert len(spacers) == 1                        # one hairline, between the two segments
     rows = [float(y) for y in re.findall(r'<path class="s1 bar" d="M[\d.]+ ([\d.]+)', svg)]
     assert rows[0] < rows[1] < float(spacers[0]) < rows[2]
+
+
+def test_a_machine_with_two_device_backends_gets_a_panel_each(tmp_path):
+    for k in (1, 2, 4):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k, "device", "cuda", 3.0))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k, "device", "vulkan", 5.0))
+    text = results_page.render(results_page.load(str(tmp_path)))
+    assert ">i7-12700K · cuda</text>" in text and ">i7-12700K · vulkan</text>" in text
+    assert text.count('class="line l1"') == 2 and text.count('class="line l2"') == 2
+
+
+def test_the_pages_link_to_each_other_where_they_are_written(tmp_path):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    page, data = tmp_path / "a" / "charts.md", tmp_path / "b" / "rows.md"
+    assert results_page.main(["--results", str(res), "--page", str(page),
+                              "--data-page", str(data)]) == 0
+    assert "](../b/rows.md)" in page.read_text() and "](../a/charts.md)" in data.read_text()
+
+
+def test_text_parameters_sort_as_text(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["conditions"]["parameters"] = {"n": 128, "mode": "zeta"}
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    rows = results_page.index_rows(results_page.load(str(tmp_path)))
+    assert results_page._numeric_params(rows) == ["n"]   # mode sorts as text, n as a number
+    text = results_page.render_data(results_page.load(str(tmp_path)))
+    assert '"numeric":["n"]' in text
+
+
+def test_outputs_that_share_a_path_are_refused(tmp_path):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--page", str(tmp_path / "data.md")]) == 2
+    assert not (tmp_path / "data.md").exists()
+
+
+def test_the_table_shows_every_index_column():
+    for k in results_page.INDEX_TAIL:
+        assert "k: '%s'" % k in results_page.DATA_TABLE_JS, k
+
+
+def test_outputs_that_share_a_file_through_a_symlink_are_refused(tmp_path):
+    res = tmp_path / "results"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    (tmp_path / "pages").mkdir()
+    (tmp_path / "alias").symlink_to(tmp_path / "pages", target_is_directory=True)
+    assert results_page.main(["--results", str(res), "--page", str(tmp_path / "pages" / "r.md"),
+                              "--data-page", str(tmp_path / "alias" / "r.md")]) == 2
