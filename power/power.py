@@ -38,6 +38,8 @@ import subprocess
 import threading
 import time
 
+import busy  # the sibling module, for covered_mean; it imports nothing of this one
+
 
 def _read(path):
     with open(path) as f:
@@ -232,10 +234,11 @@ class PowermetricsBackend(Backend):
 
     def gpu_residency(self, t0, t1):
         """The mean GPU active residency (0..1) of the samples read between t0 and t1
-        (perf_counter), or None. A sample is timed when read, as the power is."""
+        (perf_counter), or None, also when they do not cover the window (powermetrics
+        stopped part way). A sample is timed when read, as the power is."""
         with self._lock:
-            vs = [v for t, v in self._gpu_active if t0 <= t <= t1]
-        return sum(vs) / len(vs) if vs else None
+            samples = list(self._gpu_active)
+        return busy.covered_mean(samples, t0, t1, 0.1)
 
     def close(self):
         if self.proc.poll() is None:

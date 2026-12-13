@@ -2,6 +2,7 @@
 and run.py putting it in place of the runner's CPU utilization on a device space."""
 
 import sys
+import threading
 import time
 
 import pytest
@@ -166,3 +167,21 @@ def test_powermetrics_reads_the_gpus_active_residency(tmp_path):
         assert g.busy(2.0) == (pytest.approx(1.95), "powermetrics")
     finally:
         be.close()
+
+
+def test_a_sampler_that_stopped_part_way_gives_no_reading():
+    every_100ms = [(t / 10, 0.9) for t in range(0, 101)]          # 0 .. 10 s
+    assert busy.covered_mean(every_100ms, 0.0, 10.0, 0.1) == pytest.approx(0.9)
+    stopped = [(t, v) for t, v in every_100ms if t <= 4.0]       # nothing after 4 s
+    assert busy.covered_mean(stopped, 0.0, 10.0, 0.1) is None
+    late = [(t, v) for t, v in every_100ms if t >= 3.0]          # nothing before 3 s
+    assert busy.covered_mean(late, 0.0, 10.0, 0.1) is None
+    assert busy.covered_mean([], 0.0, 10.0, 0.1) is None
+
+
+def test_powermetrics_residency_needs_the_whole_window():
+    pm = power.PowermetricsBackend.__new__(power.PowermetricsBackend)
+    pm._lock = threading.Lock()
+    pm._gpu_active = [(t / 10, 0.5) for t in range(0, 41)]       # stopped at 4 s
+    assert pm.gpu_residency(0.0, 10.0) is None
+    assert pm.gpu_residency(0.0, 4.0) == pytest.approx(0.5)

@@ -27,6 +27,20 @@ import re
 import threading
 import time
 
+
+def covered_mean(samples, t0, t1, period_s):
+    """The mean of the (time, value) samples taken between t0 and t1, or None unless
+    they cover the window: a sample within max(3 periods, 0.5 s) of each end. A
+    sampler that stopped part way (powermetrics exiting, a file that vanished) would
+    otherwise give the mean of part of the window as the whole window's."""
+    ts = [(t, v) for t, v in samples if t0 <= t <= t1]
+    if not ts:
+        return None
+    slack = max(3 * period_s, 0.5)
+    if ts[0][0] - t0 > slack or t1 - ts[-1][0] > slack:
+        return None
+    return sum(v for _, v in ts) / len(ts)
+
 KGSL = "/sys/class/kgsl/kgsl-3d0/gpubusy"
 TEGRA_LOADS = ("/sys/devices/platform/bus@0/17000000.gpu/load", "/sys/devices/gpu.0/load")
 _ENGINE = re.compile(r"^drm-engine-[a-z0-9_-]+:\s*([0-9]+)\s*ns", re.M)
@@ -87,8 +101,7 @@ class _Poller(object):
         self._thread.join()
 
     def mean(self, t0, t1):
-        vs = [v for t, v in self.samples if t0 <= t <= t1]
-        return sum(vs) / len(vs) if vs else None
+        return covered_mean(list(self.samples), t0, t1, self.period)
 
 
 def kgsl_fraction(path=KGSL):
