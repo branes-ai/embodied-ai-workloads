@@ -26,16 +26,19 @@ run() {  # model runs
 }
 # The last "count=" line is the timed runs: avg, min and std in microseconds.
 stat() { grep "count=" | tail -1 | sed -E 's/.*min=([0-9.]+).*avg=([0-9.]+) std=([0-9.]+).*/\2 \1 \3/'; }
-one=$(run add1.tflite 2000)
+one=$(run add1.tflite 2000) || { echo "$one" >&2; echo "dispatch-latency: benchmark_model failed on add1.tflite" >&2; exit 1; }
 echo "$one" | grep -q "completely executed by the delegate" || {
   echo "$one" | grep -E "ERROR|<E>" | head -5 >&2
   echo "dispatch-latency: the delegate did not take the whole graph: not measured on the NPU" >&2
   exit 1
 }
-many=$(run addN.tflite 300)
+many=$(run addN.tflite 300) || { echo "$many" >&2; echo "dispatch-latency: benchmark_model failed on addN.tflite" >&2; exit 1; }
 echo "$many" | grep -q "completely executed by the delegate" || { echo "dispatch-latency: chain not delegated" >&2; exit 1; }
 set -- $(echo "$one" | stat) $(echo "$many" | stat)
-N=${DL_CHAIN_OPS:-2000}
+# The chain's op count, written by tflite_models.py beside the model.
+N=$(cat "$DIR/addN.ops" 2>/dev/null) || N=
+case "$N" in ''|*[!0-9]*) echo "dispatch-latency: no op count in $DIR/addN.ops (rerun tflite_models.py)" >&2; exit 1 ;; esac
+[ "$N" -ge 2 ] || { echo "dispatch-latency: addN.ops says $N ops; need at least 2" >&2; exit 1; }
 echo "api: QNN TFLite delegate, HTP backend"
 echo "device: $(cat /sys/devices/soc0/machine 2>/dev/null || uname -n), QNN $(strings /usr/lib/libQnnHtp.so | grep -m1 -E '^v2\.[0-9]+\.[0-9]+')"
 echo "operation: one float32 add of 16 elements; a chain of $N ops (add, multiply) for the per-op cost"

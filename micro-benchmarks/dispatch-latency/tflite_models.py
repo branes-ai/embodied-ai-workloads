@@ -49,6 +49,9 @@ def main():
             raise SystemExit("%s: %d ADD ops, not %d: the converter folded the chain" % (name, n, want))
         with open(os.path.join(a.outdir, name + ".tflite"), "wb") as f:
             f.write(m)
+        # The op count beside the model, for qnn_tflite.sh's per-op division.
+        with open(os.path.join(a.outdir, name + ".ops"), "w") as f:
+            f.write("%d\n" % len(ops(m)))
         print("%s.tflite: %d ADD of %d ops" % (name, n, len(ops(m))))
 
 

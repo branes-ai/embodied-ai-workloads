@@ -31,9 +31,12 @@ int main(int argc, char** argv) {
 
         unsigned* v = nullptr;
         CU(cudaMalloc(&v, sizeof(unsigned)));
-        CU(cudaMemset(v, 0, sizeof(unsigned)));
         cudaStream_t s;
         CU(cudaStreamCreateWithFlags(&s, cudaStreamNonBlocking));
+        // On s, finished before the first launch: a non-blocking stream does not wait
+        // for the default stream, where a plain cudaMemset may still be running.
+        CU(cudaMemsetAsync(v, 0, sizeof(unsigned), s));
+        CU(cudaStreamSynchronize(s));
         cudaEvent_t e0, e1;
         CU(cudaEventCreate(&e0));
         CU(cudaEventCreate(&e1));

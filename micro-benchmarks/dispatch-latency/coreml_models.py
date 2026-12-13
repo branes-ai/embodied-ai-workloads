@@ -15,6 +15,7 @@ its round trip.
 """
 import argparse
 import os
+import shutil
 
 import numpy as np
 import coremltools as ct
@@ -48,6 +49,11 @@ def main():
     a = ap.parse_args()
     shape = tuple(int(d) for d in a.shape.split(","))
     os.makedirs(a.outdir, exist_ok=True)
+    # dispatch-coreml times every addK.mlpackage in the directory with one input:
+    # remove an earlier sweep's, which may have another shape or chain lengths.
+    for old in os.listdir(a.outdir):
+        if old.startswith("add") and old.endswith(".mlpackage"):
+            shutil.rmtree(os.path.join(a.outdir, old))
     k, ks = 1, []
     while k < a.chain:
         ks.append(k)

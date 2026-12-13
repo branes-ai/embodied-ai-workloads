@@ -100,7 +100,7 @@ cmake --build build/dispatch
 ./build/dispatch/dispatch-vulkan        # or dispatch-cuda, dispatch-metal
 ```
 
-**Why it exists.** A peak says what a server can do when it is kept busy. The ESKF at its nominal size (k = 32) does not keep a GPU busy. An update is about 1 MFLOP, in a chain of small dependent operations, each one synchronized with the host. It takes 7.5 ms on the Ventuno Q's GPU, 5.7 ms on the Jetson's, 21.5 ms on the Mac's and 56 ms on the IQ-8275's, as long as 50 to 500 GPU round trips. At k = 512 the GPUs still deliver less than the CPU of the same machine. The cost that bounds such a workload is the cost of one operation, and this benchmark measures it.
+**Why it exists.** A peak says what a server can do when it is kept busy. The ESKF at its nominal size (k = 32) does not keep a GPU busy. An update is about 1 MFLOP, in a chain of small dependent operations, each one synchronized with the host. It takes 7.5 ms on the Ventuno Q's GPU, 5.7 ms on the Jetson's, 21.5 ms on the Mac's and 56 ms on the IQ-8275's, as long as 50 to 500 GPU round trips. At k = 512 the Mac's, the Ventuno Q's and the IQ-8275's GPUs still deliver less than the CPU of the same machine; only the Jetson's overtakes its CPU there, by about 2.5 times. The cost that bounds such a workload is the cost of one operation, and this benchmark measures it.
 
 **The operation.** One invocation adds 1 to one 32-bit word: the smallest dispatch that does visible work. Chained, each dispatch depends on the one before. Every back end checks at the end that the word counts every dispatch. Each reports:
 
