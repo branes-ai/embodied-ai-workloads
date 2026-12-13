@@ -42,10 +42,16 @@
 // before the timed loop and replayed: a run of any length sees a continuous
 // trajectory.
 //
-// The precision is a fresh filter run over one period in this format and space
-// against the same filter in long double on the host, from the same inputs:
-// the largest error of P relative to the reference's largest |P| entry, and
-// the largest position difference over the period, in metres.
+// The precision is a fresh filter run in this format and space against the
+// same filter on the host in a wider format, from the same inputs: the largest
+// error of P relative to the reference's largest |P| entry, and the largest
+// position difference, in metres. The reference is double for an f32 run and
+// long double for an f64 run (f80 on x86; on AArch64 Linux a software f128,
+// slow; on Apple silicon and MSVC the same as double, and labelled so). The
+// check runs one period (2000 steps) up to 96 measurement rows, and fewer above,
+// in proportion to the reference's O(m^3) work per step, never under 20 steps
+// (reference_steps): a software f128 reference takes about 1 s a step at 384
+// rows on a Jetson Orin Nano, and 8 s at 768.
 
 #include <array>
 #include <cmath>
@@ -57,6 +63,7 @@
 #include <random>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <vector>
 
 #include <mtl/mtl.hpp>
@@ -83,6 +90,17 @@ constexpr double SIGMA_Z = 0.05;     // landmark position in the body frame, m
 // Position RMSE over a period above which a run fails, m. One landmark (3 rows)
 // leaves the pose partly unobservable: about 0.12 m; 8 or more: a few mm.
 constexpr double TRACKING_LIMIT = 0.5;
+
+// The steps of the precision check for m measurement rows: one period up to
+// 96 rows, then fewer in proportion to the O(m^3) work per step, at least 20.
+constexpr std::size_t reference_steps(std::size_t m) {
+    if (m <= 96) return STEPS;
+    const double r = 96.0 / static_cast<double>(m);
+    const auto s = static_cast<std::size_t>(static_cast<double>(STEPS) * r * r * r);
+    return s < 20 ? 20 : s;
+}
+static_assert(reference_steps(24) == 2000 && reference_steps(192) == 250 &&
+              reference_steps(384) == 31 && reference_steps(768) == 20);
 
 using v3 = std::array<double, 3>;
 using m3 = std::array<std::array<double, 3>, 3>;
@@ -506,40 +524,51 @@ private:
     slot<S, V> b_, x_, y_, dx_;
 };
 
+// The reference's format: double for f32, long double for f64.
+template <typename T>
+using reference_t = std::conditional_t<std::is_same_v<T, float>, double, long double>;
+
+template <typename T>
+const char* reference_format() {
+    return std::is_same_v<reference_t<T>, double> ? "f64" : eaw::long_double_format();
+}
+
 template <typename T, eaw::space S>
 eaw::precision error_of(const world& W, const std::string& format) {
+    using R = reference_t<T>;
     eskf<T, S> f(W);
-    eskf<long double, eaw::space::host> ref(W);
+    eskf<R, eaw::space::host> ref(W);
+    const std::size_t steps = reference_steps(3 * W.landmarks.size());
     double max_dp = 0.0, sq = 0.0;
-    for (std::size_t i = 0; i < STEPS; ++i) {
+    for (std::size_t i = 0; i < steps; ++i) {
         f.step(i);
         ref.step(i);
         const auto p = f.position();
         const auto pr = ref.position();
         for (int r = 0; r < 3; ++r) {
-            max_dp = std::max(max_dp, static_cast<double>(std::fabs(static_cast<long double>(p[r]) - pr[r])));
+            max_dp = std::max(max_dp, static_cast<double>(std::fabs(static_cast<R>(p[r]) - pr[r])));
             const double e = static_cast<double>(p[r]) - W.truth[i][r];
             sq += e * e;
         }
     }
     // A filter that does not track the trajectory measures nothing: fail the run.
-    const double rmse = std::sqrt(sq / STEPS);
+    const double rmse = std::sqrt(sq / static_cast<double>(steps));
     if (std::getenv("EAW_ESKF_DEBUG")) std::cerr << "eaw-eskf: position RMSE " << rmse << " m\n";
     if (!(rmse < TRACKING_LIMIT))
         throw std::runtime_error("the filter does not track the trajectory: position RMSE " +
                                  std::to_string(rmse) + " m");
     const auto P = f.covariance();
     const auto Pr = ref.covariance();
-    long double big = 0, err = 0;
+    R big = 0, err = 0;
     for (std::size_t i = 0; i < NX; ++i)
         for (std::size_t j = 0; j < NX; ++j) {
             big = std::max(big, std::fabs(Pr(i, j)));
-            err = std::max(err, std::fabs(static_cast<long double>(P(i, j)) - Pr(i, j)));
+            err = std::max(err, std::fabs(static_cast<R>(P(i, j)) - Pr(i, j)));
         }
-    eaw::precision p{format, eaw::long_double_format(), max_dp,
+    eaw::precision p{format, reference_format<T>(), max_dp,
                      static_cast<double>(big > 0 ? err / big : err),
-                     "after one period (2000 steps): max |P - P_ref| / max |P_ref|; abs: max position "
-                     "difference over the period, m"};
+                     "after " + std::to_string(steps) + " steps: max |P - P_ref| / max |P_ref|; abs: "
+                     "max position difference over those steps, m"};
     return p;
 }
 
