@@ -1,0 +1,64 @@
+{
+  "id": "eskf/arduino_ventuno_q/vulkan/device/f32/landmarks=8/2026-12-13T00:11:40Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      24
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1142,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "landmarks": 8
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 8.755759485989486,
+    "std_ms": 2.1546000938031766,
+    "min_ms": 1.58547,
+    "max_ms": 16.406369,
+    "p50_ms": 8.422716000000001,
+    "p90_ms": 11.6748292,
+    "p95_ms": 12.378483050000002,
+    "p99_ms": 13.596690889999977
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 5.788682480911689e-06,
+    "max_rel_error": 3.0895554415352686e-06,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/eskf/eaw-eskf --landmarks 8 --format f32 --space device --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:11:40Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1142 updates in 10.000903 s; power: 500 samples of ina232 (board input) over 10.001 s",
+  "power": {
+    "mean_watts": 9.391440000000001,
+    "peak_watts": 10.0,
+    "idle_watts": 8.455808383233533,
+    "energy_per_inference_mj": 8.19365870063027,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

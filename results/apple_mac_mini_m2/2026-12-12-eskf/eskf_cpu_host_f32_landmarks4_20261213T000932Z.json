@@ -1,0 +1,64 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f32/landmarks=4/2026-12-13T00:09:32Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      12
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 948009,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 4
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.010500396174627483,
+    "std_ms": 0.0010111618437782114,
+    "min_ms": 0.01025,
+    "max_ms": 0.112333,
+    "p50_ms": 0.010417,
+    "p90_ms": 0.010459,
+    "p95_ms": 0.010542,
+    "p99_ms": 0.011375
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 6.32504246578236e-06,
+    "max_rel_error": 8.043997346487487e-06,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/eskf/eaw-eskf --landmarks 4 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:09:32Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 948009 updates in 10.000030 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 5.450947368421052,
+    "peak_watts": 6.127,
+    "idle_watts": 0.04485057471264361,
+    "energy_per_inference_mj": 0.0570257961022354,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

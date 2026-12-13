@@ -1,0 +1,64 @@
+{
+  "id": "eskf/nvidia_jetson_orin_nano_8gb/cuda/shared/f64/landmarks=128/2026-12-13T00:37:01Z",
+  "model_id": "eskf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      384
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 258,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "shared",
+    "parameters": {
+      "landmarks": 128
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 38.78044222480617,
+    "std_ms": 0.3888827340753084,
+    "min_ms": 35.958338,
+    "max_ms": 39.983734,
+    "p50_ms": 38.772612,
+    "p90_ms": 39.2003172,
+    "p95_ms": 39.42408975,
+    "p99_ms": 39.776198199999996
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.8379388879252854e-15,
+    "max_rel_error": 2.6867746708121603e-15,
+    "norm": "after 31 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/eskf/eaw-eskf --landmarks 128 --format f64 --space shared --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:37:01Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 258 updates in 10.005515 s; power: 500 samples of jetson (VDD_IN) over 10.005 s",
+  "power": {
+    "mean_watts": 5.5970228479999715,
+    "peak_watts": 5.64,
+    "idle_watts": 5.21016999600799,
+    "energy_per_inference_mj": 15.002543451960339,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

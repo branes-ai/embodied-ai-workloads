@@ -1,0 +1,64 @@
+{
+  "id": "eskf/arduino_ventuno_q/cpu/host/f64/landmarks=2/2026-12-13T00:06:56Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      6
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 954958,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 2
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.01035628323144783,
+    "std_ms": 0.0009738985072089505,
+    "min_ms": 0.010052,
+    "max_ms": 0.055625,
+    "p50_ms": 0.01026,
+    "p90_ms": 0.010313,
+    "p95_ms": 0.010365,
+    "p99_ms": 0.01526
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 8.384559970823448e-14,
+    "max_rel_error": 2.1033921429535533e-14,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/eskf/eaw-eskf --landmarks 2 --format f64 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:06:56Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 954958 updates in 10.000007 s; power: 500 samples of ina232 (board input) over 10.000 s",
+  "power": {
+    "mean_watts": 10.776959999999999,
+    "peak_watts": 11.28,
+    "idle_watts": 8.857405189620758,
+    "energy_per_inference_mj": 0.020100934390614465,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

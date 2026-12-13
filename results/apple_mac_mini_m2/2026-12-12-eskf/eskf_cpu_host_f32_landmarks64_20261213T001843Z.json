@@ -1,0 +1,64 @@
+{
+  "id": "eskf/apple_mac_mini_m2/cpu/host/f32/landmarks=64/2026-12-13T00:18:43Z",
+  "model_id": "eskf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      192
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 10501,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 64
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.9523264326254638,
+    "std_ms": 0.02372596807362404,
+    "min_ms": 0.942125,
+    "max_ms": 1.68975,
+    "p50_ms": 0.946542,
+    "p90_ms": 0.965417,
+    "p95_ms": 0.984,
+    "p99_ms": 1.008625
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.5578286189921187e-06,
+    "max_rel_error": 8.964750627036701e-06,
+    "norm": "after 250 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/eskf/eaw-eskf --landmarks 64 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:18:43Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 10501 updates in 10.000890 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.001 s",
+  "power": {
+    "mean_watts": 3.957168421052631,
+    "peak_watts": 4.61,
+    "idle_watts": 0.16357471264367812,
+    "energy_per_inference_mj": 3.6129274658058366,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

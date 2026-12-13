@@ -1,0 +1,64 @@
+{
+  "id": "eskf/arduino_ventuno_q/cpu/host/f32/landmarks=4/2026-12-13T00:09:10Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      12
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 718234,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 4
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.013806047533304912,
+    "std_ms": 0.001328101246428355,
+    "min_ms": 0.013489,
+    "max_ms": 0.55422,
+    "p50_ms": 0.013646,
+    "p90_ms": 0.013698,
+    "p95_ms": 0.01375,
+    "p99_ms": 0.019896
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 8.53886431162465e-06,
+    "max_rel_error": 8.944287136585092e-06,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/eskf/eaw-eskf --landmarks 4 --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0b958dd516fd706e2b578d19cb4c3fb36e5fe2f5",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T00:09:10Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 718234 updates in 10.000012 s; power: 500 samples of ina232 (board input) over 10.000 s",
+  "power": {
+    "mean_watts": 10.002559999999999,
+    "peak_watts": 11.08,
+    "idle_watts": 8.431297405189621,
+    "energy_per_inference_mj": 0.021876750401824168,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
