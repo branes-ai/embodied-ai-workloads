@@ -51,8 +51,8 @@ CLASSES = [
     ("eskf", "State estimation: error-state EKF", "State estimation: ESKF", ("eskf",),
      "A 15-state error-state Kalman filter for an IMU: each step, at 200 Hz, is one predict and "
      "one update from k landmarks, each measured in the body frame (3k measurement rows), swept "
-     "over k. On a GPU the products, the factorization and the solves go to the device backend "
-     "(Metal and Vulkan factor these sizes on the host), and the rest runs on the host."),
+     "over k. On a GPU the products, the factorization and the solves go to the device backend, "
+     "and the rest runs on the host."),
 ]
 RESERVED = {"readme", "data", "index"}   # names the overview and the data page use
 
@@ -93,6 +93,7 @@ The same rows are in [`results/index.csv`]({repo}/blob/main/results/index.csv) a
 |---|---|
 | `workload`, `machine`, `session` | the workload, the hardware id, and the session folder |
 | `backend`, `memory_space`, `format` | where it ran and in which number format |
+| `runtime`, `threads` | what ran the operation (MTL5's generic or native SIMD kernels, a BLAS, or the device's name) and on how many host threads; `threads` is empty for a device space, and for a BLAS whose thread count cannot be read (Accelerate) |
 | the size columns (`n`, `landmarks`, ...) | the workload's parameters; empty where a workload has no such parameter |
 | `p50_ms`, `p99_ms`, `max_ms`, `mean_ms` | latency per update, in milliseconds |
 | `updates` | the number of timed updates |
@@ -154,12 +155,39 @@ def _sorted_params(groups):
         groups[p][0][1]["conditions"].get("parameters") or {}))
 
 
+# The kinds of CPU build a host result can come from, by runtime_version and threads:
+# kind: (legend label, color class), in the sweep chart's order. A line is one build
+# (its vendor and thread count); its kind gives only its color and legend entry.
+CPU_KINDS = {"generic": ("MTL5 generic", "s1"), "generic-mt": ("MTL5 generic", "s1"),
+             "simd": ("MTL5 SIMD, 1 core", "s2"), "simd-mt": ("MTL5 SIMD, several cores", "s3"),
+             "blas": ("BLAS", "s4")}
+
+
+def cpu_build(c):
+    """(kind, label) of a CPU result's build: generic, simd or a BLAS, and its threads."""
+    rt, t = c.get("runtime_version") or "", c.get("threads") or 1
+    if rt.startswith("MTL5 over "):
+        kind, name = "blas", rt[len("MTL5 over "):]
+    elif rt == "MTL5 native SIMD":
+        kind, name = ("simd-mt" if t > 1 else "simd"), "simd"
+    else:
+        kind, name = ("generic-mt" if t > 1 else "generic"), "generic"
+    return kind, name + (" ×%d" % t if t > 1 else "")
+
+
+def _config(r):
+    """The CPU build of a CPU result, "" for a device backend's."""
+    c = r["conditions"]
+    return cpu_build(c)[1] if c.get("backend") == "cpu" else ""
+
+
 def _newest(rows):
-    """The newest result per machine, backend, space and format (session, then time)."""
+    """The newest result per machine, backend, CPU build, space and format (session, then time)."""
     best = {}
     for rel, r in rows:
         c = r["conditions"]
-        key = (r["hardware_id"], c.get("backend") or "", c.get("memory_space") or "", r["variant"])
+        key = (r["hardware_id"], c.get("backend") or "", _config(r), c.get("memory_space") or "",
+               r["variant"])
         if key not in best or (r["_session"], r["timestamp"]) > (best[key]["_session"],
                                                                   best[key]["timestamp"]):
             best[key] = r
@@ -177,7 +205,10 @@ def render_bars(workload, params, rows):
                 continue
             c = r["conditions"]
             machine = MACHINES.get(r["hardware_id"], r["hardware_id"])
-            label = "%s · %s" % (c.get("backend") or "?", c.get("memory_space") or "?")
+            backend = c.get("backend") or "?"
+            if _config(r):
+                backend += " " + _config(r)
+            label = "%s · %s" % (backend, c.get("memory_space") or "?")
             tip = "%s · %s, %s %s (%s)" % (machine, label, workload, params, fmt)
             bars.append((machine, label, tip, r.get("latency") or {}))
         svg = charts.latency_chart("%s, %s, %s" % (workload, params, fmt), bars)
@@ -228,7 +259,17 @@ def _sweep_param(groups):
     return key if len(values) >= 3 else None
 
 
+def _geomean(xs):
+    import math
+    xs = [x for x in xs if x and x > 0]
+    return math.exp(sum(math.log(x) for x in xs) / len(xs)) if xs else float("inf")
+
+
 def render_sweeps(workload, groups):
+    """Latency against the swept parameter. Where a machine has more than one CPU build,
+    a chart of its CPU builds, a line each; then the device backends' spaces, each panel
+    with the machine's fastest CPU build (lowest geometric mean of p50 over its points) as
+    its host line. Otherwise one chart, the CPU line in every panel."""
     key = _sweep_param(groups)
     if not key:
         return []
@@ -236,33 +277,51 @@ def render_sweeps(workload, groups):
     best = {}
     for rel, r in rows:
         c = r["conditions"]
-        k = (r["variant"], r["hardware_id"], c.get("backend") or "", c.get("memory_space") or "",
-             c["parameters"][key])
+        k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+             c.get("memory_space") or "", c["parameters"][key])
         if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
             best[k] = r
+    budget = BUDGETS.get(workload)
     lines = []
     for fmt in sorted({k[0] for k in best}):
-        # One panel per machine and device backend, each with the machine's CPU line; a
-        # machine with no device backend gets one panel, its CPU line alone.
         mine = {k: r for k, r in best.items() if k[0] == fmt}
-        backends = defaultdict(set)
-        for (_, hw, backend, _, _) in mine:
-            if backend != "cpu":
-                backends[hw].add(backend)
-        panels = {}
-        for (_, hw, backend, space, xv), r in sorted(mine.items()):
+        cpu = defaultdict(lambda: defaultdict(list))   # hw -> build -> points
+        kinds = {}                                     # build -> kind
+        device = defaultdict(lambda: defaultdict(list))   # (hw, backend) -> space -> points
+        for (_, hw, backend, config, space, xv), r in sorted(mine.items()):
             machine = MACHINES.get(hw, hw)
-            tip = "%s · %s · %s, %s = %g (%s)" % (machine, backend, space, key, xv, fmt)
+            where = "%s %s" % (backend, config) if config else backend
+            tip = "%s · %s · %s, %s = %g (%s)" % (machine, where, space, key, xv, fmt)
             point = (xv, r.get("latency") or {}, tip)
             if backend == "cpu":
-                targets = sorted(backends[hw]) or ["cpu"]
+                cpu[hw][config].append(point)
+                kinds[config] = cpu_build(r["conditions"])[0]
             else:
-                targets = [backend]
-            for b in targets:
-                p = panels.setdefault((hw, b), [machine, b, {}])
-                p[2].setdefault(space, []).append(point)
-        svg = charts.sweep_chart("%s, %s: latency against %s" % (workload, fmt, key), key,
-                                 [tuple(panels[k]) for k in sorted(panels)], BUDGETS.get(workload))
+                device[(hw, backend)][space].append(point)
+        several = any(len(k) > 1 for k in cpu.values())
+        if several:
+            order = list(CPU_KINDS)
+            series = [(b,) + CPU_KINDS[kinds[b]]
+                      for b in sorted(kinds, key=lambda b: (order.index(kinds[b]), b))]
+            panels = [(MACHINES.get(hw, hw), "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
+            svg = charts.sweep_chart("%s, %s: the CPU builds, latency against %s" % (workload, fmt, key),
+                                     key, panels, budget, series)
+            if svg:
+                lines += [svg, ""]
+        panels = []
+        for hw in sorted(set(cpu) | {hw for hw, _ in device}):
+            fastest = min(cpu[hw], key=lambda k: _geomean(p[1].get("p50_ms") for p in cpu[hw][k]),
+                          default=None) if hw in cpu else None
+            host = {"host": cpu[hw][fastest]} if fastest else {}
+            ends = {"host": "host (%s)" % fastest} if fastest and several else {}
+            backends = sorted(b for h, b in device if h == hw)
+            for b in backends:
+                panels.append((MACHINES.get(hw, hw), b, dict(host, **device[(hw, b)]), ends))
+            if not backends and not several and host:
+                panels.append((MACHINES.get(hw, hw), "cpu", host, ends))
+        title = ("%s, %s: the devices against the fastest CPU build, latency against %s" if several
+                 else "%s, %s: latency against %s") % (workload, fmt, key)
+        svg = charts.sweep_chart(title, key, panels, budget) if panels else ""
         if svg:
             lines += [svg, ""]
     return lines
@@ -344,7 +403,8 @@ def render_overview(results, data_link="data/README.md"):
     return "\n".join(lines)
 
 
-INDEX_FIELDS = ("workload", "machine", "session", "backend", "memory_space", "format")
+INDEX_FIELDS = ("workload", "machine", "session", "backend", "runtime", "threads", "memory_space",
+                "format")
 INDEX_TAIL = ("p50_ms", "p99_ms", "max_ms", "mean_ms", "updates", "energy_mj", "power_w", "idle_w",
               "power_source", "power_scope", "max_rel_error", "max_abs_error", "commit", "mtl5",
               "file")
@@ -357,7 +417,8 @@ def index_rows(results):
         c, lat = r["conditions"], r.get("latency") or {}
         p, prec, rep = r.get("power") or {}, r.get("precision") or {}, r.get("reproducibility") or {}
         row = {"workload": r["model_id"], "machine": r["hardware_id"], "session": r["_session"],
-               "backend": c.get("backend"), "memory_space": c.get("memory_space"),
+               "backend": c.get("backend"), "runtime": c.get("runtime_version"),
+               "threads": c.get("threads"), "memory_space": c.get("memory_space"),
                "format": r["variant"], "parameters": dict(c.get("parameters") or {}),
                "p50_ms": lat.get("p50_ms"), "p99_ms": lat.get("p99_ms"), "max_ms": lat.get("max_ms"),
                "mean_ms": lat.get("mean_ms"), "updates": c.get("test_iterations"),
@@ -436,7 +497,9 @@ DATA_TABLE_JS = r"""(function () {
   var rows = data.rows;
   var cols = [
     {k: 'workload', h: 'workload'}, {k: 'machine', h: 'machine'}, {k: 'session', h: 'session'},
-    {k: 'backend', h: 'backend'}, {k: 'memory_space', h: 'space'}, {k: 'format', h: 'format'}
+    {k: 'backend', h: 'backend'}, {k: 'runtime', h: 'runtime'},
+    {k: 'threads', h: 'threads', num: true, count: true},
+    {k: 'memory_space', h: 'space'}, {k: 'format', h: 'format'}
   ];
   data.params.forEach(function (p) {
     cols.push({k: p, h: p, param: true, num: data.numeric.indexOf(p) >= 0});
@@ -466,7 +529,7 @@ DATA_TABLE_JS = r"""(function () {
   var preset = new URLSearchParams(window.location.search);
   var bar = document.createElement('div');
   bar.style.cssText = 'display:flex;flex-wrap:wrap;gap:.5rem 1rem;align-items:end;margin:1rem 0';
-  ['workload', 'machine', 'backend', 'memory_space', 'format', 'session'].forEach(function (k) {
+  ['workload', 'machine', 'backend', 'runtime', 'memory_space', 'format', 'session'].forEach(function (k) {
     var label = document.createElement('label');
     label.style.cssText = 'display:flex;flex-direction:column;font-size:.8rem';
     label.appendChild(document.createTextNode(k === 'memory_space' ? 'space' : k));

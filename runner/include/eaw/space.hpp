@@ -16,6 +16,7 @@
 #if defined(MTL5_HAS_BLAS)
 #include <mtl/interface/vendor_threads.hpp>
 #endif
+#include <mtl/parallel/thread_pool.hpp>
 
 namespace eaw {
 
@@ -65,9 +66,27 @@ inline std::string runtime_of(space s) {
     (void)s;
 #if defined(MTL5_HAS_BLAS)
     if (const char* v = mtl::interface::blas_vendor(); v && *v) return std::string("MTL5 over ") + v;
+#if defined(__APPLE__)
+    return "MTL5 over Accelerate";
+#else
     return "MTL5 over system BLAS";
+#endif
+#elif defined(MTL5_NATIVE_FAST_GEMM)
+    return "MTL5 native SIMD";   // the blocked GEMM and SIMD GEMV over Highway
 #else
     return "MTL5 generic";
+#endif
+}
+
+/// The host threads the host path may use: MTL5's pool (MTL5_NUM_THREADS) for
+/// MTL5's own kernels, the vendor's count for BLAS; 0 where it cannot be read
+/// (Accelerate) or for a device space, whose time the device sets.
+inline int threads_of(space s) {
+    if (s != space::host) return 0;
+#if defined(MTL5_HAS_BLAS)
+    return mtl::interface::blas_vendor_threads();
+#else
+    return static_cast<int>(mtl::parallel::pool().size());
 #endif
 }
 

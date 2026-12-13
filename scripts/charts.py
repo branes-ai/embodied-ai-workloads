@@ -238,20 +238,26 @@ PANEL_COLS = 2
 PANEL_W = (WIDTH - 16) // PANEL_COLS        # 332: two panels and a gutter
 PANEL_H = 168
 PANEL_GAP = 28                               # between panel rows
-P_LEFT, P_RIGHT, P_TOP, P_BOTTOM = 40, 50, 22, 30   # inside a panel; P_RIGHT holds end labels
+P_LEFT, P_RIGHT, P_TOP, P_BOTTOM = 40, 50, 22, 30   # inside a panel; P_RIGHT: the least room for end labels
 
 
 def _space_label(space, backend):
     return "host (cpu)" if space == "host" else space
 
 
-def sweep_chart(title, param, panels, budget=None):
+def sweep_chart(title, param, panels, budget=None, series=None):
     """An SVG of small multiples: latency (p50) against the parameter `param`.
 
-    panels: [(machine, backend, {space: [(x, {"p50_ms":.., "p99_ms":.., "max_ms":..}, tip)]})],
-    in order. budget: (ms, label) for a reference line, or None.
+    panels: [(machine, backend, {key: [(x, {"p50_ms":.., "p99_ms":.., "max_ms":..}, tip)]})
+    [, {key: end label}]], in order; a line's end label is its key unless given.
+    series: [(key, legend label, color class)], the lines in drawing order, by default the
+    memory spaces; lines that share a legend label and color share one legend entry.
+    budget: (ms, label) for a reference line, or None.
     """
-    pts = [(xv, lat["p50_ms"]) for _, _, by in panels for s in by.values()
+    if series is None:
+        series = [(s, _space_label(s, None), SPACE_CLASS[s]) for s in SPACE_ORDER]
+    panels = [tuple(p) + ({},) * (4 - len(p)) for p in panels]
+    pts = [(xv, lat["p50_ms"]) for _, _, by, _ in panels for s in by.values()
            for xv, lat, _ in s if _plottable(lat.get("p50_ms")) and xv > 0]
     if not pts:
         return ""
@@ -261,7 +267,12 @@ def sweep_chart(title, param, panels, budget=None):
     hi = 10 ** math.ceil(math.log10(max(ys) * 1.05))
     decades = max(1, round(math.log10(hi / lo)))
     x_lo, x_hi = math.log2(xs[0]), math.log2(xs[-1])
-    plot_w = PANEL_W - P_LEFT - P_RIGHT
+    # The right margin holds the lines' end labels, 7 px past their last point: wide
+    # enough for the longest, and never narrower than P_RIGHT.
+    longest = max((len(end_labels.get(k, k)) for _, _, by, end_labels in panels
+                   for k in by), default=0)
+    p_right = max(P_RIGHT, math.ceil(7 + longest * FONT_W) + 2)
+    plot_w = PANEL_W - P_LEFT - p_right
     plot_h = PANEL_H - P_TOP - P_BOTTOM
 
     def px(xv):
@@ -270,7 +281,10 @@ def sweep_chart(title, param, panels, budget=None):
     def py(v):
         return P_TOP + plot_h * (1 - math.log10(v / lo) / decades)
 
-    spaces = [s for s in SPACE_ORDER if any(s in by for _, _, by in panels)]
+    shown = []    # the legend: one entry per label and color, in order
+    for key, label, cls in series:
+        if any(key in by for _, _, by, _ in panels) and (label, cls) not in shown:
+            shown.append((label, cls))
     rows = (len(panels) + PANEL_COLS - 1) // PANEL_COLS
     top = 64
     height = top + rows * PANEL_H + (rows - 1) * PANEL_GAP + 18
@@ -280,18 +294,17 @@ def sweep_chart(title, param, panels, budget=None):
                                                                      escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
     lx = 0
-    for s in spaces:
+    for label, cls in shown:
         out.append('<rect class="%s" x="%d" y="26" width="10" height="10" rx="2"/>'
-                   % (SPACE_CLASS[s], lx))
-        label = _space_label(s, None)
-        out.append('<text x="%d" y="35">%s</text>' % (lx + 14, label))
+                   % (cls, lx))
+        out.append('<text x="%d" y="35">%s</text>' % (lx + 14, escape(label)))
         lx += 22 + int(len(label) * FONT_W)
     note = "p50 latency, ms, against %s (log scales)" % param
     if budget:
         note += "; dashed: %s" % budget[1]
     out.append('<text x="0" y="52">%s</text>' % escape(note))
 
-    for pi, (machine, backend, by) in enumerate(panels):
+    for pi, (machine, backend, by, end_labels) in enumerate(panels):
         ox = (pi % PANEL_COLS) * (PANEL_W + 16)
         oy = top + (pi // PANEL_COLS) * (PANEL_H + PANEL_GAP)
         out.append('<g transform="translate(%d %d)">' % (ox, oy))
@@ -301,7 +314,7 @@ def sweep_chart(title, param, panels, budget=None):
             v = lo * 10 ** d
             yy = py(v)
             out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                       % ("axis" if d == 0 else "grid", P_LEFT, PANEL_W - P_RIGHT, yy, yy))
+                       % ("axis" if d == 0 else "grid", P_LEFT, PANEL_W - p_right, yy, yy))
             out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>'
                        % (P_LEFT - 5, yy + 4, _tick(v)))
         for xv in xs:
@@ -310,24 +323,23 @@ def sweep_chart(title, param, panels, budget=None):
         if budget:
             yb = py(budget[0])
             out.append('<line class="budget" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                       % (P_LEFT, PANEL_W - P_RIGHT, yb, yb))
+                       % (P_LEFT, PANEL_W - p_right, yb, yb))
         ends = []
-        for s in SPACE_ORDER:
-            series = sorted((p for p in by.get(s, []) if _plottable(p[1].get("p50_ms")) and p[0] > 0),
-                            key=lambda p: p[0])
-            if not series:
+        for s, _, cls in series:
+            line = sorted((p for p in by.get(s, []) if _plottable(p[1].get("p50_ms")) and p[0] > 0),
+                          key=lambda p: p[0])
+            if not line:
                 continue
-            cls = SPACE_CLASS[s]
             path = " ".join("%s%.1f %.1f" % ("M" if i == 0 else "L", px(xv), py(lat["p50_ms"]))
-                            for i, (xv, lat, _) in enumerate(series))
+                            for i, (xv, lat, _) in enumerate(line))
             out.append('<path class="line l%s" d="%s"/>' % (cls[1], path))
-            for xv, lat, tip in series:
+            for xv, lat, tip in line:
                 extra = ", ".join("%s %s ms" % (n, _fmt(lat[k])) for n, k in SERIES
                                   if _plottable(lat.get(k)))
                 out.append('<circle class="%s dot" cx="%.1f" cy="%.1f" r="4"><title>%s: %s</title>'
                            '</circle>' % (cls, px(xv), py(lat["p50_ms"]), escape(tip), extra))
-            last = series[-1]
-            ends.append([py(last[1]["p50_ms"]), px(last[0]), s])
+            last = line[-1]
+            ends.append([py(last[1]["p50_ms"]), px(last[0]), end_labels.get(s, s)])
         # Direct labels at the line ends, nudged apart where they would collide.
         ends.sort()
         for i in range(1, len(ends)):

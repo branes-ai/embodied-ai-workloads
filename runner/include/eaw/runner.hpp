@@ -230,6 +230,7 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"compiler", EAW_COMPILER},
         {"compiler_flags", EAW_CXX_FLAGS},
     };
+    if (const int n = threads_of(d.where); n > 0) conditions.emplace_back("threads", n);
 
     json::object prec{
         {"number_format", p.number_format},

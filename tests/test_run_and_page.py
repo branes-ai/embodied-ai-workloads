@@ -353,7 +353,7 @@ def test_one_style_block_and_hover_titles(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "2026-12-12", RESULT)
     text = _charts(results_page.load(str(tmp_path)))
     assert text.count("<style>") == 1
-    assert "<title>i7-12700K · cpu · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
+    assert "<title>i7-12700K · cpu generic · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
 
 
 def test_a_chart_has_no_blank_lines():
@@ -630,3 +630,80 @@ def test_gemm_gets_bar_charts_at_its_chosen_sizes(tmp_path):
     text = _charts(results_page.load(str(tmp_path)))
     assert [l for l in text.splitlines() if l.startswith("## n = ")] == [
         "## n = 64", "## n = 256", "## n = 1024"]
+
+
+def _cpu_result(n, runtime, threads, p50, hw="intel_core_i7_12700k"):
+    r = copy.deepcopy(RESULT)
+    r["hardware_id"] = hw
+    r["conditions"].update(parameters={"n": n}, runtime_version=runtime)
+    if threads:
+        r["conditions"]["threads"] = threads
+    r["latency"] = dict(r["latency"], p50_ms=p50 * n)
+    r["timestamp"] = "2026-12-13T%02d:%02d:%02dZ" % (n % 24, len(runtime), threads or 0)  # a file per build
+    return r
+
+
+def test_cpu_builds_are_told_apart_by_runtime_and_threads():
+    k = results_page.cpu_build
+    assert k({"runtime_version": "MTL5 generic"}) == ("generic", "generic")
+    assert k({"runtime_version": "MTL5 native SIMD", "threads": 1}) == ("simd", "simd")
+    assert k({"runtime_version": "MTL5 native SIMD", "threads": 8}) == ("simd-mt", "simd ×8")
+    assert k({"runtime_version": "MTL5 over openblas", "threads": 6}) == ("blas", "openblas ×6")
+    assert k({"runtime_version": "MTL5 over Accelerate"}) == ("blas", "Accelerate")
+
+
+def test_several_cpu_builds_get_their_own_chart_and_the_fastest_meets_the_device(tmp_path):
+    J = "nvidia_jetson_orin_nano_8gb"
+    for n in (64, 256, 1024):
+        _write(tmp_path, "nvidia_jetson_orin_nano_8gb", "s1", _cpu_result(n, "MTL5 generic", None, 4.0, J))
+        _write(tmp_path, "nvidia_jetson_orin_nano_8gb", "s1", _cpu_result(n, "MTL5 native SIMD", 6, 0.5, J))
+        _write(tmp_path, "nvidia_jetson_orin_nano_8gb", "s1", _cpu_result(n, "MTL5 over openblas", 6, 1.0, J))
+        d = _cpu_result(n, "Orin", None, 0.1, J)
+        d["conditions"].update(backend="cuda", memory_space="device")
+        _write(tmp_path, "nvidia_jetson_orin_nano_8gb", "s1", d)
+    text = _charts(results_page.load(str(tmp_path)))
+    assert "the CPU builds, latency against n" in text
+    assert ">simd ×6</text>" in text and ">openblas ×6</text>" in text and ">generic</text>" in text
+    assert "the devices against the fastest CPU build" in text
+    assert ">host (simd ×6)</text>" in text      # the fastest build is the device's host line
+    assert "cpu simd ×6 · host" in text           # and a bar row of its own
+
+
+def test_the_index_records_the_runtime_and_threads(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _cpu_result(64, "MTL5 native SIMD", 12, 1.0))
+    row, = results_page.index_rows(results_page.load(str(tmp_path)))
+    assert (row["runtime"], row["threads"]) == ("MTL5 native SIMD", 12)
+    assert "k: 'runtime'" in results_page.DATA_TABLE_JS and "k: 'threads'" in results_page.DATA_TABLE_JS
+
+
+def test_two_builds_of_one_kind_are_two_lines_and_one_legend_entry(tmp_path):
+    # SIMD on 2 and on 6 cores, and on another machine on 8: three lines, each named at its
+    # end, and one legend entry for the kind, not one per machine or per build.
+    J, M = "nvidia_jetson_orin_nano_8gb", "apple_mac_mini_m2"
+    for n in (64, 256, 1024):
+        for hw, threads in ((J, 2), (J, 6), (M, 8)):
+            _write(tmp_path, hw, "s1", _cpu_result(n, "MTL5 native SIMD", threads, 1.0 / threads, hw))
+            _write(tmp_path, hw, "s1", _cpu_result(n, "MTL5 generic", None, 4.0, hw))
+    text = _charts(results_page.load(str(tmp_path)))
+    cpu_chart = text[text.index("the CPU builds"):]
+    cpu_chart = cpu_chart[:cpu_chart.index("</svg>")]
+    for name in ("simd ×2", "simd ×6", "simd ×8"):
+        assert ">%s</text>" % name in cpu_chart
+    assert cpu_chart.count(">MTL5 SIMD, several cores</text>") == 1
+    assert cpu_chart.count(">MTL5 generic</text>") == 1
+    assert cpu_chart.count('class="line l3"') == 3     # no line joins the 2- and 6-core points
+
+
+def test_end_labels_fit_inside_their_panel():
+    # A long end label ("host (openblas ×12)") widens the right margin: it ends inside
+    # its panel, whose right edge is PANEL_W, in the right column as in the left.
+    import re
+    lat = {"p50_ms": 1.0}
+    pts = [(n, lat, "t") for n in (64, 256, 1024)]
+    panels = [("m%d" % i, "cuda", {"host": pts, "device": pts}, {"host": "host (openblas ×12)"})
+              for i in range(2)]
+    svg = charts.sweep_chart("t", "n", panels)
+    for g in svg.split('<g transform="translate(')[1:]:
+        for x, text in re.findall(r'<text x="([0-9.]+)" y="[0-9.]+">([^<]*)</text>', g):
+            assert float(x) + len(text) * charts.FONT_W <= charts.PANEL_W, (x, text)
+
