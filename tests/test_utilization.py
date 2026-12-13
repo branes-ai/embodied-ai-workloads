@@ -78,7 +78,7 @@ def test_kgsl_counters_are_a_window_ratio_sampled_and_averaged(tmp_path):
     kgsl.write_text(" 756132 1018182\n")
     assert busy.kgsl_fraction(str(kgsl)) == pytest.approx(756132 / 1018182)
     kgsl.write_text(" 0 0\n")
-    assert busy.kgsl_fraction(str(kgsl)) is None    # idle: the driver reports no window
+    assert busy.kgsl_fraction(str(kgsl)) == 0.0     # idle and clock-gated: 0% busy
     kgsl.write_text(" 900000 1000000\n")
     g = busy.GpuBusy(proc_root=str(tmp_path), kgsl=str(kgsl), tegra=())
     try:
@@ -270,3 +270,14 @@ def test_a_device_line_without_a_core_count_still_counts():
     run.add_gpu_utilization(r, Gpu(), 10.0, dict(DEVICE_LINE, cores=0))
     assert r["utilization"]["utilization"] == pytest.approx(0.5)
     assert "host CPU time 9.900 s" in r["notes"] and "0 cores" not in r["notes"]
+
+
+def test_an_idle_kgsl_gpu_reads_zero_and_keeps_the_window_covered(tmp_path):
+    # The EVK's file reads "0 0" while the GPU is idle: a run that leaves the GPU
+    # idle for stretches still has a reading, as the mean of busy and idle windows.
+    kgsl = tmp_path / "gpubusy"
+    samples = []
+    for i in range(50):                                   # 0 .. 9.8 s, every 0.2 s
+        kgsl.write_text(" 0 0\n" if (i // 5) % 2 else " 800000 1000000\n")
+        samples.append((i * 0.2, busy.kgsl_fraction(str(kgsl))))
+    assert busy.covered_mean(samples, 0.0, 10.0, 0.2) == pytest.approx(0.4)

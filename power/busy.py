@@ -138,8 +138,12 @@ class _Poller(object):
 
 
 def kgsl_fraction(path=KGSL):
+    """The busy fraction of KGSL's last completed window (about 1 s). The file holds
+    that window's "busy total" (us) while the GPU works, and "0 0" while it is idle
+    and clock-gated: an idle GPU, 0% busy, not a missing reading (measured on the
+    IQ-8275 EVK; dropping those readings left gaps that rejected the window)."""
     busy, total = (int(x) for x in _read(path).split()[:2])
-    return busy / total if total > 0 else None
+    return busy / total if total > 0 else 0.0
 
 
 def tegra_fraction(path):
