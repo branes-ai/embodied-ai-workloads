@@ -35,5 +35,11 @@ It needs the Vulkan headers and loader and `glslc`. It prints each variant's thr
 | Machine | GPU, driver | Clock | Measured peak, FP32 | Best variant |
 |---|---|---|---|---|
 | Arduino Ventuno Q | Adreno 623, Mesa Turnip (Vulkan 1.3) | 877 MHz (its maximum) | 348.3 GFLOP/s | 16 chains; every workgroup size the same |
+| Qualcomm IQ-8275 EVK | Adreno 623, Qualcomm's driver 0877.3 (Vulkan 1.3) | 877 MHz (its maximum) | 329.5 GFLOP/s | 32 chains; every workgroup size the same |
 
-At 877 MHz, 348.3 GFLOP/s is 199 FMA results per clock. More independent chains do not help: 32 chains per invocation run at 297 GFLOP/s, presumably from register pressure.
+Each repeated to within 0.1%.
+
+- **The Ventuno Q:** at 877 MHz, 348.3 GFLOP/s is 199 FMA results per clock. More independent chains do not help: 32 chains per invocation run at 297 GFLOP/s, presumably from register pressure.
+- **The EVK:** the same GPU at the same clock, but Qualcomm's shader compiler gives a different pattern. 4 chains reach 264 GFLOP/s, 8 and 16 only 174, and 32 chains 329.5, 5% below Turnip's best.
+
+The driver is part of the environment: each machine's peak in `scripts/peaks.py` is the one measured on its own driver.

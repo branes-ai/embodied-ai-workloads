@@ -845,3 +845,5 @@ def test_a_measured_gpu_peak_gives_the_ventuno_an_efficiency(tmp_path):
     assert v["peak"] == 348.3 and abs(v["e"] - v["x"] / 348.3) < 1e-12
     summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
     assert "measured, micro-benchmarks/vulkan-fma-peak" in summary
+    # The EVK has the same GPU on Qualcomm's driver: its own measured peak.
+    assert peaks.peak("qualcomm_iq8275_evk", "gpu", "f32")[0] == 329.5
