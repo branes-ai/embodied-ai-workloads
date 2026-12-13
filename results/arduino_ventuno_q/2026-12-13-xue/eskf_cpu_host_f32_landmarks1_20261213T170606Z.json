@@ -1,0 +1,75 @@
+{
+  "id": "eskf/arduino_ventuno_q/cpu/host/f32/landmarks=1/2026-12-13T17:06:06Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      3
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1261385,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 1
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.007813164244280614,
+    "std_ms": 0.0015043729981884055,
+    "min_ms": 0.007552,
+    "max_ms": 0.590938,
+    "p50_ms": 0.007708,
+    "p90_ms": 0.007761,
+    "p95_ms": 0.007812,
+    "p99_ms": 0.009584
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.00013618304985696383,
+    "max_rel_error": 1.8013645934988174e-05,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 31689,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000001407,
+    "busy_s": 9.985958000000002,
+    "utilization": 0.12482445743719887,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/eskf/eaw-eskf --landmarks 1 --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:06:06Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1261385 updates in 10.000001 s; power: 500 samples of ina232 (board input) over 10.000 s",
+  "power": {
+    "mean_watts": 9.98184,
+    "peak_watts": 10.479999999999999,
+    "idle_watts": 8.316007984031936,
+    "energy_per_inference_mj": 0.013206372487131718,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,75 @@
+{
+  "id": "gemm/nvidia_jetson_orin_nano_8gb/cpu/host/f32/n=1024/2026-12-13T17:50:04Z",
+  "model_id": "gemm",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1024,
+      1024
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 318,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 1024
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 31.458811201257838,
+    "std_ms": 1.0750169093560393,
+    "min_ms": 30.525404,
+    "max_ms": 43.901012,
+    "p50_ms": 31.299661999999998,
+    "p90_ms": 31.9411592,
+    "p95_ms": 32.502361,
+    "p99_ms": 34.96855065
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 2.711087435540438e-05,
+    "max_rel_error": 1.0590960075582337e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2147483648,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.004128029,
+    "busy_s": 58.664806,
+    "utilization": 0.9773433165113151,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/gemm/eaw-gemm --n 1024 --format f32 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:50:04Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 318 updates in 10.004128 s; power: 500 samples of jetson (VDD_IN) over 10.004 s",
+  "power": {
+    "mean_watts": 8.992549119999952,
+    "peak_watts": 9.08,
+    "idle_watts": 5.29184114970057,
+    "energy_per_inference_mj": 116.422178005258,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

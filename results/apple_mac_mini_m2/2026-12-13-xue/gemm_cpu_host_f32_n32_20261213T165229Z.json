@@ -1,0 +1,75 @@
+{
+  "id": "gemm/apple_mac_mini_m2/cpu/host/f32/n=32/2026-12-13T16:52:29Z",
+  "model_id": "gemm",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      32,
+      32
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 2378896,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 32
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.004153014467683208,
+    "std_ms": 0.0004460561126542968,
+    "min_ms": 0.004,
+    "max_ms": 0.076,
+    "p50_ms": 0.004125,
+    "p90_ms": 0.004167,
+    "p95_ms": 0.004209,
+    "p99_ms": 0.004375
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.161979775954336e-06,
+    "max_rel_error": 1.417900244645464e-07,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 65536,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000021625,
+    "busy_s": 9.999894999999999,
+    "utilization": 0.1249984171909228,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/gemm/eaw-gemm --n 32 --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T16:52:29Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2378896 updates in 10.000022 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 6.132726315789475,
+    "peak_watts": 6.291,
+    "idle_watts": 0.06454022988505749,
+    "energy_per_inference_mj": 0.02550841266665049,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

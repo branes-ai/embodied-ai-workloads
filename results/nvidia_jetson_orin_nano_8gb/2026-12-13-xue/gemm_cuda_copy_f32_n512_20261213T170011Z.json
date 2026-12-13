@@ -1,0 +1,74 @@
+{
+  "id": "gemm/nvidia_jetson_orin_nano_8gb/cuda/copy/f32/n=512/2026-12-13T17:00:11Z",
+  "model_id": "gemm",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      512,
+      512
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 5069,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "copy",
+    "parameters": {
+      "n": 512
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 1.9724187064509802,
+    "std_ms": 0.17601676299457236,
+    "min_ms": 1.691637,
+    "max_ms": 3.820039,
+    "p50_ms": 1.947092,
+    "p90_ms": 1.9926974,
+    "p95_ms": 2.0119422,
+    "p99_ms": 2.9207326399999958
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 6.769673216544796e-06,
+    "max_rel_error": 5.1650317134802006e-08,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 268435456.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0009,
+    "busy_s": 5.962516273604053,
+    "utilization": 0.5961979695431464,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/gemm/eaw-gemm --n 512 --format f32 --space copy --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:00:11Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 5069 updates in 10.000870 s; host CPU time 5.196 s over 6 cores; power: 500 samples of jetson (VDD_IN) over 10.001 s",
+  "power": {
+    "mean_watts": 7.322903424000057,
+    "peak_watts": 7.4799999999999995,
+    "idle_watts": 5.269366546906166,
+    "energy_per_inference_mj": 4.051532245833159,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

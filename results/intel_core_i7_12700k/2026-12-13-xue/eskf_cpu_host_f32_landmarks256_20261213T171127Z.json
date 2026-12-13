@@ -1,0 +1,65 @@
+{
+  "id": "eskf/intel_core_i7_12700k/cpu/host/f32/landmarks=256/2026-12-13T17:11:27Z",
+  "model_id": "eskf",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      768
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 351,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 256
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 1,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 28.56742824786323,
+    "std_ms": 0.31502776015615525,
+    "min_ms": 28.371122,
+    "max_ms": 33.35058,
+    "p50_ms": 28.483518,
+    "p90_ms": 28.818328,
+    "p95_ms": 28.9347405,
+    "p99_ms": 29.1248205
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 2.656201011433379e-06,
+    "max_rel_error": 7.802849085081056e-07,
+    "norm": "after 20 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 187471224,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.027181209,
+    "busy_s": 10.024719,
+    "utilization": 0.08331287054533172,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/eskf/eaw-eskf --landmarks 256 --format f32 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:11:27Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 351 updates in 10.027181 s"
+}

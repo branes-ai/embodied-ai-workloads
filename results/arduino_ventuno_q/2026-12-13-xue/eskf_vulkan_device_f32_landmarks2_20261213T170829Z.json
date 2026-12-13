@@ -1,0 +1,74 @@
+{
+  "id": "eskf/arduino_ventuno_q/vulkan/device/f32/landmarks=2/2026-12-13T17:08:29Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      6
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1498,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "landmarks": 2
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 6.678170224299069,
+    "std_ms": 2.8380775323154204,
+    "min_ms": 1.486878,
+    "max_ms": 15.52639,
+    "p50_ms": 5.991289999999999,
+    "p90_ms": 10.9610506,
+    "p95_ms": 11.5562164,
+    "p99_ms": 12.596718979999999
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.769992363311658e-05,
+    "max_rel_error": 2.679299839336862e-05,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 37512.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0057,
+    "busy_s": 0.35133870300000003,
+    "utilization": 0.035113855402420624,
+    "source": "drm_fdinfo"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/eskf/eaw-eskf --landmarks 2 --format f32 --space device --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "24d82582ba77bf0c8189ab9e5156882a537b6517",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T17:08:29Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1498 updates in 10.005747 s; host CPU time 6.319 s over 8 cores; power: 500 samples of ina232 (board input) over 10.006 s",
+  "power": {
+    "mean_watts": 9.05336,
+    "peak_watts": 10.04,
+    "idle_watts": 8.36630738522954,
+    "energy_per_inference_mj": 4.58908033885767,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
