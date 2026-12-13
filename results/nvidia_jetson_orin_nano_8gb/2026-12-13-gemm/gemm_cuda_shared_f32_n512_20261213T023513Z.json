@@ -1,0 +1,64 @@
+{
+  "id": "gemm/nvidia_jetson_orin_nano_8gb/cuda/shared/f32/n=512/2026-12-13T02:35:13Z",
+  "model_id": "gemm",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      512,
+      512
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 18124,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "shared",
+    "parameters": {
+      "n": 512
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 0.5513468551092482,
+    "std_ms": 0.14279821883377325,
+    "min_ms": 0.433968,
+    "max_ms": 1.851684,
+    "p50_ms": 0.503859,
+    "p90_ms": 0.6405894000000001,
+    "p95_ms": 0.7581887499999999,
+    "p99_ms": 1.37571551
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f128",
+    "max_abs_error": 6.769673216544796e-06,
+    "max_rel_error": 5.1650317134802006e-08,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/gemm/eaw-gemm --n 512 --format f32 --space shared --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0293ebbc40b24c989c26c11c76b0c7a9428a29ed",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T02:35:13Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 18124 updates in 10.000039 s; power: 500 samples of jetson (VDD_IN) over 10.000 s",
+  "power": {
+    "mean_watts": 10.424843519999973,
+    "peak_watts": 11.443264,
+    "idle_watts": 5.279300598802358,
+    "energy_per_inference_mj": 2.8390768711088143,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

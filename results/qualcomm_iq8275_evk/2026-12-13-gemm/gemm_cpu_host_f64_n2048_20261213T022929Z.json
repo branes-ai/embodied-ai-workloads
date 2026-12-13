@@ -1,0 +1,54 @@
+{
+  "id": "gemm/qualcomm_iq8275_evk/cpu/host/f64/n=2048/2026-12-13T02:29:29Z",
+  "model_id": "gemm",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      2048,
+      2048
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 3,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 2048
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 3864.9927246666666,
+    "std_ms": 57.970973596674256,
+    "min_ms": 3810.703656,
+    "max_ms": 3926.051217,
+    "p50_ms": 3858.223301,
+    "p90_ms": 3912.4856338,
+    "p95_ms": 3919.2684254,
+    "p99_ms": 3924.69465868
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.7940054702359058e-13,
+    "max_rel_error": 3.479850936486333e-16,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-gemm --n 2048 --format f64 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0293ebbc40b24c989c26c11c76b0c7a9428a29ed",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T02:29:29Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3 updates in 11.594985 s; commit recorded by hand: the EVK has no git or compiler, so eaw-gemm was built on arduino-ventuno (same QCS8300) from a clean clone at this commit, with -static-libstdc++ -static-libgcc, and copied over; Vulkan through VK_DRIVER_FILES=~/vkicd/adreno.json (Qualcomm Adreno driver)"
+}
