@@ -19,9 +19,11 @@
 #include <ctime>
 #include <fstream>
 #include <functional>
+#include <iomanip>
 #include <iostream>
 #include <limits>
 #include <numeric>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <thread>
@@ -263,12 +265,23 @@ struct description {
     double work_per_update = 0.0;
 };
 
-/// What an XUE analysis needs of the run: the work per update, and the busy time
-/// of the CPU, the server of a host run, over the timed window, from the process's
-/// CPU time. On a device space power/run.py replaces it with the GPU's busy time.
+/// What an XUE analysis needs of a host run: the work per update, and the busy time
+/// of the CPU, its server, over the timed window, from the process's CPU time.
+///
+/// A device space's server is the GPU, whose busy time the workload cannot read:
+/// its result carries no utilization, so it is never measured against the CPU's
+/// peak. The runner writes "eaw: device work W cpu_s C cores N" to stderr instead,
+/// and power/run.py builds the GPU's utilization from it and the GPU's busy time.
 inline json::value utilization_of(const description& d, const timing& t) {
     const int cores = physical_cores();
     if (d.work_per_update <= 0 || cores <= 0 || t.wall_s <= 0) return {};
+    if (d.where != space::host) {
+        std::ostringstream line;   // every digit: the work is an exact count of flops
+        line << std::setprecision(17) << "eaw: device work " << d.work_per_update
+             << " cpu_s " << t.cpu_s << " cores " << cores;
+        std::cerr << line.str() << std::endl;
+        return {};
+    }
     return json::object{
         {"operator", "fma"},
         {"work_per_update", d.work_per_update},

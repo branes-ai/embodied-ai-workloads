@@ -150,29 +150,38 @@ def add_power(result, be, samples, idle, window_s, error=None):
     return note
 
 
-def add_gpu_utilization(result, gpu, window_s):
-    """On a device space the server is the GPU: replace the runner's CPU utilization
-    with the GPU's busy time over the window, keeping the work per update. Where the
-    machine has no reading of the GPU's busy time, drop it: the CPU's would be
-    measured against the wrong server. The host's CPU time goes to the notes."""
-    u = result.get("utilization")
-    if not u or (result.get("conditions") or {}).get("memory_space") in (None, "host"):
+def add_gpu_utilization(result, gpu, window_s, device=None):
+    """On a device space the server is the GPU. The runner leaves the result's
+    utilization out and reports the work per update and the host's CPU time on its
+    "eaw: device work" line (device: {"work", "cpu_s", "cores"}); this builds the GPU's
+    utilization from them and the GPU's busy time over the window. The host's CPU time
+    goes to the notes. Without a GPU reading, there is no utilization: the CPU's would
+    be measured against the wrong server."""
+    if (result.get("conditions") or {}).get("memory_space") in (None, "host"):
         return
-    reading = gpu.busy(window_s) if gpu else None
-    host = "host CPU time %.3f s over %d cores" % (u["busy_s"], u["server_units"])
+    result["utilization"] = None
+    if not device:
+        return
+    host = "host CPU time %.3f s over %d cores" % (device["cpu_s"], device["cores"])
     result["notes"] = "; ".join(x for x in (result.get("notes"), host) if x)
+    reading = gpu.busy(window_s) if gpu else None
     if reading is None:
-        result["utilization"] = None
         return
     busy_s, source = reading
-    result["utilization"] = dict(u, server="gpu", server_units=1, window_s=window_s,
-                                 busy_s=busy_s, utilization=busy_s / window_s, source=source)
+    result["utilization"] = {"operator": "fma", "work_per_update": device["work"],
+                             "server": "gpu", "server_units": 1, "window_s": window_s,
+                             "busy_s": busy_s, "utilization": busy_s / window_s,
+                             "source": source}
 
 
-def run_workload(cmd, gpu=None):
+_DEVICE = re.compile(r"^eaw: device work (\S+) cpu_s (\S+) cores (\d+)")
+
+
+def run_workload(cmd, gpu=None, device=None):
     """Run cmd; return (stdout, perf_counter at the begin and end markers, the
     window's length as the workload reported it). gpu, a busy.GpuBusy, is told the
-    process and the window's marks as they arrive."""
+    process and the window's marks as they arrive. device, a dict, receives the
+    runner's "eaw: device work" line: work, cpu_s and cores."""
     marks = {}
     proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
     if gpu:
@@ -191,6 +200,11 @@ def run_workload(cmd, gpu=None):
             if gpu:
                 gpu.mark("end", t)
             marks["wall"] = float(line.split()[3])
+        elif _DEVICE.match(line):
+            m = _DEVICE.match(line)
+            if device is not None:
+                device.update(work=float(m.group(1)), cpu_s=float(m.group(2)),
+                              cores=int(m.group(3)))
         else:
             sys.stderr.write(line)
     proc.wait()
@@ -237,9 +251,9 @@ def main(argv=None):
         except RuntimeError as e:
             idle, idle_error = None, e
         sampler = power.Sampler(be, args.rate).start() if be.name != "none" else None
-        gpu = busy.GpuBusy(be)
+        gpu, device = busy.GpuBusy(be), {}
         try:
-            stdout, t0, t1, wall_s = run_workload(cmd, gpu)
+            stdout, t0, t1, wall_s = run_workload(cmd, gpu, device)
         finally:
             gpu.stop()
     finally:
@@ -247,7 +261,7 @@ def main(argv=None):
             sampler.stop()
         be.close()
     result = json.loads(stdout)
-    add_gpu_utilization(result, gpu, wall_s)
+    add_gpu_utilization(result, gpu, wall_s, device)
 
     notes = [result.get("notes")] if result.get("notes") else []
     if sampler:

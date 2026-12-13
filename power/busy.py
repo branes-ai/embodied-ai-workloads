@@ -30,20 +30,23 @@ import time
 
 def covered_mean(samples, t0, t1, period_s):
     """The mean of the (time, value) samples taken between t0 and t1, or None unless
-    they cover the window: a sample within max(3 periods, 0.5 s) of each end. A
-    sampler that stopped part way (powermetrics exiting, a file that vanished) would
-    otherwise give the mean of part of the window as the whole window's."""
-    ts = [(t, v) for t, v in samples if t0 <= t <= t1]
+    they cover the window: no stretch longer than max(3 periods, 0.5 s) without a
+    sample, at either end or between two samples. A sampler that stopped or stalled
+    part way (powermetrics exiting, reads that failed) would otherwise give the mean of
+    part of the window as the whole window's."""
+    ts = sorted((t, v) for t, v in samples if t0 <= t <= t1)
     if not ts:
         return None
     slack = max(3 * period_s, 0.5)
-    if ts[0][0] - t0 > slack or t1 - ts[-1][0] > slack:
+    times = [t0] + [t for t, _ in ts] + [t1]
+    if any(b - a > slack for a, b in zip(times, times[1:])):
         return None
     return sum(v for _, v in ts) / len(ts)
 
 KGSL = "/sys/class/kgsl/kgsl-3d0/gpubusy"
 TEGRA_LOADS = ("/sys/devices/platform/bus@0/17000000.gpu/load", "/sys/devices/gpu.0/load")
-_ENGINE = re.compile(r"^drm-engine-[a-z0-9_-]+:\s*([0-9]+)\s*ns", re.M)
+_ENGINE = re.compile(r"^drm-engine-(?!capacity-)([a-z0-9_-]+):\s*([0-9]+)\s*ns", re.M)
+_CAPACITY = re.compile(r"^drm-engine-capacity-([a-z0-9_-]+):\s*([0-9]+)", re.M)
 _CLIENT = re.compile(r"^drm-client-id:\s*(\S+)", re.M)
 _PDEV = re.compile(r"^drm-pdev:\s*(\S+)", re.M)
 
@@ -54,11 +57,15 @@ def _read(path):
 
 
 def drm_engine_ns(pid, root="/proc"):
-    """The sum of the process's drm-engine-* times over its DRM clients, in ns; None if
-    it has none (no DRM file, or a driver that does not report engine time).
+    """The process's GPU busy time, in ns: the busiest engine's drm-engine-* time,
+    summed over the process's DRM clients and divided by the engine's capacity (its
+    instances); None if it has none (no DRM file, or a driver that does not report
+    engine time).
 
-    Several descriptors can share one client (dup, fork): the DRM usage-stats contract
-    says to count a (drm-pdev, drm-client-id) pair once."""
+    Engines run at the same time, so their times are not added: the busiest engine's
+    is a lower bound of the GPU's busy time, and exact on a one-engine driver such as
+    msm's (Adreno). Several descriptors can share one client (dup, fork): the DRM
+    usage-stats contract says to count a (drm-pdev, drm-client-id) pair once."""
     clients = {}
     for fd in glob.glob(os.path.join(root, str(pid), "fdinfo", "*")):
         try:
@@ -67,13 +74,20 @@ def drm_engine_ns(pid, root="/proc"):
             continue
         if "drm-driver:" not in text:
             continue
-        times = [int(m.group(1)) for m in _ENGINE.finditer(text)]
+        times = {m.group(1): int(m.group(2)) for m in _ENGINE.finditer(text)}
         if not times:
             continue
+        capacity = {m.group(1): max(1, int(m.group(2))) for m in _CAPACITY.finditer(text)}
         cid, pdev = _CLIENT.search(text), _PDEV.search(text)
         key = (pdev.group(1) if pdev else None, cid.group(1)) if cid else ("fd", fd)
-        clients[key] = sum(times)
-    return sum(clients.values()) if clients else None
+        clients[key] = {e: ns / capacity.get(e, 1) for e, ns in times.items()}
+    if not clients:
+        return None
+    engines = {}
+    for per_engine in clients.values():
+        for e, ns in per_engine.items():
+            engines[e] = engines.get(e, 0) + ns
+    return max(engines.values())
 
 
 class _Poller(object):

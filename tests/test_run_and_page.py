@@ -600,13 +600,17 @@ def test_a_page_whose_last_line_only_ends_with_the_marker_is_kept(tmp_path):
     assert (pages / "how.md").exists()
 
 
-def test_a_hand_written_page_with_a_class_name_is_never_overwritten(tmp_path):
+def test_a_hand_written_page_with_a_class_name_is_never_overwritten(tmp_path, monkeypatch):
     res, pages = tmp_path / "results", tmp_path / "pages"
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     pages.mkdir()
     (pages / "gemm.md").write_text("# My notes on gemm\n")   # the route of gemm/README.md
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
     assert (pages / "gemm.md").read_text() == "# My notes on gemm\n"
+    assert not (pages / "README.md").exists()
+    # The same with the folder given as a relative path that is not normalized.
+    monkeypatch.chdir(tmp_path)
+    assert results_page.main(["--results", str(res), "--pages-dir", "./pages"]) == 2
     assert not (pages / "README.md").exists()
     (pages / "gemm.md").unlink()
     (pages / "gemm").mkdir()

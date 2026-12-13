@@ -21,6 +21,9 @@ def _result(space):
             "utilization": dict(CPU_UTILIZATION)}
 
 
+DEVICE_LINE = {"work": CPU_UTILIZATION["work_per_update"], "cpu_s": 9.9, "cores": 8}
+
+
 def _fdinfo(root, pid, fd, text):
     d = root / str(pid) / "fdinfo"
     d.mkdir(parents=True, exist_ok=True)
@@ -33,7 +36,8 @@ def test_drm_engine_time_sums_the_processs_drm_files(tmp_path):
                              "drm-cycles-gpu:\t3144906267\n")
     _fdinfo(tmp_path, 42, 11, "drm-driver:\tamdgpu\ndrm-engine-gfx:\t10 ns\n"
                               "drm-engine-compute:\t5 ns\n")
-    assert busy.drm_engine_ns(42, str(tmp_path)) == 3585982547 + 15
+    # Engines run together: the busiest one counts, not their sum.
+    assert busy.drm_engine_ns(42, str(tmp_path)) == 3585982547
     assert busy.drm_engine_ns(7, str(tmp_path)) is None                     # no such process
     _fdinfo(tmp_path, 43, 9, "drm-driver:\tnouveau\ndrm-client-id:\t3\n")   # no engine time
     assert busy.drm_engine_ns(43, str(tmp_path)) is None
@@ -114,7 +118,8 @@ def test_a_device_run_reports_the_gpu_as_its_server():
         def busy(self, window_s):
             return 0.95 * window_s, "drm_fdinfo"
     r = _result("device")
-    run.add_gpu_utilization(r, Gpu(), 10.0)
+    r["utilization"] = None                   # the runner leaves a device run's out
+    run.add_gpu_utilization(r, Gpu(), 10.0, DEVICE_LINE)
     u = r["utilization"]
     assert (u["server"], u["server_units"], u["source"]) == ("gpu", 1, "drm_fdinfo")
     assert u["utilization"] == pytest.approx(0.95) and u["busy_s"] == pytest.approx(9.5)
@@ -124,9 +129,25 @@ def test_a_device_run_reports_the_gpu_as_its_server():
 
 def test_a_device_run_without_a_gpu_reading_drops_the_cpus():
     r = _result("shared")
-    run.add_gpu_utilization(r, None, 10.0)
+    run.add_gpu_utilization(r, None, 10.0, DEVICE_LINE)
     assert r["utilization"] is None           # never the CPU's against a GPU's peak
     assert "host CPU time" in r["notes"]
+    r = _result("device")                     # a CPU block, as an old runner wrote it
+    run.add_gpu_utilization(r, None, 10.0, None)
+    assert r["utilization"] is None
+
+
+def test_run_workload_reads_the_device_line(tmp_path):
+    script = tmp_path / "w.py"
+    script.write_text(
+        "import sys\n"
+        "print('eaw: timed begin', file=sys.stderr, flush=True)\n"
+        "print('eaw: timed end 1.5', file=sys.stderr, flush=True)\n"
+        "print('eaw: device work 268435456 cpu_s 0.354 cores 8', file=sys.stderr, flush=True)\n"
+        "print('{}')\n")
+    device = {}
+    run.run_workload([sys.executable, str(script)], None, device)
+    assert device == {"work": 268435456.0, "cpu_s": 0.354, "cores": 8}
 
 
 def test_a_host_run_keeps_the_cpu_utilization():
@@ -185,3 +206,19 @@ def test_powermetrics_residency_needs_the_whole_window():
     pm._gpu_active = [(t / 10, 0.5) for t in range(0, 41)]       # stopped at 4 s
     assert pm.gpu_residency(0.0, 10.0) is None
     assert pm.gpu_residency(0.0, 4.0) == pytest.approx(0.5)
+
+
+def test_concurrent_engines_are_not_added_and_capacity_divides():
+    import pathlib, tempfile
+    root = pathlib.Path(tempfile.mkdtemp())
+    _fdinfo(root, 42, 9, "drm-driver:\tamdgpu\ndrm-client-id:\t1\n"
+                         "drm-engine-gfx:\t800 ns\ndrm-engine-compute:\t600 ns\n")
+    assert busy.drm_engine_ns(42, str(root)) == 800       # not 1400: they overlap
+    _fdinfo(root, 43, 9, "drm-driver:\ti915\ndrm-client-id:\t1\n"
+                         "drm-engine-video:\t1000 ns\ndrm-engine-capacity-video:\t2\n")
+    assert busy.drm_engine_ns(43, str(root)) == 500       # two instances
+
+
+def test_a_sampler_that_stalled_inside_the_window_gives_no_reading():
+    ends_only = [(0.1, 0.0), (9.9, 0.0)]
+    assert busy.covered_mean(ends_only, 0.0, 10.0, 0.2) is None

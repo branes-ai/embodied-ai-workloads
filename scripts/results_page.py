@@ -942,7 +942,8 @@ def main(argv=None):
     # would have the same route on the site.
     taken += [p for p in (os.path.dirname(f) + ".md" for f in files
                           if os.path.basename(f) == CLASS_PAGES[0]
-                          and os.path.dirname(os.path.dirname(f)) == os.path.normpath(args.pages_dir))
+                          and os.path.normpath(os.path.abspath(os.path.dirname(os.path.dirname(f))))
+                          == os.path.normpath(os.path.abspath(args.pages_dir)))
               if os.path.exists(p) and not generated(p)]
     if taken:
         print("results_page: %s not written by this script; rename it, or add the workload to "
