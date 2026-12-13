@@ -249,9 +249,10 @@ def sweep_chart(title, param, panels, budget=None, series=None):
     """An SVG of small multiples: latency (p50) against the parameter `param`.
 
     panels: [(machine, backend, {key: [(x, {"p50_ms":.., "p99_ms":.., "max_ms":..}, tip)]})
-    [, {key: end label}]], in order. series: [(key, legend label, color class)], the lines
-    in drawing order; by default the memory spaces. budget: (ms, label) for a reference
-    line, or None.
+    [, {key: end label}]], in order; a line's end label is its key unless given.
+    series: [(key, legend label, color class)], the lines in drawing order, by default the
+    memory spaces; lines that share a legend label and color share one legend entry.
+    budget: (ms, label) for a reference line, or None.
     """
     if series is None:
         series = [(s, _space_label(s, None), SPACE_CLASS[s]) for s in SPACE_ORDER]
@@ -275,7 +276,10 @@ def sweep_chart(title, param, panels, budget=None, series=None):
     def py(v):
         return P_TOP + plot_h * (1 - math.log10(v / lo) / decades)
 
-    shown = [x for x in series if any(x[0] in by for _, _, by, _ in panels)]
+    shown = []    # the legend: one entry per label and color, in order
+    for key, label, cls in series:
+        if any(key in by for _, _, by, _ in panels) and (label, cls) not in shown:
+            shown.append((label, cls))
     rows = (len(panels) + PANEL_COLS - 1) // PANEL_COLS
     top = 64
     height = top + rows * PANEL_H + (rows - 1) * PANEL_GAP + 18
@@ -285,7 +289,7 @@ def sweep_chart(title, param, panels, budget=None, series=None):
                                                                      escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
     lx = 0
-    for _, label, cls in shown:
+    for label, cls in shown:
         out.append('<rect class="%s" x="%d" y="26" width="10" height="10" rx="2"/>'
                    % (cls, lx))
         out.append('<text x="%d" y="35">%s</text>' % (lx + 14, escape(label)))

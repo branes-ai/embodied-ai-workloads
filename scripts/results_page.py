@@ -155,10 +155,12 @@ def _sorted_params(groups):
         groups[p][0][1]["conditions"].get("parameters") or {}))
 
 
-# The CPU builds a host result can come from, by runtime_version and threads:
-# (kind, legend label, color class), in the sweep chart's order.
-CPU_KINDS = (("generic", "MTL5 generic, 1 core", "s1"), ("simd", "MTL5 SIMD, 1 core", "s2"),
-             ("simd-mt", "MTL5 SIMD, all cores", "s3"), ("blas", "BLAS", "s4"))
+# The kinds of CPU build a host result can come from, by runtime_version and threads:
+# kind: (legend label, color class), in the sweep chart's order. A line is one build
+# (its vendor and thread count); its kind gives only its color and legend entry.
+CPU_KINDS = {"generic": ("MTL5 generic", "s1"), "generic-mt": ("MTL5 generic", "s1"),
+             "simd": ("MTL5 SIMD, 1 core", "s2"), "simd-mt": ("MTL5 SIMD, several cores", "s3"),
+             "blas": ("BLAS", "s4")}
 
 
 def cpu_build(c):
@@ -283,8 +285,8 @@ def render_sweeps(workload, groups):
     lines = []
     for fmt in sorted({k[0] for k in best}):
         mine = {k: r for k, r in best.items() if k[0] == fmt}
-        cpu = defaultdict(lambda: defaultdict(list))   # hw -> kind -> points
-        labels = defaultdict(dict)                     # hw -> kind -> label
+        cpu = defaultdict(lambda: defaultdict(list))   # hw -> build -> points
+        kinds = {}                                     # build -> kind
         device = defaultdict(lambda: defaultdict(list))   # (hw, backend) -> space -> points
         for (_, hw, backend, config, space, xv), r in sorted(mine.items()):
             machine = MACHINES.get(hw, hw)
@@ -292,17 +294,16 @@ def render_sweeps(workload, groups):
             tip = "%s · %s · %s, %s = %g (%s)" % (machine, where, space, key, xv, fmt)
             point = (xv, r.get("latency") or {}, tip)
             if backend == "cpu":
-                kind = cpu_build(r["conditions"])[0]
-                cpu[hw][kind].append(point)
-                labels[hw][kind] = config
+                cpu[hw][config].append(point)
+                kinds[config] = cpu_build(r["conditions"])[0]
             else:
                 device[(hw, backend)][space].append(point)
         several = any(len(k) > 1 for k in cpu.values())
         if several:
-            series = [x for x in CPU_KINDS]
-            series += [(k, k, "s1") for hw in cpu for k in cpu[hw]
-                       if k not in {x[0] for x in CPU_KINDS}]
-            panels = [(MACHINES.get(hw, hw), "cpu", dict(cpu[hw]), labels[hw]) for hw in sorted(cpu)]
+            order = list(CPU_KINDS)
+            series = [(b,) + CPU_KINDS[kinds[b]]
+                      for b in sorted(kinds, key=lambda b: (order.index(kinds[b]), b))]
+            panels = [(MACHINES.get(hw, hw), "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
             svg = charts.sweep_chart("%s, %s: the CPU builds, latency against %s" % (workload, fmt, key),
                                      key, panels, budget, series)
             if svg:
@@ -312,7 +313,7 @@ def render_sweeps(workload, groups):
             fastest = min(cpu[hw], key=lambda k: _geomean(p[1].get("p50_ms") for p in cpu[hw][k]),
                           default=None) if hw in cpu else None
             host = {"host": cpu[hw][fastest]} if fastest else {}
-            ends = {"host": "host (%s)" % labels[hw][fastest]} if fastest and several else {}
+            ends = {"host": "host (%s)" % fastest} if fastest and several else {}
             backends = sorted(b for h, b in device if h == hw)
             for b in backends:
                 panels.append((MACHINES.get(hw, hw), b, dict(host, **device[(hw, b)]), ends))

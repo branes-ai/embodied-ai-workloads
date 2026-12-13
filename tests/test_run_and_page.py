@@ -639,7 +639,7 @@ def _cpu_result(n, runtime, threads, p50, hw="intel_core_i7_12700k"):
     if threads:
         r["conditions"]["threads"] = threads
     r["latency"] = dict(r["latency"], p50_ms=p50 * n)
-    r["timestamp"] = "2026-12-13T%02d:%02d:00Z" % (n % 24, len(runtime))   # a file per build
+    r["timestamp"] = "2026-12-13T%02d:%02d:%02dZ" % (n % 24, len(runtime), threads or 0)  # a file per build
     return r
 
 
@@ -674,3 +674,22 @@ def test_the_index_records_the_runtime_and_threads(tmp_path):
     row, = results_page.index_rows(results_page.load(str(tmp_path)))
     assert (row["runtime"], row["threads"]) == ("MTL5 native SIMD", 12)
     assert "k: 'runtime'" in results_page.DATA_TABLE_JS and "k: 'threads'" in results_page.DATA_TABLE_JS
+
+
+def test_two_builds_of_one_kind_are_two_lines_and_one_legend_entry(tmp_path):
+    # SIMD on 2 and on 6 cores, and on another machine on 8: three lines, each named at its
+    # end, and one legend entry for the kind, not one per machine or per build.
+    J, M = "nvidia_jetson_orin_nano_8gb", "apple_mac_mini_m2"
+    for n in (64, 256, 1024):
+        for hw, threads in ((J, 2), (J, 6), (M, 8)):
+            _write(tmp_path, hw, "s1", _cpu_result(n, "MTL5 native SIMD", threads, 1.0 / threads, hw))
+            _write(tmp_path, hw, "s1", _cpu_result(n, "MTL5 generic", None, 4.0, hw))
+    text = _charts(results_page.load(str(tmp_path)))
+    cpu_chart = text[text.index("the CPU builds"):]
+    cpu_chart = cpu_chart[:cpu_chart.index("</svg>")]
+    for name in ("simd ×2", "simd ×6", "simd ×8"):
+        assert ">%s</text>" % name in cpu_chart
+    assert cpu_chart.count(">MTL5 SIMD, several cores</text>") == 1
+    assert cpu_chart.count(">MTL5 generic</text>") == 1
+    assert cpu_chart.count('class="line l3"') == 3     # no line joins the 2- and 6-core points
+
