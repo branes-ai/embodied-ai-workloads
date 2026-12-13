@@ -1,0 +1,74 @@
+{
+  "id": "eskf/nvidia_jetson_orin_nano_8gb/cuda/shared/f64/landmarks=256/2026-12-13T21:17:35Z",
+  "model_id": "eskf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      768
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 157,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "shared",
+    "parameters": {
+      "landmarks": 256
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 63.818954433121014,
+    "std_ms": 0.8960161762255541,
+    "min_ms": 62.102244,
+    "max_ms": 71.358061,
+    "p50_ms": 63.9548,
+    "p90_ms": 64.2841818,
+    "p95_ms": 64.3630948,
+    "p99_ms": 66.34877859999999
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 3.2194397792506146e-15,
+    "max_rel_error": 1.9057869403876335e-15,
+    "norm": "after 20 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 187471224.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0197,
+    "busy_s": 6.899199217766501,
+    "utilization": 0.6885634517766501,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/eskf/eaw-eskf --landmarks 256 --format f64 --space shared --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "4c82c652c27840541bd1ef28eea46823812366dc",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-13T21:17:35Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 157 updates in 10.019715 s; host CPU time 3.557 s over 6 cores; power: 501 samples of jetson (VDD_IN) over 10.020 s",
+  "power": {
+    "mean_watts": 6.048124039920123,
+    "peak_watts": 6.070272,
+    "idle_watts": 5.275640590818314,
+    "energy_per_inference_mj": 49.29969691060758,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
