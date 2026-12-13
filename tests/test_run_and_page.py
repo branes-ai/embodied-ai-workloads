@@ -394,7 +394,7 @@ def test_a_one_parameter_sweep_gets_a_line_chart_with_its_budget(tmp_path):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
     text = _charts(results_page.load(str(tmp_path)))
     assert "eskf, f64: latency against landmarks" in text
-    assert text.index("latency against landmarks") < text.index("## landmarks = 1")
+    assert text.index("latency against landmarks") < text.index("## landmarks = 8")
     assert 'class="budget"' in text and "200 Hz" in text
     assert text.count('class="s1 dot"') == 4
 
@@ -597,3 +597,23 @@ def test_a_hand_written_page_with_a_class_name_is_never_overwritten(tmp_path):
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
     assert (pages / "gemm.md").read_text() == "# My notes on gemm\n"
     assert not (pages / "README.md").exists()
+
+
+def test_a_swept_workload_gets_bar_charts_at_its_chosen_sizes_only(tmp_path):
+    for k in (1, 8, 32, 64, 256):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _sweep_result(k))
+    text = _charts(results_page.load(str(tmp_path)))
+    heads = [l for l in text.splitlines() if l.startswith("## landmarks")]
+    assert heads == ["## landmarks = 8", "## landmarks = 64", "## landmarks = 256"]
+    assert "Bar charts at landmarks = 8, 64 and 256" in text
+    assert text.count('class="s1 dot"') == 5   # the sweep still has every size
+
+
+def test_a_workload_without_chosen_sizes_keeps_every_bar_chart(tmp_path):
+    for n in (64, 256, 1024):
+        r = copy.deepcopy(RESULT)
+        r["conditions"]["parameters"] = {"n": n}
+        r["timestamp"] = "2026-12-12T18:00:%02dZ" % (n % 60)
+        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    text = _charts(results_page.load(str(tmp_path)))
+    assert text.count("\n## n = ") == 3 and "Bar charts at" not in text
