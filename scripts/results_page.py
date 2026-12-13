@@ -552,7 +552,7 @@ def orphans(pages_dir, files):
         if os.path.normcase(os.path.realpath(path)) in keep:
             continue
         with open(path, encoding="utf-8") as f:
-            if MARKER in f.read():
+            if f.read().rstrip().endswith(MARKER):   # the last line, not a quotation of it
                 out.append(path)
     return out
 

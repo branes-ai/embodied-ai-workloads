@@ -569,3 +569,12 @@ def test_outputs_that_resolve_to_one_file_are_refused(tmp_path):
     (pages / "data" / "README.md").symlink_to(pages / "README.md")
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 2
     assert not (pages / "README.md").exists()
+
+
+def test_a_page_that_only_quotes_the_marker_is_kept(tmp_path):
+    res, pages = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", RESULT)
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    (pages / "how.md").write_text("# How\n\n```\n" + results_page.MARKER + "\n```\n\nMore.\n")
+    assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
+    assert (pages / "how.md").exists()
