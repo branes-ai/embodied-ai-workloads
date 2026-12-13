@@ -189,6 +189,26 @@ def render_bars(workload, params, rows):
 # Loop budgets, for the sweep charts' reference line: (ms, label).
 BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop")}
 
+# For a swept workload, the sizes that get bar charts: the sweep chart covers the
+# rest, and the data page every number. A workload not listed gets them all.
+BAR_SIZES = {"eskf": (8, 64, 256), "gemm": (64, 256, 1024)}
+
+
+def _bar_groups(workload, groups):
+    """The parameter sets that get a bar chart, and a note on the ones left out."""
+    key, sizes = _sweep_param(groups), BAR_SIZES.get(workload)
+    every = _sorted_params(groups)
+    if not key or not sizes:
+        return every, ""
+    keep = [p for p in every if groups[p][0][1]["conditions"]["parameters"][key] in sizes]
+    if len(keep) == len(every):
+        return every, ""
+    shown = [str(groups[p][0][1]["conditions"]["parameters"][key]) for p in keep]
+    note = ("Bar charts at %s = %s; the sweep charts above cover every size, and the data page "
+            "every number.\n" % (key, ", ".join(shown[:-1]) + (" and " if len(shown) > 1 else "")
+                                  + shown[-1])) if shown else ""
+    return keep, note
+
 
 def _sweep_param(groups):
     """The workload's one swept parameter, if its parameter sets differ in one numeric key."""
@@ -296,7 +316,10 @@ def render_class(cls, results, data_link="data/README.md", overview_link="README
         if several:
             lines.append("## %s\n" % workload)
         lines += render_sweeps(workload, groups)
-        for params in _sorted_params(groups):
+        keep, note = _bar_groups(workload, groups)
+        if note:
+            lines.append(note)
+        for params in keep:
             lines.append("%s %s\n" % ("###" if several else "##", params))
             lines += render_bars(workload, params, groups[params])
     lines.append(MARKER + "\n")
