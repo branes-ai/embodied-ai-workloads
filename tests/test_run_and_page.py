@@ -995,3 +995,25 @@ def test_the_host_line_is_the_least_energy_build_over_the_sizes_both_have():
     builds = {"simd": [pt(1, 1.0), pt(2, 2.0)],
               "blas": [pt(1, 0.5), pt(2, 1.0), pt(512, 1000.0)]}   # blas: less at 1 and 2
     assert results_page._least_energy(builds) == "blas"
+
+
+def test_the_sweep_gate_and_the_no_chart_message_follow_the_newest_runs(tmp_path):
+    hw = "arduino_ventuno_q"
+    for n in (128, 256, 1024):                        # older readings at three sizes ...
+        _write(tmp_path, hw, "s1", _powered(_xue_result(n=n, hw=hw, units=8), 4.0))
+    for n in (256, 1024):                             # ... newer ones at or below idle at two
+        _write(tmp_path, hw, "s2", _powered(_xue_result(n=n, hw=hw, units=8), -0.1))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "energy of the CPU builds" not in energy   # one size left to draw: no sweep
+    assert "readings are neither at the nominal size" in energy
+
+
+def test_readings_at_or_below_idle_point_to_the_data_page(tmp_path):
+    hw = "arduino_ventuno_q"
+    _write(tmp_path, hw, "s1", _powered(_xue_result(n=512, hw=hw, units=8), 9.0))
+    _write(tmp_path, hw, "s2", _powered(_xue_result(n=512, hw=hw, units=8), -0.5))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "every reading is at or below idle" in energy   # the older 9 mJ is not shown
+    assert "the [data page](../data/README.md) lists them" in energy

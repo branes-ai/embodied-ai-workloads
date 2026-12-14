@@ -618,6 +618,20 @@ def _energy_bars(workload, groups):
     return lines
 
 
+def _selected(groups):
+    """The newest run of each configuration (format, machine, backend, CPU build, memory
+    space) and parameter set: what the charts and the tables show."""
+    best = {}
+    for g in groups.values():
+        for rel, r in g:
+            c = r["conditions"]
+            k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+                 c.get("memory_space") or "", _params(c))
+            if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
+                best[k] = r
+    return list(best.values())
+
+
 def _least_energy(builds):
     """The build of least energy: geometric mean over the sizes every build has (over each
     build's own sizes if they share none), so a build is not favoured by its sizes."""
@@ -633,24 +647,23 @@ def _energy_sweeps(workload, groups):
     a line per build), then the devices (a panel per machine and backend, a line per memory
     space, with the machine's CPU build of least energy over the sweep, by geometric mean, as
     its host line)."""
-    # The sizes are counted over the runs with a drawable reading, so a sweep has three.
-    charted = {p: g for p, g in ((p, [x for x in g if _charted(x[1])]) for p, g in groups.items()) if g}
-    key = _sweep_param(charted)
+    key = _sweep_param(groups)
     if not key:
         return []
+    # The newest run of each configuration and size, then only the drawable readings; a
+    # format's charts need three sizes among those.
     best = {}
-    for g in groups.values():
-        for rel, r in g:
+    for r in _selected(groups):
+        if _charted(r):
             c = r["conditions"]
-            k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
-                 c.get("memory_space") or "", c["parameters"][key])
-            if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
-                best[k] = r
-    best = {k: r for k, r in best.items() if _charted(r)}   # newest first, then drawable
+            best[(r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+                  c.get("memory_space") or "", c["parameters"][key])] = r
     note = "energy per update above idle, mJ, against %s (log scales)" % key
     order = list(CPU_KINDS)
     lines = []
     for fmt in sorted({k[0] for k in best}):
+        if len({k[5] for k in best if k[0] == fmt}) < 3:
+            continue
         cpu = defaultdict(lambda: defaultdict(list))
         device = defaultdict(lambda: defaultdict(list))
         kinds, names = {}, {}
@@ -710,11 +723,12 @@ def render_energy(cls, results, data_link="../data/README.md"):
         lines += body
         drawn = drawn or bool(body)
     if not drawn:
-        if any(_charted(r) for r in mine):
+        shown = [r for w in by for r in _selected(by[w])]    # each configuration's newest runs
+        if any(_charted(r) for r in shown):
             why = "the readings are neither at the nominal size nor over three sizes or more."
-        elif any(_energy(r) is not None for r in mine):
+        elif any(_energy(r) is not None for r in shown):
             why = ("every reading is at or below idle (0 mJ or less), which a log axis cannot "
-                   "draw; the summary's table lists them.")
+                   "draw; the [data page](%s) lists them." % data_link)
         else:
             why = "no result of this class has an energy reading."
         lines += ["No energy chart yet: " + why, ""]
