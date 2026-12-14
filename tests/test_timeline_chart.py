@@ -12,10 +12,18 @@ def chart():
         axis_max=100, tick=20)
 
 
-def test_segments_span_the_transaction_in_order():
+def test_segments_are_placed_on_the_time_axis():
     svg = chart()
+    scale = (charts.WIDTH - charts.TL_LABEL_W - charts.TL_RIGHT) / 100
     starts = [float(x) for x in re.findall(r'<rect class="bar s\d" x="([0-9.]+)"', svg)]
-    assert starts == sorted(starts) and starts[0] == charts.TL_LABEL_W
+    assert starts == [round(charts.TL_LABEL_W + t * scale, 1) for t in (0.0, 2.0)]
+    # the last segment starts at 97 µs and ends at 98.5, where the total is written
+    last = re.search(r'<path class="bar s3" d="M([0-9.]+) [0-9.]+h([0-9.]+)a([0-9.]+)', svg)
+    x, run, r = (float(v) for v in last.groups())
+    assert abs(x - (charts.TL_LABEL_W + 97 * scale)) < 0.06
+    assert abs(x + run + r - (charts.TL_LABEL_W + 98.5 * scale)) < 0.06
+    total = float(re.search(r'<text class="total" x="([0-9.]+)"', svg).group(1))
+    assert abs(total - (charts.TL_LABEL_W + 98.5 * scale + 6)) < 0.06
     # one segment per phase, each in its phase's fixed slot, the last with a rounded end
     assert re.findall(r'class="bar (s\d)"', svg) == ["s1", "s2", "s3"]
     assert svg.count("<path class=\"bar s3\"") == 1
