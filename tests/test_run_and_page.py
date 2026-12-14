@@ -942,3 +942,34 @@ def test_the_energy_page_charts_energy_with_the_monitors_scope(tmp_path):
     assert "some_new_board: no power monitor was read there" in energy
     row = next(l for l in summary.splitlines() if l.startswith("| i7-12700K"))
     assert "| 3.5 |" in row                                # the summary table's energy column
+
+
+def _powered(r, mj, idle_subtracted=True):
+    r["power"] = {"mean_watts": 5.0, "peak_watts": 6.0, "idle_watts": 5.0 if idle_subtracted else None,
+                  "energy_per_inference_mj": mj, "source": "ina232", "scope": "board",
+                  "rail": None, "idle_subtracted": idle_subtracted}
+    return r
+
+
+def test_a_reading_at_or_below_idle_is_a_reading_and_one_without_idle_is_not_above_idle(tmp_path):
+    _write(tmp_path, "arduino_ventuno_q", "s1", _powered(_xue_result(hw="arduino_ventuno_q", units=8), -0.25))
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _powered(_xue_result(), 7.0, idle_subtracted=False))
+    results = results_page.load(str(tmp_path))
+    pages = results_page.render_class(results_page.classes(results)[0], results)
+    energy, summary = pages["energy.md"], pages["README.md"]
+    assert "no power monitor was read" not in energy and "every machine has one" in energy
+    ventuno = next(l for l in summary.splitlines() if l.startswith("| Ventuno Q"))
+    i7 = next(l for l in summary.splitlines() if l.startswith("| i7-12700K"))
+    assert "| -0.25 |" in ventuno                  # in the table, though no log axis can draw it
+    assert "| 7 |" not in i7 and i7.count("| — |") >= 1   # not idle-subtracted: not "above idle"
+    # Readings exist, but at one size and none drawable: the page says why there is no chart.
+    assert "the readings are neither at the nominal size" not in energy
+    assert "No energy chart yet: no result of this class has an energy reading." in energy
+
+
+def test_the_energy_page_says_why_readings_give_no_chart(tmp_path):
+    _write(tmp_path, "arduino_ventuno_q", "s1",
+           _powered(_xue_result(n=128, hw="arduino_ventuno_q", units=8), 2.0))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "No energy chart yet: the readings are neither at the nominal size" in energy

@@ -340,9 +340,17 @@ def _fmt_pct(v):
 
 
 def _energy(r):
-    """Energy per update above idle, mJ, or None where no monitor was read."""
-    v = (r.get("power") or {}).get("energy_per_inference_mj")
-    return v if isinstance(v, (int, float)) and v > 0 else None
+    """Energy per update above idle, mJ, whatever its sign (a run that drew no more than
+    idle reads 0 or less), or None where no monitor was read or no idle was subtracted."""
+    p = r.get("power") or {}
+    v = p.get("energy_per_inference_mj")
+    return v if isinstance(v, (int, float)) and p.get("idle_subtracted") else None
+
+
+def _charted(r):
+    """_energy where a log axis can draw it (above 0), else None."""
+    v = _energy(r)
+    return v if v is not None and v > 0 else None
 
 
 def _fmt_mj(v):
@@ -589,7 +597,7 @@ def _energy_bars(workload, groups):
     """Energy per update of every run at the nominal size, a chart per format."""
     key, nominal = NOMINAL.get(workload, (None, None))
     rows = [(rel, r) for g in groups.values() for rel, r in g
-            if key and r["conditions"]["parameters"].get(key) == nominal and _energy(r)]
+            if key and r["conditions"]["parameters"].get(key) == nominal and _charted(r)]
     lines = []
     newest = _newest(rows)
     for fmt in sorted({r["variant"] for r in newest}):
@@ -599,7 +607,7 @@ def _energy_bars(workload, groups):
                 continue
             m, label = _scoped(r), _run_label(r)
             tip = "%s · %s, %s %s = %s (%s)" % (m, label, workload, key, nominal, fmt)
-            bars.append((m, label, tip, {"energy_mj": _energy(r)}))
+            bars.append((m, label, tip, {"energy_mj": _charted(r)}))
         svg = charts.latency_chart("%s, %s = %s, %s: energy per update" % (workload, key, nominal, fmt),
                                    bars, series=(("energy", "energy_mj"),), unit="mJ",
                                    caption="mJ above idle (log scale: each gridline is 10×)")
@@ -611,14 +619,15 @@ def _energy_bars(workload, groups):
 def _energy_sweeps(workload, groups):
     """Energy against the swept parameter, per format: the CPU builds (a panel per machine,
     a line per build), then the devices (a panel per machine and backend, a line per memory
-    space, with the machine's least-energy CPU build as its host line)."""
+    space, with the machine's CPU build of least energy over the sweep, by geometric mean, as
+    its host line)."""
     key = _sweep_param(groups)
     if not key:
         return []
     best = {}
     for g in groups.values():
         for rel, r in g:
-            if not _energy(r):
+            if not _charted(r):
                 continue
             c = r["conditions"]
             k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
@@ -638,8 +647,8 @@ def _energy_sweeps(workload, groups):
             names[hw] = _scoped(r)
             where = "%s %s" % (backend, config) if config else backend
             tip = "%s · %s · %s, %s = %g (%s): %s mJ" % (names[hw], where, space, key, xv, fmt,
-                                                         _fmt_mj(_energy(r)))
-            point = (xv, {"energy_mj": _energy(r)}, tip)
+                                                         _fmt_mj(_charted(r)))
+            point = (xv, {"energy_mj": _charted(r)}, tip)
             if backend == "cpu":
                 cpu[hw][config].append(point)
                 kinds[config] = cpu_build(r["conditions"])[0]
@@ -660,8 +669,8 @@ def _energy_sweeps(workload, groups):
             host = {"host": cpu[hw][least]} if least else {}
             panels.append((names[hw], b + (", host %s" % least if least else ""),
                            dict(host, **device[(hw, b)])))
-        svg = charts.sweep_chart("%s, %s: energy of the devices against the CPU build that uses "
-                                 "the least, against %s" % (workload, fmt, key), key, panels,
+        svg = charts.sweep_chart("%s, %s: energy of the devices, and of the CPU build that uses "
+                                 "the least over the sweep, against %s" % (workload, fmt, key), key, panels,
                                  value="energy_mj", note=note) if panels else ""
         if svg:
             lines += [svg, ""]
@@ -672,7 +681,7 @@ def render_energy(cls, results, data_link="../data/README.md"):
     """A class's energy per update: at the nominal size, then across the sizes."""
     by = _by_workload(cls, results)
     mine = [r for _, r in results if r["model_id"] in cls["workloads"]]
-    have = {r["hardware_id"] for r in mine if _energy(r)}
+    have = {r["hardware_id"] for r in mine if (r.get("power") or {}).get("source")}
     missing = sorted({MACHINES.get(r["hardware_id"], r["hardware_id"]) for r in mine
                       if r["hardware_id"] not in have})
     lines = [ENERGY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
@@ -689,7 +698,9 @@ def render_energy(cls, results, data_link="../data/README.md"):
         lines += body
         drawn = drawn or bool(body)
     if not drawn:
-        lines += ["No result of this class has an energy reading yet.", ""]
+        lines += ["No energy chart yet: %s" % (
+            "the readings are neither at the nominal size nor over three sizes or more."
+            if any(_charted(r) for r in mine) else "no result of this class has an energy reading."), ""]
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
