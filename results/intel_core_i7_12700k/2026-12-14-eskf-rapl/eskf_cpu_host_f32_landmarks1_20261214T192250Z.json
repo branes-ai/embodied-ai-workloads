@@ -1,0 +1,75 @@
+{
+  "id": "eskf/intel_core_i7_12700k/cpu/host/f32/landmarks=1/2026-12-14T19:22:50Z",
+  "model_id": "eskf",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      3
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 2721480,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 1
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.003641833504192228,
+    "std_ms": 0.0003483870313398965,
+    "min_ms": 0.003395,
+    "max_ms": 0.113354,
+    "p50_ms": 0.00354,
+    "p90_ms": 0.003967,
+    "p95_ms": 0.004038,
+    "p99_ms": 0.004244
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0002264406587404455,
+    "max_rel_error": 0.00018558390989123952,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 31689,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.000002638,
+    "busy_s": 9.999184,
+    "utilization": 0.08332651135179964,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/gcc/workloads/eskf/eaw-eskf --landmarks 1 --format f32 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "164756ad9e2a81c8ad409ef02dca79b1ea3af996",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-14T19:22:50Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2721480 updates in 10.000003 s; power: 500 samples of rapl (package-0) over 10.000 s",
+  "power": {
+    "mean_watts": 39.256004853707125,
+    "peak_watts": 43.880138175738246,
+    "idle_watts": 4.262871018589837,
+    "energy_per_inference_mj": 0.12858126400016642,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
