@@ -415,7 +415,7 @@ def sweep_chart(title, param, panels, budget=None, series=None, value="p50_ms", 
 TL_LABEL_W = 176     # the row-label column
 TL_RIGHT = 70        # room for the total at a bar's end
 TL_BAR = 16          # a transaction's bar
-TL_THIN = 8          # a single-phase comparison row (one op inside a chain)
+TL_THIN = 8          # a row whose segments carry no labels (one op inside a chain)
 TL_LANE = 14         # one label lane above a bar
 TL_ROW_PAD = 10
 TL_GROUP_GAP = 14
@@ -454,7 +454,7 @@ def timeline_chart(title, phases, groups, axis_max, tick):
             out_rows.append('<text class="machine" x="0" y="%.1f">%s</text>' % (y + 11, escape(g)))
             y += 20
         for label, segs, note in rows:
-            thin = len(segs) == 1 and segs[0][2] is None
+            thin = all(seg_label is None for _, _, seg_label in segs)
             h = TL_THIN if thin else TL_BAR
             # The label lanes: each label starts at its segment, in the lowest lane
             # where it clears the label before it.

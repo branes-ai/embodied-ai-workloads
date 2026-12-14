@@ -28,14 +28,15 @@ END = "<!-- END dispatch-latency findings -->"
 
 # One GPU operation the host waits for. Round trip = the "round trip" row; GPU =
 # the "one dispatch on the device clock" row; record (Vulkan) = round trip minus
-# the "pre-recorded" round trip; submit and wait = the rest. Chain = the
-# "chained: per dispatch, host clock" row.
+# the "pre-recorded" round trip; submit and wait = the rest. One op inside a
+# chain: the "chained" rows, per dispatch: on the device clock (the GPU's part),
+# and on the host clock (the whole, the driver's share spread over the chain).
 GPU = [
-    # label, record, submit and wait, on the GPU, one op inside a chain
-    ("Jetson Orin Nano, CUDA", None, 30.72 - 13.06, 13.06, 4.87),
-    ("Ventuno Q, Vulkan (Mesa Turnip)", 98.39 - 96.41, 96.41 - 1.56, 1.56, 0.75),
-    ("IQ-8275 EVK, Vulkan (Qualcomm driver)", 107.81 - 74.58, 74.58 - 2.92, 2.92, 3.01),
-    ("Mac mini M2, Metal", None, 149.29 - 4.00, 4.00, 1.09),
+    # label, record, submit and wait, on the GPU; in a chain: device clock, host clock
+    ("Jetson Orin Nano, CUDA", None, 30.72 - 13.06, 13.06, 4.84, 4.87),
+    ("Ventuno Q, Vulkan (Mesa Turnip)", 98.39 - 96.41, 96.41 - 1.56, 1.56, 0.64, 0.75),
+    ("IQ-8275 EVK, Vulkan (Qualcomm driver)", 107.81 - 74.58, 74.58 - 2.92, 2.92, 1.01, 3.01),
+    ("Mac mini M2, Metal", None, 149.29 - 4.00, 4.00, 0.81, 1.09),
 ]
 
 # Core ML on the M2, from dispatch-coreml's least-squares fits over the models
@@ -55,7 +56,7 @@ HEXAGON = [
 
 def gpu_chart():
     groups = []
-    for label, rec, wait, dev, chain in GPU:
+    for label, rec, wait, dev, chain_dev, chain_host in GPU:
         segs = []
         if rec is not None:
             segs.append(("rec", rec, "record"))
@@ -63,7 +64,8 @@ def gpu_chart():
         segs.append(("dev", dev, "GPU"))
         groups.append((label, [
             ("one op, host waits", segs, None),
-            ("one op inside a chain", [("dev", chain, None)], None),
+            ("one op inside a chain", [("dev", chain_dev, None), ("wait", chain_host - chain_dev, None)],
+             "(GPU %s)" % chain_dev),
         ]))
     return timeline_chart(
         "One GPU operation (add 1 to a word): the host waits for it, or it runs in a chain",
@@ -109,7 +111,9 @@ def section():
         "driver: submitting the work, scheduling it on the GPU, signalling that it finished, and waking "
         "the host thread that waits. Recording the command (blue) costs 2 µs under Mesa's Vulkan driver "
         "and 33 µs under Qualcomm's. The second bar is the same operation as one link of a chain of 1000 "
-        "submitted at once: 0.75 to 4.9 µs, because the driver's cost is paid once for the whole chain. "
+        "submitted at once: 0.75 to 4.9 µs on the host's clock, because the driver's cost is paid once for "
+        "the whole chain; of that, the GPU's own time is 0.64 to 4.8 µs (aqua), and the driver's share "
+        "spread over the chain the rest (orange). "
         "The Jetson has the shortest round trip, but the slowest chain, bound by how fast its CPU cores "
         "issue launches. A workload made of small dependent operations, each one waited for, runs at the "
         "speed of the orange segment, whatever the GPU's peak.",
