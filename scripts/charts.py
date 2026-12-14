@@ -433,14 +433,18 @@ def _us(v):
     return "%.0f" % v if v >= 100 else ("%.3g" % v)
 
 
-def timeline_chart(title, phases, groups, axis_max, tick):
+def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative duration, µs"):
     """A phase timeline chart.
 
     phases: [(key, legend name, slot)]: slot 1 to 3 of the palette, fixed per
     phase so that a phase keeps its color from chart to chart.
     groups: [(group name or None, [row])]; a row is (label, [(phase key,
     microseconds, segment label)], note) where the note, if any, follows the
-    total. axis_max and tick: the time axis in microseconds.
+    total. axis_max and tick: the time axis in microseconds. The segments are a
+    transaction's phases in the order they start, each as long as it lasts; a
+    phase measured as one sum of work before and after another (a driver's
+    submit and its wake-up) is one segment, so the axis is cumulative duration,
+    not a measured clock, unless axis_label says otherwise.
     """
     slot = {k: "s%d" % n for k, _, n in phases}
     name = {k: v for k, v, _ in phases}
@@ -522,8 +526,8 @@ def timeline_chart(title, phases, groups, axis_max, tick):
         t += tick
     out.append('<line class="axis" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/>'
                % (plot_x, plot_x + plot_w, axis_y, axis_y))
-    out.append('<text x="%.1f" y="%.1f" text-anchor="middle">time from the start, µs</text>'
-               % (plot_x + plot_w / 2, axis_y + 29))
+    out.append('<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>'
+               % (plot_x + plot_w / 2, axis_y + 29, escape(axis_label)))
     out.extend(out_rows)
     out.append("</svg>")
     return "".join(out)
