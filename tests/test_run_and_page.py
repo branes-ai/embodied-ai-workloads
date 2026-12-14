@@ -3,6 +3,7 @@
 import copy
 import json
 import os
+import re
 import sys
 import time
 
@@ -484,14 +485,15 @@ def test_the_pages_link_to_each_other_where_they_are_written(tmp_path):
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
     overview, data = (pages / "README.md").read_text(), (pages / "data" / "README.md").read_text()
-    summary, xue, latency = ((pages / "gemm" / n).read_text() for n in results_page.CLASS_PAGES)
+    summary, xue, latency, energy = ((pages / "gemm" / n).read_text() for n in results_page.CLASS_PAGES)
     assert "](gemm/README.md)" in overview and "](data/README.md)" in overview
     assert "](../README.md)" in summary and "](../data/README.md)" in summary
-    assert "](xue.md)" in summary and "](latency.md)" in summary
+    assert "](xue.md)" in summary and "](latency.md)" in summary and "](energy.md)" in summary
     # The site's routes: the summary is the folder's index, the others a folder below it.
     assert '<a href="../data/?workload=gemm">' in summary
     assert '<a href="../../data/?workload=gemm">' in latency
-    assert "](README.md)" in xue and "](README.md)" in latency
+    assert "](README.md)" in xue and "](README.md)" in latency and "](README.md)" in energy
+    assert '<a href="../../data/?workload=gemm">' in energy
     assert "](../README.md)" in data
 
 
@@ -783,10 +785,12 @@ def test_the_summary_reports_xue_at_the_nominal_size_only(tmp_path):
     summary = pages["README.md"]
     assert "### f32, n = 512" in summary and "n = 256" not in summary and "n = 1024" not in summary
     rows = [l for l in summary.splitlines() if l.startswith("| i7-12700K") or l.startswith("| some_new_board")]
-    xue_rows = [l for l in rows if "GFLOP" not in l and l.count("|") == 8]
+    xue_rows = [l for l in rows if "GFLOP" not in l and l.count("|") == 9]
     assert len(xue_rows) == 2                      # one row per run at n = 512, not three sizes
     new = next(l for l in xue_rows if "some_new_board" in l)
-    assert "| 90% | — | — |" in new                 # U, no E, no peak
+    assert "| 90% | — | — | — |" in new             # U; no E, no energy, no peak
+    # X, U and E in one chart per kind of server: the CPU builds, then the devices.
+    assert "X, U and E of the CPU builds" in summary and "X, U and E of the devices" in summary
     assert "## Peak throughput" in summary and "not in the table" in summary
     assert "](xue.md)" in summary and "](latency.md)" in summary
 
@@ -798,14 +802,27 @@ def test_the_summary_says_so_when_no_result_records_its_utilization(tmp_path):
     assert "No result at n = 512 records its utilization" in summary
 
 
-def test_the_xue_page_draws_u_and_e_on_a_linear_percentage_axis(tmp_path):
+def test_the_xue_page_draws_x_u_and_e_on_two_log_axes_with_one_grid(tmp_path):
     for n in (256, 512, 1024):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=n, busy=12.0 * n / 1024))
     results = results_page.load(str(tmp_path))
     xue = results_page.render_class(results_page.classes(results)[0], results)["xue.md"]
-    assert "efficiency E of the CPU, against n" in xue and "utilization U of the CPU" in xue
-    assert ">100%<" in xue and ">0%<" in xue and "(log scales)" not in xue
+    assert "X, U and E of the CPU builds, against n" in xue
+    assert ">i7-12700K · generic</text>" in xue        # a panel per machine and build
+    assert ">GFLOP/s</text>" in xue and ">U, E</text>" in xue and ">100%</text>" in xue
     assert "U 25%" in xue or "U 25.0%" in xue      # 3 / 12 cores busy at n = 256
+    for cls in ('class="line l1"', 'class="line l2 xu"', 'class="line l3 xe"'):
+        assert cls in xue                          # X solid; U and E dashed, on the right axis
+
+
+def test_the_two_axes_span_as_many_decades_and_a_tiny_efficiency_stays_on_the_chart():
+    # X over 2 decades, E down to 2e-6: the X axis is padded to the percentages' 6 decades.
+    x_lo, p_lo, decades = charts._dual_axes([0.5, 20.0], [2e-6, 0.9])
+    assert decades == 6 and p_lo == pytest.approx(1e-6) and x_lo == pytest.approx(1e-4)
+    svg = charts.xue_sweep_chart("t", "k", [("m · b", [(1, 0.5, 0.9, 2e-6, "a"), (2, 20.0, 0.5, 3e-6, "b")])])
+    ys = [float(y) for y in re.findall(r'class="s3 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
+    bottom = charts.XP_TOP + max(charts.XPANEL_H - charts.XP_TOP - charts.XP_BOTTOM, 24 * decades)
+    assert len(ys) == 2 and all(charts.XP_TOP <= y <= bottom for y in ys) and ys[1] < ys[0]
 
 
 def test_the_index_carries_the_xue_columns(tmp_path):
@@ -903,3 +920,100 @@ def test_a_run_just_above_a_measured_peak_warns_but_publishes(tmp_path, capsys):
            _xue_result(hw="apple_mac_mini_m2", server="matrix", units=2, busy=1.0,
                        updates=round(1.06 * 1758.2e9 / (2.0 * 512 ** 3))))
     assert results_page.main(["--results", str(tmp_path), "--pages-dir", str(pages)]) == 1
+
+
+def test_the_energy_page_charts_energy_with_the_monitors_scope(tmp_path):
+    for n in (256, 512, 1024):
+        r = _xue_result(n=n)
+        r["power"] = {"mean_watts": 40.0, "peak_watts": 50.0, "idle_watts": 4.0,
+                      "energy_per_inference_mj": 3.5 * n / 512, "source": "rapl", "scope": "package",
+                      "rail": None, "idle_subtracted": True}
+        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+        _write(tmp_path, "some_new_board", "s1",
+               _xue_result(n=n, hw="some_new_board", server="gpu", units=1, backend="vulkan",
+                           space="device", busy=0.9))
+    results = results_page.load(str(tmp_path))
+    pages = results_page.render_class(results_page.classes(results)[0], results)
+    energy, summary = pages["energy.md"], pages["README.md"]
+    assert "gemm, n = 512, f32: energy per update" in energy
+    assert "energy of the CPU builds, against n" in energy
+    assert ">i7-12700K (package)</text>" in energy        # the monitor's scope, in the panel
+    assert "energy 3.5 mJ" in energy                       # the nominal bar's tooltip
+    assert "some_new_board: no power monitor was read there" in energy
+    row = next(l for l in summary.splitlines() if l.startswith("| i7-12700K"))
+    assert "| 3.5 |" in row                                # the summary table's energy column
+
+
+def _powered(r, mj, idle_subtracted=True):
+    r["power"] = {"mean_watts": 5.0, "peak_watts": 6.0, "idle_watts": 5.0 if idle_subtracted else None,
+                  "energy_per_inference_mj": mj, "source": "ina232", "scope": "board",
+                  "rail": None, "idle_subtracted": idle_subtracted}
+    return r
+
+
+def test_a_reading_at_or_below_idle_is_a_reading_and_one_without_idle_is_not_above_idle(tmp_path):
+    _write(tmp_path, "arduino_ventuno_q", "s1", _powered(_xue_result(hw="arduino_ventuno_q", units=8), -0.25))
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _powered(_xue_result(), 7.0, idle_subtracted=False))
+    results = results_page.load(str(tmp_path))
+    pages = results_page.render_class(results_page.classes(results)[0], results)
+    energy, summary = pages["energy.md"], pages["README.md"]
+    assert "no power monitor was read" not in energy and "every machine has one" in energy
+    ventuno = next(l for l in summary.splitlines() if l.startswith("| Ventuno Q"))
+    i7 = next(l for l in summary.splitlines() if l.startswith("| i7-12700K"))
+    assert "| -0.25 |" in ventuno                  # in the table, though no log axis can draw it
+    assert "| 7 |" not in i7 and i7.count("| — |") >= 1   # not idle-subtracted: not "above idle"
+    # Readings exist, but at one size and none drawable: the page says why there is no chart.
+    assert "the readings are neither at the nominal size" not in energy
+    assert "No energy chart yet: every reading is at or below idle" in energy
+
+
+def test_the_energy_page_says_why_readings_give_no_chart(tmp_path):
+    _write(tmp_path, "arduino_ventuno_q", "s1",
+           _powered(_xue_result(n=128, hw="arduino_ventuno_q", units=8), 2.0))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "No energy chart yet: the readings are neither at the nominal size" in energy
+
+
+def test_the_energy_charts_use_the_newest_run_and_count_sizes_over_drawable_readings(tmp_path):
+    hw = "arduino_ventuno_q"
+    old = _powered(_xue_result(hw=hw, units=8), 9.0)
+    new = _powered(_xue_result(hw=hw, units=8), -0.5)
+    new["timestamp"] = "2026-12-14T00:00:00Z"
+    _write(tmp_path, hw, "s1", old)
+    _write(tmp_path, hw, "s2", new)                   # the newest run at n = 512 reads below idle
+    for n in (256, 1024):                             # other sizes, without a reading
+        _write(tmp_path, hw, "s1", _xue_result(n=n, hw=hw, units=8))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "energy 9 mJ" not in energy                # no stale bar from the older run
+    assert "energy of the CPU builds" not in energy   # one size with a reading: no sweep
+
+
+def test_the_host_line_is_the_least_energy_build_over_the_sizes_both_have():
+    pt = lambda k, mj: (k, {"energy_mj": mj}, "")
+    builds = {"simd": [pt(1, 1.0), pt(2, 2.0)],
+              "blas": [pt(1, 0.5), pt(2, 1.0), pt(512, 1000.0)]}   # blas: less at 1 and 2
+    assert results_page._least_energy(builds) == "blas"
+
+
+def test_the_sweep_gate_and_the_no_chart_message_follow_the_newest_runs(tmp_path):
+    hw = "arduino_ventuno_q"
+    for n in (128, 256, 1024):                        # older readings at three sizes ...
+        _write(tmp_path, hw, "s1", _powered(_xue_result(n=n, hw=hw, units=8), 4.0))
+    for n in (256, 1024):                             # ... newer ones at or below idle at two
+        _write(tmp_path, hw, "s2", _powered(_xue_result(n=n, hw=hw, units=8), -0.1))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "energy of the CPU builds" not in energy   # one size left to draw: no sweep
+    assert "readings are neither at the nominal size" in energy
+
+
+def test_readings_at_or_below_idle_point_to_the_data_page(tmp_path):
+    hw = "arduino_ventuno_q"
+    _write(tmp_path, hw, "s1", _powered(_xue_result(n=512, hw=hw, units=8), 9.0))
+    _write(tmp_path, hw, "s2", _powered(_xue_result(n=512, hw=hw, units=8), -0.5))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "every reading is at or below idle" in energy   # the older 9 mJ is not shown
+    assert "the [data page](../data/README.md) lists them" in energy
