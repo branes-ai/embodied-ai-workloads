@@ -38,3 +38,11 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
   `matrix` results.
 - The results method text notes that powermetrics' GPU residency reads near 100%
   for small, host-synchronized dispatches, which do little work (#32).
+- The micro-benchmarks page shows each dispatch-latency finding as a phase-timeline
+  chart followed by its explanation, instead of a list of dense bullets (#35).
+  Each bar is one transaction, its phases as colored segments labelled with their
+  durations: a GPU op's recording, driver and GPU time, and the same op inside a
+  chain; Core ML's per-prediction overhead and adds, CPU against Neural Engine; a
+  Hexagon invocation and its chain. `timeline_chart` in `scripts/charts.py` draws
+  them, `scripts/micro_benchmarks_page.py` generates the section from the measured
+  values, and CI checks that it is current.
