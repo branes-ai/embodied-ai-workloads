@@ -101,7 +101,7 @@ def test_the_results_page_has_charts_and_no_tables(tmp_path):
     text = pages["latency.md"]
     assert "<svg" in text and "](../data/README.md)" in text
     overview = results_page.render_overview(results)
-    for page in (text, pages["xue.md"], overview):   # tables only on the summary and data pages
+    for page in (text, pages["energy.md"], overview):   # tables only on the summary and data pages
         assert not any(line.startswith("|") for line in page.splitlines())
 
 
@@ -485,14 +485,14 @@ def test_the_pages_link_to_each_other_where_they_are_written(tmp_path):
     _write(res, "intel_core_i7_12700k", "s1", RESULT)
     assert results_page.main(["--results", str(res), "--pages-dir", str(pages)]) == 0
     overview, data = (pages / "README.md").read_text(), (pages / "data" / "README.md").read_text()
-    summary, xue, latency, energy = ((pages / "gemm" / n).read_text() for n in results_page.CLASS_PAGES)
+    summary, latency, energy = ((pages / "gemm" / n).read_text() for n in results_page.CLASS_PAGES)
     assert "](gemm/README.md)" in overview and "](data/README.md)" in overview
     assert "](../README.md)" in summary and "](../data/README.md)" in summary
-    assert "](xue.md)" in summary and "](latency.md)" in summary and "](energy.md)" in summary
+    assert "](latency.md)" in summary and "](energy.md)" in summary and "xue.md" not in summary
     # The site's routes: the summary is the folder's index, the others a folder below it.
     assert '<a href="../data/?workload=gemm">' in summary
     assert '<a href="../../data/?workload=gemm">' in latency
-    assert "](README.md)" in xue and "](README.md)" in latency and "](README.md)" in energy
+    assert "](README.md)" in latency and "](README.md)" in energy
     assert '<a href="../../data/?workload=gemm">' in energy
     assert "](../README.md)" in data
 
@@ -783,48 +783,52 @@ def test_the_summary_reports_xue_at_the_nominal_size_only(tmp_path):
     results = results_page.load(str(tmp_path))
     pages = results_page.render_class(results_page.classes(results)[0], results)
     summary = pages["README.md"]
-    assert "### f32, n = 512" in summary and "n = 256" not in summary and "n = 1024" not in summary
+    assert "### f32" in summary and "At the nominal size, n = 512:" in summary
     rows = [l for l in summary.splitlines() if l.startswith("| i7-12700K") or l.startswith("| some_new_board")]
     xue_rows = [l for l in rows if "GFLOP" not in l and l.count("|") == 9]
     assert len(xue_rows) == 2                      # one row per run at n = 512, not three sizes
     new = next(l for l in xue_rows if "some_new_board" in l)
     assert "| 90% | — | — | — |" in new             # U; no E, no energy, no peak
-    # X, U and E in one chart per kind of server: the CPU builds, then the devices.
-    assert "X, U and E of the CPU builds" in summary and "X, U and E of the devices" in summary
+    # The sweeps, a chart per kind of server: the CPU builds, then the devices.
+    assert "X, U and E of the CPU builds, against n" in summary
+    assert "X, U and E of the devices, against n" in summary
     assert "## Peak throughput" in summary and "not in the table" in summary
-    assert "](xue.md)" in summary and "](latency.md)" in summary
+    assert "](latency.md)" in summary
 
 
 def test_the_summary_says_so_when_no_result_records_its_utilization(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "s1", RESULT)
     results = results_page.load(str(tmp_path))
     summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
-    assert "No result at n = 512 records its utilization" in summary
+    assert "No result records its utilization yet" in summary
 
 
-def test_the_xue_page_draws_x_u_and_e_on_two_log_axes_with_one_grid(tmp_path):
+def test_the_summary_sweeps_x_on_a_log_axis_and_u_and_e_on_a_linear_one(tmp_path):
     for n in (256, 512, 1024):
         _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=n, busy=12.0 * n / 1024))
     results = results_page.load(str(tmp_path))
-    xue = results_page.render_class(results_page.classes(results)[0], results)["xue.md"]
-    assert "X, U and E of the CPU builds, against n" in xue
-    assert ">i7-12700K · generic</text>" in xue        # a panel per machine and build
-    assert ">GFLOP/s</text>" in xue and ">U, E</text>" in xue and ">100%</text>" in xue
-    assert "U 25%" in xue or "U 25.0%" in xue      # 3 / 12 cores busy at n = 256
+    summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
+    assert "X, U and E of the CPU builds, against n" in summary
+    assert ">i7-12700K · generic</text>" in summary    # a panel per machine and build
+    assert ">GFLOP/s</text>" in summary and ">U, E</text>" in summary
+    for tick in (">0%<", ">25%<", ">50%<", ">75%<", ">100%<"):   # the right axis: linear quarters
+        assert tick in summary
+    assert "1%<" not in summary.replace(">100%<", "")           # no log percentage ticks
+    assert 'class="nominal"' in summary                         # the nominal size, n = 512
+    assert "U 25%" in summary or "U 25.0%" in summary          # 3 / 12 cores busy at n = 256
     for cls in ('class="line l1"', 'class="line l2 xu"', 'class="line l3 xe"'):
-        assert cls in xue                          # X solid; U and E dashed, on the right axis
+        assert cls in summary                      # X solid; U and E dashed, on the right axis
 
 
-def test_the_two_axes_span_as_many_decades_and_a_tiny_efficiency_stays_on_the_chart():
-    # X over 2 decades, E down to 2e-6: the X axis is padded to the percentages' 6 decades.
-    x_lo, p_lo, decades = charts._dual_axes([0.5, 20.0], [2e-6, 0.9])
-    assert decades == 6 and p_lo == pytest.approx(1e-6) and x_lo == pytest.approx(1e-4)
-    svg = charts.xue_sweep_chart("t", "k", [("m · b", [(1, 0.5, 0.9, 2e-6, "a"), (2, 20.0, 0.5, 3e-6, "b")])])
-    ys = [float(y) for y in re.findall(r'class="s3 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
-    bottom = charts.XP_TOP + max(charts.XPANEL_H - charts.XP_TOP - charts.XP_BOTTOM, 24 * decades)
-    assert len(ys) == 2 and all(charts.XP_TOP <= y <= bottom for y in ys) and ys[1] < ys[0]
-
-
+def test_u_and_e_sit_on_the_linear_axis_and_x_on_the_log_one():
+    svg = charts.xue_sweep_chart("t", "k", [("m · b", [(1, 0.1, 0.5, 0.0, "a"), (2, 10.0, 1.0, 0.25, "b")])])
+    top, h = charts.XP_TOP, charts.XPANEL_H - charts.XP_TOP - charts.XP_BOTTOM
+    u = [float(y) for y in re.findall(r'class="s2 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
+    e = [float(y) for y in re.findall(r'class="s3 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
+    x = [float(y) for y in re.findall(r'class="s1 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
+    assert u == pytest.approx([top + h / 2, top])           # 50%, 100%
+    assert e == pytest.approx([top + h, top + 3 * h / 4])   # 0%, 25%
+    assert x[0] - x[1] == pytest.approx(h / 2)              # 0.1 to 10: 2 of the axis' 4 decades (0.01 .. 100)
 def test_the_index_carries_the_xue_columns(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(busy=6.0))
     row, = results_page.index_rows(results_page.load(str(tmp_path)))
@@ -1017,3 +1021,23 @@ def test_readings_at_or_below_idle_point_to_the_data_page(tmp_path):
     energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
     assert "every reading is at or below idle" in energy   # the older 9 mJ is not shown
     assert "the [data page](../data/README.md) lists them" in energy
+
+
+def test_the_summary_says_why_utilization_at_one_other_size_makes_no_chart(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=128))
+    results = results_page.load(str(tmp_path))
+    summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
+    assert "neither at the nominal size (n = 512) nor over three sizes" in summary
+    assert "No result records its utilization" not in summary
+
+
+def test_the_percentage_axis_stays_0_to_100_and_an_off_range_nominal_is_not_promised():
+    svg = charts.xue_sweep_chart("t", "n", [("m · b", [(1024, 5.0, 1.00005, 1.02, "u over"),
+                                                     (2048, 6.0, 0.5, 0.2, "b")])], nominal=512)
+    top = charts.XP_TOP
+    assert ">125%<" not in svg and ">100%<" in svg
+    u = [float(y) for y in re.findall(r'class="s2 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
+    assert u[0] == pytest.approx(top)                   # 100.005% drawn at 100%
+    assert "u over" in svg                              # the tooltip keeps the point
+    assert 'class="nominal"' not in svg                 # n = 512 is not on this chart ...
+    assert "the nominal size, n = 512, is outside these sizes" in svg   # ... and it says so

@@ -536,39 +536,28 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
 
 
 # ----------------------------------------------------------------------------
-# XUE charts: throughput X on the left axis, utilization U and efficiency E on
-# the right, both logarithmic, in one plot. The two axes span the same number of
-# decades, so one set of gridlines serves both: each gridline is 10x on either
-# axis. The axis a series reads against is in its legend entry, and in its mark:
-# X is solid (a line, or a bar at the nominal size), U and E are dashed lines or
-# dots. Hover shows a point's three values.
+# XUE sweeps: throughput X, utilization U and efficiency E against a workload's
+# size, one panel per run configuration. X spans decades across the sizes, so it
+# is on a logarithmic left axis; U and E are fractions of a whole, on a linear
+# right axis from 0 to 100%. The horizontal gridlines are the right axis'
+# quarters; the left axis' decades are tick marks. X is a solid line, U and E
+# dashed lines, and the legend names each one's axis. A dashed vertical line marks
+# the workload's nominal size. Hover shows a point's three values.
 
 XUE_STYLE = (
     ".eaw-chart .xu{stroke-dasharray:6 3}.eaw-chart .xe{stroke-dasharray:2 3}"
-    ".eaw-chart .hit{fill:transparent}.eaw-chart .hit:hover{fill:var(--grid);opacity:.5}"
     ".eaw-chart .key{stroke-width:2.5;fill:none}"
+    ".eaw-chart .nominal{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3}"
 )
-XUE_SERIES = (("x", "X, throughput: GFLOP/s, left axis", "1", ""),
+XUE_SERIES = (("x", "X, throughput: GFLOP/s, left axis (log)", "1", ""),
               ("u", "U, utilization: right axis", "2", " xu"),
               ("e", "E, efficiency: right axis", "3", " xe"))
-XP_LEFT, XP_RIGHT, XP_TOP, XP_BOTTOM = 44, 50, 36, 30
-XPANEL_H = 176
+XP_LEFT, XP_RIGHT, XP_TOP, XP_BOTTOM = 44, 42, 36, 30
+XPANEL_H = 196
 
 
 def _pct_tick(v):
-    p = v * 100
-    return ("%g%%" % p) if p >= 0.001 else ("1e%d%%" % round(math.log10(p)))
-
-
-def _dual_axes(xvals, pvals):
-    """(x_lo, p_lo, decades): log axes for X (GFLOP/s) and the percentages, with as many
-    decades each, so their gridlines coincide. The percentage axis tops at 100%."""
-    x_hi = 10 ** math.ceil(math.log10(max(xvals) * 1.05))
-    x_dec = math.log10(x_hi) - math.floor(math.log10(min(xvals) / 1.2))
-    p_hi = max(1.0, 10 ** math.ceil(math.log10(max(pvals) / 1.06))) if pvals else 1.0
-    p_dec = (math.log10(p_hi) - math.floor(math.log10(min(pvals) / 1.2))) if pvals else 1
-    decades = int(max(1, round(x_dec), round(p_dec)))
-    return x_hi / 10 ** decades, p_hi / 10 ** decades, decades
+    return "%d%%" % round(v * 100)
 
 
 def _xue_legend(out, y=26):
@@ -580,159 +569,94 @@ def _xue_legend(out, y=26):
         lx += 33 + int(len(label) * FONT_W)
 
 
-def xue_sweep_chart(title, param, panels, note=None):
+def xue_sweep_chart(title, param, panels, nominal=None, note=None):
     """Small multiples of X, U and E against `param`, one panel per run configuration.
 
     panels: [(name, [(param value, x GFLOP/s, u, e or None, tip)])], in order.
+    nominal: the parameter's nominal value, marked with a dashed vertical line.
     """
     pts = [p for _, ps in panels for p in ps if p[0] > 0 and _plottable(p[1])]
     if not pts:
         return ""
     xs = sorted({p[0] for p in pts})
-    pvals = [v for p in pts for v in (p[2], p[3]) if _plottable(v)]
-    x_lo, p_lo, decades = _dual_axes([p[1] for p in pts], pvals)
+    xv = [p[1] for p in pts]
+    x_lo = 10 ** math.floor(math.log10(min(xv) / 1.2))
+    x_hi = 10 ** math.ceil(math.log10(max(xv) * 1.05))
+    decades = max(1, round(math.log10(x_hi / x_lo)))
+    # 0 to 100% on every chart. A value above it (U's measurement noise, or E within the
+    # pages' 5% slack) is drawn at 100%; its tooltip keeps the value.
+    p_hi = 1.0
+    p_ticks = [i / 4 for i in range(5)]
     a_lo, a_hi = math.log2(xs[0]), math.log2(xs[-1])
     plot_w = PANEL_W - XP_LEFT - XP_RIGHT
-    plot_h = max(XPANEL_H - XP_TOP - XP_BOTTOM, 24 * decades)    # a decade at least 24 px
-    panel_h = plot_h + XP_TOP + XP_BOTTOM
+    plot_h = XPANEL_H - XP_TOP - XP_BOTTOM
 
     def px(a):
         return XP_LEFT + (plot_w * (math.log2(a) - a_lo) / (a_hi - a_lo) if a_hi > a_lo else plot_w / 2)
 
-    def py(v, lo):
-        return XP_TOP + plot_h * (1 - math.log10(v / lo) / decades)
+    def py_x(v):
+        return XP_TOP + plot_h * (1 - math.log10(v / x_lo) / decades)
+
+    def py_p(v):
+        return XP_TOP + plot_h * (1 - min(v, p_hi) / p_hi)
 
     rows = (len(panels) + PANEL_COLS - 1) // PANEL_COLS
     top = 64
-    height = top + rows * panel_h + (rows - 1) * PANEL_GAP + 18
+    height = top + rows * XPANEL_H + (rows - 1) * PANEL_GAP + 18
     out = ['<svg class="eaw-chart" role="img" viewBox="0 0 %d %d" width="%d" '
            'xmlns="http://www.w3.org/2000/svg" aria-label="%s">' % (WIDTH, height, WIDTH, escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
     _xue_legend(out)
+    where = ""
+    if nominal and xs[0] <= nominal <= xs[-1]:
+        where = "; dashed vertical: the nominal size, %s = %g" % (param, nominal)
+    elif nominal:
+        where = "; the nominal size, %s = %g, is outside these sizes" % (param, nominal)
+        nominal = None
     out.append('<text x="0" y="56">%s</text>' % escape(
-        note or "against %s; log scales, each gridline 10× on both axes" % param))
+        note or "against %s (log scale)%s" % (param, where)))
+    right = PANEL_W - XP_RIGHT
     for pi, (name, ps) in enumerate(panels):
         ox = (pi % PANEL_COLS) * (PANEL_W + 16)
-        oy = top + (pi // PANEL_COLS) * (panel_h + PANEL_GAP)
+        oy = top + (pi // PANEL_COLS) * (XPANEL_H + PANEL_GAP)
         out.append('<g transform="translate(%d %d)">' % (ox, oy))
         out.append('<text class="panel" x="0" y="12">%s</text>' % escape(name))
         out.append('<text x="0" y="28">GFLOP/s</text>')
         out.append('<text x="%d" y="28" text-anchor="end">U, E</text>' % PANEL_W)
-        for d in range(decades + 1):
-            yy = XP_TOP + plot_h * (1 - d / decades)
+        for i, v in enumerate(p_ticks):      # the right axis' quarters: the gridlines
+            yy = py_p(v)
             out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                       % ("axis" if d == 0 else "grid", XP_LEFT, PANEL_W - XP_RIGHT, yy, yy))
+                       % ("axis" if i == 0 else "grid", XP_LEFT, right, yy, yy))
+            out.append('<text x="%d" y="%.1f">%s</text>' % (right + 5, yy + 4, _pct_tick(v)))
+        out.append('<line class="axis" x1="%d" x2="%d" y1="%d" y2="%d"/>'
+                   % (XP_LEFT, XP_LEFT, XP_TOP, XP_TOP + plot_h))
+        for d in range(decades + 1):         # the left axis' decades: tick marks
+            yy = XP_TOP + plot_h * (1 - d / decades)
+            out.append('<line class="axis" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
+                       % (XP_LEFT - 4, XP_LEFT, yy, yy))
             out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>'
-                       % (XP_LEFT - 5, yy + 4, _tick(x_lo * 10 ** d)))
-            out.append('<text x="%d" y="%.1f">%s</text>'
-                       % (PANEL_W - XP_RIGHT + 5, yy + 4, _pct_tick(p_lo * 10 ** d)))
+                       % (XP_LEFT - 6, yy + 4, _tick(x_lo * 10 ** d)))
         for a in xs:
             out.append('<text x="%.1f" y="%d" text-anchor="middle">%g</text>'
-                       % (px(a), panel_h - XP_BOTTOM + 16, a))
+                       % (px(a), XPANEL_H - XP_BOTTOM + 16, a))
+        if nominal:
+            out.append('<line class="nominal" x1="%.1f" x2="%.1f" y1="%d" y2="%d"/>'
+                       % (px(nominal), px(nominal), XP_TOP, XP_TOP + plot_h))
         line = sorted((p for p in ps if p[0] > 0), key=lambda p: p[0])
         for i, (key, _, c, dash) in enumerate(XUE_SERIES):
-            lo = x_lo if key == "x" else p_lo
-            seq = [(p[0], p[1 + i], p[4]) for p in line if _plottable(p[1 + i])]
+            if key == "x":
+                seq = [(p[0], py_x(p[1]), p[4]) for p in line if _plottable(p[1])]
+            else:
+                seq = [(p[0], py_p(p[1 + i]), p[4]) for p in line
+                       if isinstance(p[1 + i], (int, float)) and math.isfinite(p[1 + i])]
             if not seq:
                 continue
-            path = " ".join("%s%.1f %.1f" % ("M" if j == 0 else "L", px(a), py(v, lo))
-                            for j, (a, v, _) in enumerate(seq))
+            path = " ".join("%s%.1f %.1f" % ("M" if j == 0 else "L", px(a), y)
+                            for j, (a, y, _) in enumerate(seq))
             out.append('<path class="line l%s%s" d="%s"/>' % (c, dash, path))
-            for a, v, tip in seq:
+            for a, y, tip in seq:
                 out.append('<circle class="s%s dot" cx="%.1f" cy="%.1f" r="%s"><title>%s</title></circle>'
-                           % (c, px(a), py(v, lo), "4" if key == "x" else "3.5", escape(tip)))
+                           % (c, px(a), y, "4" if key == "x" else "3.5", escape(tip)))
         out.append("</g>")
-    out.append("</svg>")
-    return "".join(out)
-
-
-XB_LEFT, XB_RIGHT = 52, 54
-
-
-def vbar_path(x, top, w, bottom, r=4):
-    """A vertical bar with a square baseline (bottom) and a rounded data end (top)."""
-    h = max(bottom - top, 0.5)
-    r = min(r, w / 2, h)
-    return ("M%.1f %.1fv%.1fa%.1f %.1f 0 0 1 %.1f %.1fh%.1fa%.1f %.1f 0 0 1 %.1f %.1fv%.1fz"
-            % (x, bottom, -(h - r), r, r, r, -r, w - 2 * r, r, r, r, r, h - r))
-
-
-def xue_bar_chart(title, groups):
-    """X, U and E of each run at one size: a column per run, grouped by machine, X as a
-    bar on the left axis, U and E as dots on the right.
-
-    groups: [(machine, run label, tip, x, u, e or None)], each machine's runs together.
-    """
-    groups = [g for g in groups if _plottable(g[3])]
-    if not groups:
-        return ""
-    pvals = [v for g in groups for v in (g[4], g[5]) if _plottable(v)]
-    x_lo, p_lo, decades = _dual_axes([g[3] for g in groups], pvals)
-    segs = []
-    for g in groups:
-        if segs and segs[-1][0] == g[0]:
-            segs[-1][1].append(g)
-        else:
-            segs.append([g[0], [g]])
-    plot_w = WIDTH - XB_LEFT - XB_RIGHT
-    slots = len(groups) + len(segs) - 1          # a slot's gap between machines
-    slot = plot_w / slots
-    names = {m: _wrap(m, len(runs) * slot - 4) for m, runs in segs}
-    # Below the caption: the machine names (their last line just above the plot), then the plot.
-    XB_TOP = 64 + max(len(v) for v in names.values()) * LINE_H + 22
-    plot_h = 220
-    longest = max(len(g[1]) for g in groups)
-    label_h = int(longest * FONT_W * 0.72) + 14
-    plot_bottom = XB_TOP + plot_h
-    height = plot_bottom + label_h + 8
-
-    def py(v, lo):
-        return XB_TOP + plot_h * (1 - math.log10(v / lo) / decades)
-
-    out = ['<svg class="eaw-chart" role="img" viewBox="0 0 %d %d" width="%d" '
-           'xmlns="http://www.w3.org/2000/svg" aria-label="%s">' % (WIDTH, height, WIDTH, escape(title))]
-    out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
-    _xue_legend(out)
-    out.append('<text x="0" y="56">log scales, each gridline 10× on both axes; X is the bar, '
-               'U and E the dots</text>')
-    out.append('<text x="0" y="%d">GFLOP/s</text>' % (XB_TOP - 10))
-    out.append('<text x="%d" y="%d" text-anchor="end">U, E</text>' % (WIDTH, XB_TOP - 10))
-    for d in range(decades + 1):
-        yy = XB_TOP + plot_h * (1 - d / decades)
-        out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
-                   % ("axis" if d == 0 else "grid", XB_LEFT, WIDTH - XB_RIGHT, yy, yy))
-        out.append('<text x="%d" y="%.1f" text-anchor="end">%s</text>'
-                   % (XB_LEFT - 5, yy + 4, _tick(x_lo * 10 ** d)))
-        out.append('<text x="%d" y="%.1f">%s</text>'
-                   % (WIDTH - XB_RIGHT + 5, yy + 4, _pct_tick(p_lo * 10 ** d)))
-    i = 0
-    hits = []
-    for si, (machine, runs) in enumerate(segs):
-        if si:
-            xx = XB_LEFT + (i + 0.5) * slot
-            out.append('<line class="axis" x1="%.1f" x2="%.1f" y1="%d" y2="%d"/>'
-                       % (xx, xx, XB_TOP - 6 - len(max(names.values(), key=len)) * LINE_H, plot_bottom))
-            i += 1
-        x0 = XB_LEFT + i * slot
-        lines = names[machine]
-        for li, line in enumerate(lines):
-            out.append('<text class="machine" x="%.1f" y="%.1f" text-anchor="middle">%s</text>'
-                       % (x0 + len(runs) * slot / 2, XB_TOP - 12 + li * LINE_H - (len(lines) - 1) * LINE_H,
-                          escape(line)))
-        for _, label, tip, x, u, e in runs:
-            c = XB_LEFT + (i + 0.5) * slot
-            bw = max(3.0, min(12.0, slot * 0.36))
-            yx = py(x, x_lo)
-            out.append('<path class="s1 bar" d="%s"/>' % vbar_path(c - bw - 1, yx, bw, plot_bottom))
-            for v, cls in ((u, "s2"), (e, "s3")):
-                if _plottable(v):
-                    out.append('<circle class="%s dot" cx="%.1f" cy="%.1f" r="4"/>'
-                               % (cls, c + 4, py(v, p_lo)))
-            out.append('<text x="%.1f" y="%d" text-anchor="end" transform="rotate(-45 %.1f %d)">%s</text>'
-                       % (c + 3, plot_bottom + 12, c + 3, plot_bottom + 12, escape(label)))
-            hits.append('<rect class="hit" x="%.1f" y="%d" width="%.1f" height="%d"><title>%s</title></rect>'
-                        % (c - slot / 2, XB_TOP, slot, plot_h, escape(tip)))
-            i += 1
-    out += hits
     out.append("</svg>")
     return "".join(out)
