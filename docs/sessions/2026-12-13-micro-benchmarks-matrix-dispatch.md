@@ -10,6 +10,8 @@
 | embodied-ai-schemas #162 | `Server.MATRIX`, requiring `server_units`; schema 0.49.0, pinned here |
 | #32 | `micro-benchmarks/dispatch-latency`; data session `2026-12-13-eskf-gpu` (ESKF at k = 256 and 512 on the GPUs) |
 | #33 | The IQ-8275's Hexagon NPU added to the dispatch-latency results |
+| #34 | This log, and the CHANGELOG started |
+| #35 | The dispatch-latency findings as phase-timeline charts, each followed by its explanation (2026-12-14) |
 
 ## Findings
 
@@ -60,6 +62,21 @@ it is bound by dispatch, not arithmetic.
   host-read barrier out of the timed submission (it changed no measured figure, and
   a round trip the host reads needs it).
 
+- **The findings are phase timelines, not bullets** (asked for on 2026-12-14): each
+  transaction from its start to its end, its phases as colored segments labelled
+  with their durations. A phase keeps its color in every chart: blue the host
+  recording, orange the driver's or runtime's overhead, aqua the work on the
+  device. The "how the NPUs were run" notes describe no transaction and stay a
+  paragraph.
+- **The timeline's axis is cumulative duration, not a measured clock.** The driver's
+  work before the GPU runs (submit, schedule) and after it (signal, wake) is measured
+  only as one sum, so it is drawn as one block before the GPU's run, and the
+  paragraph says so.
+- **A chained op splits into its device-clock time and the driver's share.** The host
+  clock is the bar's total. The Jetson's device clock in a chain includes the GPU
+  waiting for each launch, because its stream is launched op by op; Vulkan and Metal
+  record the chain in one command buffer.
+
 ## How the NPUs were reached
 
 - Qualcomm's QAIRT SDK is no longer a public download, so there is no QNN C program.
@@ -76,6 +93,10 @@ it is bound by dispatch, not arithmetic.
 #32 took four CodeRabbit rounds. Three were paid on-demand reviews, at $1.25, $0.25
 and $0.50 ($2.00), each under the $2 limit. One round of fixes was pushed without the
 local review that the allowance permitted.
+
+#35 had three local CodeRabbit rounds, all fixed before the push: the chain bars
+plotted host-clock time as GPU time, the Jetson's chain includes launch waits, and
+the test checked segment order but not positions. Its GitHub review found nothing.
 
 ## Still open
 
