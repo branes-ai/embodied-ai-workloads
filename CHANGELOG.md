@@ -29,8 +29,22 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
   - Session `2026-12-13-eskf-gpu`: the ESKF at k = 256 and 512 on the four GPU
     machines, in the device and shared spaces, with the BLAS host build at k = 512
     as the CPU reference; 25 results (#32).
+  - Session `2026-12-14-eskf-rapl`: the i7's ESKF host sweeps again with RAPL
+    package energy (generic x1, SIMD x1 and x12, OpenBLAS x12; k = 1..256, plus
+    OpenBLAS at 512); 74 results, the i7's first with energy (#37).
+- **An energy page per operator class** (`energy.md`): energy per update above idle
+  at the nominal size, then against the size, with each machine labelled by its
+  monitor's scope (package, module, board) and machines without a monitor named
+  (#38).
 
 ### Changed
+
+- **XUE charts on two log axes** (#38): X (GFLOP/s) on the left, U and E on the
+  right, spanning as many decades so one grid serves both. The ESKF's efficiency,
+  under 1% on most runs and down to 1e-4 % on the GPUs, read as zero on the old
+  linear axes, and X had no chart. The summary draws a column per run (X a bar, U
+  and E dots), one chart for the CPU builds and one for the devices, and its table
+  gains an energy column; XUE across sizes draws a panel per run configuration.
 
 - The results pages refuse to build when a result's efficiency E exceeds 105% of its
   server's peak, and warn between 100% and 105% (#31). The Mac's 32 Accelerate
