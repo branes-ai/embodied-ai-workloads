@@ -59,7 +59,7 @@ RESERVED = {"readme", "data", "index"}   # names the overview and the data page 
 
 OVERVIEW_HEADER = """# Results
 
-One section per operator class. Its summary reports throughput, utilization and efficiency (XUE) at the workload's nominal size: what the machine delivered, how busy it kept the server that executes the FMA, and what fraction of that server's peak it reached. Two pages hang off each summary: XUE across the sizes, and the latencies. Every number, with energy, error and the run's file, is on the [data page]({data_link}), and in [`results/index.csv`]({repo}/blob/main/results/index.csv) and [`results/index.json`]({repo}/blob/main/results/index.json) for tools and language models.
+One section per operator class. Its summary reports throughput, utilization and efficiency (XUE) at the workload's nominal size: what the machine delivered, how busy it kept the server that executes the FMA, and what fraction of that server's peak it reached. Three pages hang off each summary: XUE across the sizes, the latencies, and the energy per update. Every number, with energy, error and the run's file, is on the [data page]({data_link}), and in [`results/index.csv`]({repo}/blob/main/results/index.csv) and [`results/index.json`]({repo}/blob/main/results/index.json) for tools and language models.
 
 The charts and the data come from the result files under [`results/`]({repo}/tree/main/results), one per run, in the [embodied-ai-schemas](https://github.com/branes-ai/embodied-ai-schemas) `BenchmarkResult` format. `scripts/results_page.py` draws them, and CI fails if a page and the files disagree. How to run and publish a session: [Running the workloads](../getting-started/running.md).
 
@@ -87,7 +87,9 @@ Latency spans six decades across these machines and sizes, so it gives no nomina
 - **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On the matrix units: the CPU time of the cores that feed them, capped at the window times the units, over the window times the units. It is an upper bound, since no counter reads the units' own busy time. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac). Residency counts the GPU as busy while it is powered up between operations: a workload of small, host-synchronized dispatches (the ESKF on the Mac) reads near 100% while doing little work, and its low E says so.
 - **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock or measured by a [micro-benchmark](../../micro-benchmarks/README.md){peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle. E cannot pass 100%. A measured peak is a lower bound, though, so a run can land a little above it: up to 105% that is reported for the peak to be measured again, and above it these pages are not generated, since the run was measured against another server's peak.
 
-[XUE across the sizes](xue.md) shows U and E over the whole sweep, and [Latency](latency.md) the latencies. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. All classes: [Results]({overview_link}).
+- **The charts** put X and its U and E in one plot: X on the left axis, U and E on the right, both logarithmic and spanning as many decades, so each gridline is 10× on either axis. X is a bar, U and E are dots. E is a few percent or less on most of these runs, which a linear axis would draw as zero; the log axis keeps it readable. A chart holds the CPU builds or the devices, since their X differ by decades. Hover over a column for its values.
+
+[XUE across the sizes](xue.md) shows X, U and E over the whole sweep, [Latency](latency.md) the latencies, and [Energy](energy.md) the energy per update. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. All classes: [Results]({overview_link}).
 """
 
 XUE_HEADER = """---
@@ -97,7 +99,7 @@ sidebar:
 ---
 # {title}: XUE across sizes
 
-Utilization U and efficiency E over the size sweep, on linear axes: the server's busy fraction, and the fraction of its peak it delivered. The CPU charts have a panel per machine and a line per CPU build; the GPU charts a panel per machine and device backend, and a line per memory space. The method and the peaks: [{title}](README.md).
+Throughput X, utilization U and efficiency E over the size sweep, in one plot per run configuration: X (GFLOP/s) on the left axis as a solid line, U (the server's busy fraction) and E (the fraction of its peak it delivered) on the right as dashed lines. Both axes are logarithmic and span as many decades, so each gridline is 10× on either axis; E, a few percent or less on most runs, stays readable. The CPU chart has a panel per machine and CPU build, the device chart a panel per machine, device backend and memory space. Hover over a point for its three values. The method and the peaks: [{title}](README.md).
 
 The ESKF's device path is a hybrid: its FMA work runs on the GPU, the glue on the host, so its GPU utilization is the GPU's busy time and its X counts only the FMA work.
 """
@@ -114,6 +116,20 @@ sidebar:
 - **Latency:** wall time per update after warm-up, in milliseconds, including any copies the memory space needs. The bar charts show the median (p50), the 99th percentile and the worst update (max); the sweep charts show the median. Both use logarithmic axes, since one chart spans two or three decades.
 - **Like with like:** a bar chart holds one size and one number format, with every machine, backend and memory space from its newest session. A sweep chart holds one number format, one panel per machine and backend.
 - **Hover** over a bar or a point for its values. These results as rows: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>. The XUE analysis: [{title}](README.md).
+"""
+
+ENERGY_HEADER = """---
+sidebar:
+  label: "Energy"
+  group: "{label}"
+---
+# {title}: energy
+
+Energy per update: the mean power over the timed window less the idle power measured just before it, times the window, over the updates, in millijoules. It is what one update costs above standing still.
+
+- **What a monitor measures differs by machine,** and the machine's label says which: `package` (the CPU package: Intel RAPL on the i7, powermetrics' CPU, GPU and Neural Engine on the Mac), `module` (the Jetson's module rail, its INA3221) or `board` (the whole board, the Ventuno Q's INA232). Compare runs on one machine freely; across machines, a board reading carries more than a package one.
+- **No monitor:** {missing}.
+- The bar charts show each run at the nominal size, the sweep charts the energy against the size, on logarithmic axes. Hover over a bar or a point for its values. The XUE analysis: [{title}](README.md). Every number: the [data page]({data_link}), or <a href="{data_route}">this class's rows only</a>.
 """
 
 DATA_HEADER = """# Results data
@@ -233,6 +249,13 @@ def _newest(rows):
     return [best[k] for k in sorted(best)]
 
 
+def _scoped(r):
+    """The machine's short name with its power monitor's scope: "i7-12700K (package)"."""
+    scope = (r.get("power") or {}).get("scope")
+    m = MACHINES.get(r["hardware_id"], r["hardware_id"])
+    return "%s (%s)" % (m, scope) if scope else m
+
+
 def render_bars(workload, params, rows):
     """One bar chart per number format for one parameter set."""
     lines = []
@@ -316,8 +339,19 @@ def _fmt_pct(v):
     return "—" if v is None else ("%.3g%%" % (v * 100) if v * 100 < 100 else "%.0f%%" % (v * 100))
 
 
+def _energy(r):
+    """Energy per update above idle, mJ, or None where no monitor was read."""
+    v = (r.get("power") or {}).get("energy_per_inference_mj")
+    return v if isinstance(v, (int, float)) and v > 0 else None
+
+
+def _fmt_mj(v):
+    return "—" if v is None else ("%.3g" % v if v < 1000 else "%.0f" % v)
+
+
 def render_xue_summary(workload, groups):
-    """At the nominal size: per format, a chart of U and E per run and a table of X, U, E."""
+    """At the nominal size, per format: X, U and E of every run in one chart for the CPU
+    builds and one for the devices, and a table of X, U, E, energy and the peak."""
     key, nominal = NOMINAL.get(workload, (None, None))
     rows = []
     for params, g in groups.items():
@@ -330,28 +364,32 @@ def render_xue_summary(workload, groups):
                 if key else "This workload has no nominal size yet.", ""]
     lines = []
     for fmt in sorted({r["variant"] for _, r in rows}):
-        bars, table = [], []
+        cols = {"cpu": [], "device": []}
+        table = []
         for r in _newest([x for x in rows if x[1]["variant"] == fmt]):
             m = MACHINES.get(r["hardware_id"], r["hardware_id"])
             v = xue(r)
             label = _run_label(r)
-            tip = "%s · %s, %s %s = %s (%s): X %s GFLOP/s" % (m, label, workload, key, nominal, fmt,
-                                                              _fmt_x(v["x"]))
-            vals = {"u": v["u"]}
-            if v["e"] is not None:
-                vals["e"] = v["e"]
-            bars.append((m, label, tip, vals))
-            table.append("| %s | %s | %s | %s | %s | %s | %s |" % (
+            c = r["conditions"]
+            tip = "%s · %s, %s %s = %s (%s): X %s GFLOP/s, U %s, E %s" % (
+                m, label, workload, key, nominal, fmt, _fmt_x(v["x"]), _fmt_pct(v["u"]),
+                _fmt_pct(v["e"]))
+            if c.get("backend") == "cpu":
+                cols["cpu"].append((m, _config(r) or "cpu", tip, v["x"], v["u"], v["e"]))
+            else:
+                cols["device"].append((m, "%s · %s" % (c.get("backend"), c.get("memory_space")),
+                                       tip, v["x"], v["u"], v["e"]))
+            table.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (
                 m, label, v["server"], _fmt_x(v["x"]), _fmt_pct(v["u"]), _fmt_pct(v["e"]),
-                "—" if v["peak"] is None else _fmt_x(v["peak"])))
+                _fmt_mj(_energy(r)), "—" if v["peak"] is None else _fmt_x(v["peak"])))
         lines.append("### %s, %s = %s\n" % (fmt, key, nominal))
-        svg = charts.latency_chart("%s, %s = %s, %s: utilization U and efficiency E"
-                                   % (workload, key, nominal, fmt), bars,
-                                   series=charts.PERCENT_SERIES, scale="linear")
-        if svg:
-            lines += [svg, ""]
-        lines += ["| Machine | Run | Server | X (GFLOP/s) | U | E | Peak (GFLOP/s) |",
-                  "|---|---|---|---|---|---|---|"] + table + [""]
+        for kind, name in (("cpu", "the CPU builds"), ("device", "the devices")):
+            svg = charts.xue_bar_chart("%s, %s = %s, %s: X, U and E of %s"
+                                       % (workload, key, nominal, fmt, name), cols[kind])
+            if svg:
+                lines += [svg, ""]
+        lines += ["| Machine | Run | Server | X (GFLOP/s) | U | E | Energy (mJ) | Peak (GFLOP/s) |",
+                  "|---|---|---|---|---|---|---|---|"] + table + [""]
     return lines
 
 
@@ -383,8 +421,9 @@ def render_peaks(results, workloads):
 
 
 def render_xue_sweeps(workload, groups):
-    """U and E against the swept parameter: CPU charts (a line per build) and GPU charts
-    (a line per memory space), each a panel per machine (and backend)."""
+    """X, U and E against the swept parameter, per format: a chart of the CPU builds (a
+    panel per machine and build) and one of the devices (a panel per machine, backend and
+    memory space)."""
     key = _sweep_param(groups)
     if not key:
         return []
@@ -399,11 +438,10 @@ def render_xue_sweeps(workload, groups):
                  c.get("memory_space") or "", c["parameters"][key])
             if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
                 best[k] = r
+    order = list(CPU_KINDS)
     lines = []
     for fmt in sorted({k[0] for k in best}):
-        cpu = defaultdict(lambda: defaultdict(list))
-        kinds = {}
-        gpu = defaultdict(lambda: defaultdict(list))
+        cpu, gpu, kinds = defaultdict(list), defaultdict(list), {}
         for (f, hw, backend, config, space, xv), r in sorted(best.items()):
             if f != fmt:
                 continue
@@ -412,28 +450,26 @@ def render_xue_sweeps(workload, groups):
             tip = "%s · %s · %s, %s = %g (%s): X %s GFLOP/s, U %s, E %s" % (
                 m, "%s %s" % (backend, config) if config else backend, space, key, xv, fmt,
                 _fmt_x(v["x"]), _fmt_pct(v["u"]), _fmt_pct(v["e"]))
-            point = (xv, {"u": v["u"], "e": v["e"]}, tip)
+            point = (xv, v["x"], v["u"], v["e"], tip)
             if backend == "cpu":
-                cpu[hw][config].append(point)
+                cpu[(hw, config)].append(point)
                 kinds[config] = cpu_build(r["conditions"])[0]
             else:
-                gpu[(hw, backend)][space].append(point)
-        order = list(CPU_KINDS)
-        series = [(b,) + CPU_KINDS[kinds[b]] for b in sorted(kinds, key=lambda b: (order.index(kinds[b]), b))]
-        for value, name in (("e", "efficiency E"), ("u", "utilization U")):
-            note = "%s against %s (linear scale)" % (name, key)
-            panels = [(MACHINES.get(hw, hw), "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
-            svg = charts.sweep_chart("%s, %s: %s of the CPU, against %s" % (workload, fmt, name, key),
-                                     key, panels, series=series, value=value, scale="linear",
-                                     note=note) if panels else ""
-            if svg:
-                lines += [svg, ""]
-            panels = [(MACHINES.get(hw, hw), b, dict(gpu[(hw, b)])) for hw, b in sorted(gpu)]
-            svg = charts.sweep_chart("%s, %s: %s of the GPU, against %s" % (workload, fmt, name, key),
-                                     key, panels, value=value, scale="linear",
-                                     note=note) if panels else ""
-            if svg:
-                lines += [svg, ""]
+                gpu[(hw, backend, space)].append(point)
+        panels = [("%s · %s" % (MACHINES.get(hw, hw), b), cpu[(hw, b)])
+                  for hw, b in sorted(cpu, key=lambda k: (k[0], order.index(kinds[k[1]]), k[1]))]
+        svg = charts.xue_sweep_chart("%s, %s: X, U and E of the CPU builds, against %s"
+                                     % (workload, fmt, key), key, panels) if panels else ""
+        if svg:
+            lines += [svg, ""]
+        spaces = list(charts.SPACE_ORDER)
+        panels = [("%s · %s · %s" % (MACHINES.get(hw, hw), b, sp), gpu[(hw, b, sp)])
+                  for hw, b, sp in sorted(gpu, key=lambda k: (k[0], k[1], spaces.index(k[2])
+                                                              if k[2] in spaces else 9, k[2]))]
+        svg = charts.xue_sweep_chart("%s, %s: X, U and E of the devices, against %s"
+                                     % (workload, fmt, key), key, panels) if panels else ""
+        if svg:
+            lines += [svg, ""]
     return lines
 
 
@@ -549,6 +585,115 @@ def render_sweeps(workload, groups):
     return lines
 
 
+def _energy_bars(workload, groups):
+    """Energy per update of every run at the nominal size, a chart per format."""
+    key, nominal = NOMINAL.get(workload, (None, None))
+    rows = [(rel, r) for g in groups.values() for rel, r in g
+            if key and r["conditions"]["parameters"].get(key) == nominal and _energy(r)]
+    lines = []
+    newest = _newest(rows)
+    for fmt in sorted({r["variant"] for r in newest}):
+        bars = []
+        for r in newest:
+            if r["variant"] != fmt:
+                continue
+            m, label = _scoped(r), _run_label(r)
+            tip = "%s · %s, %s %s = %s (%s)" % (m, label, workload, key, nominal, fmt)
+            bars.append((m, label, tip, {"energy_mj": _energy(r)}))
+        svg = charts.latency_chart("%s, %s = %s, %s: energy per update" % (workload, key, nominal, fmt),
+                                   bars, series=(("energy", "energy_mj"),), unit="mJ",
+                                   caption="mJ above idle (log scale: each gridline is 10×)")
+        if svg:
+            lines += [svg, ""]
+    return lines
+
+
+def _energy_sweeps(workload, groups):
+    """Energy against the swept parameter, per format: the CPU builds (a panel per machine,
+    a line per build), then the devices (a panel per machine and backend, a line per memory
+    space, with the machine's least-energy CPU build as its host line)."""
+    key = _sweep_param(groups)
+    if not key:
+        return []
+    best = {}
+    for g in groups.values():
+        for rel, r in g:
+            if not _energy(r):
+                continue
+            c = r["conditions"]
+            k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+                 c.get("memory_space") or "", c["parameters"][key])
+            if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
+                best[k] = r
+    note = "energy per update above idle, mJ, against %s (log scales)" % key
+    order = list(CPU_KINDS)
+    lines = []
+    for fmt in sorted({k[0] for k in best}):
+        cpu = defaultdict(lambda: defaultdict(list))
+        device = defaultdict(lambda: defaultdict(list))
+        kinds, names = {}, {}
+        for (f, hw, backend, config, space, xv), r in sorted(best.items()):
+            if f != fmt:
+                continue
+            names[hw] = _scoped(r)
+            where = "%s %s" % (backend, config) if config else backend
+            tip = "%s · %s · %s, %s = %g (%s): %s mJ" % (names[hw], where, space, key, xv, fmt,
+                                                         _fmt_mj(_energy(r)))
+            point = (xv, {"energy_mj": _energy(r)}, tip)
+            if backend == "cpu":
+                cpu[hw][config].append(point)
+                kinds[config] = cpu_build(r["conditions"])[0]
+            else:
+                device[(hw, backend)][space].append(point)
+        if cpu:
+            series = [(b,) + CPU_KINDS[kinds[b]]
+                      for b in sorted(kinds, key=lambda b: (order.index(kinds[b]), b))]
+            panels = [(names[hw], "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
+            svg = charts.sweep_chart("%s, %s: energy of the CPU builds, against %s" % (workload, fmt, key),
+                                     key, panels, series=series, value="energy_mj", note=note)
+            if svg:
+                lines += [svg, ""]
+        panels = []
+        for hw, b in sorted(device):
+            least = min(cpu[hw], key=lambda k: _geomean(p[1]["energy_mj"] for p in cpu[hw][k]),
+                        default=None) if hw in cpu else None
+            host = {"host": cpu[hw][least]} if least else {}
+            panels.append((names[hw], b + (", host %s" % least if least else ""),
+                           dict(host, **device[(hw, b)])))
+        svg = charts.sweep_chart("%s, %s: energy of the devices against the CPU build that uses "
+                                 "the least, against %s" % (workload, fmt, key), key, panels,
+                                 value="energy_mj", note=note) if panels else ""
+        if svg:
+            lines += [svg, ""]
+    return lines
+
+
+def render_energy(cls, results, data_link="../data/README.md"):
+    """A class's energy per update: at the nominal size, then across the sizes."""
+    by = _by_workload(cls, results)
+    mine = [r for _, r in results if r["model_id"] in cls["workloads"]]
+    have = {r["hardware_id"] for r in mine if _energy(r)}
+    missing = sorted({MACHINES.get(r["hardware_id"], r["hardware_id"]) for r in mine
+                      if r["hardware_id"] not in have})
+    lines = [ENERGY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
+                                  missing=", ".join(missing) + ": no power monitor was read there, "
+                                  "so it has no energy charts" if missing else "every machine has one",
+                                  data_link=data_link, data_route=_route(cls, 2)),
+             charts.style_block(), ""]
+    several = len(by) > 1
+    drawn = False
+    for workload in sorted(by):
+        body = _energy_bars(workload, by[workload]) + _energy_sweeps(workload, by[workload])
+        if several and body:
+            lines.append("## %s\n" % workload)
+        lines += body
+        drawn = drawn or bool(body)
+    if not drawn:
+        lines += ["No result of this class has an energy reading yet.", ""]
+    lines.append(MARKER + "\n")
+    return "\n".join(lines)
+
+
 def classes(results):
     """[{name, title, label, about, workloads}] for the classes with results: CLASSES in
     order, then a class per unlisted workload, by name."""
@@ -579,7 +724,7 @@ def _quote(text):
 
 # A class's pages, in its folder: the XUE summary (the folder's index), the XUE
 # progression across sizes, and the latencies.
-CLASS_PAGES = ("README.md", "xue.md", "latency.md")
+CLASS_PAGES = ("README.md", "xue.md", "latency.md", "energy.md")
 
 
 def _by_workload(cls, results):
@@ -667,7 +812,8 @@ def render_class(cls, results, data_link="../data/README.md", overview_link="../
     """All of a class's pages: {file name in its folder: text}."""
     return {"README.md": render_summary(cls, results, data_link, overview_link),
             "xue.md": render_xue(cls, results),
-            "latency.md": render_latency(cls, results, data_link)}
+            "latency.md": render_latency(cls, results, data_link),
+            "energy.md": render_energy(cls, results, data_link)}
 
 
 def render_overview(results, data_link="data/README.md"):
