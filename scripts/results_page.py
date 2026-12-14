@@ -356,6 +356,10 @@ def render_xue_summary(workload, groups):
             if key and r["conditions"]["parameters"].get(key) == nominal and xue(r):
                 rows.append((rel, r))
     if not rows and not sweeps:
+        if any(xue(r) for g in groups.values() for _, r in g):
+            return ["No chart yet: the results that record their utilization are neither at "
+                    "the nominal size%s nor over three sizes or more." % (
+                        " (%s = %s)" % (key, nominal) if key else ""), ""]
         return ["No result records its utilization yet: the XUE analysis needs a session "
                 "run with the utilization recorded (embodied-ai-schemas 0.45.0).", ""]
     lines = []

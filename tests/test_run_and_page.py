@@ -1021,3 +1021,11 @@ def test_readings_at_or_below_idle_point_to_the_data_page(tmp_path):
     energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
     assert "every reading is at or below idle" in energy   # the older 9 mJ is not shown
     assert "the [data page](../data/README.md) lists them" in energy
+
+
+def test_the_summary_says_why_utilization_at_one_other_size_makes_no_chart(tmp_path):
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _xue_result(n=128))
+    results = results_page.load(str(tmp_path))
+    summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
+    assert "neither at the nominal size (n = 512) nor over three sizes" in summary
+    assert "No result records its utilization" not in summary
