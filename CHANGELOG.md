@@ -1,0 +1,40 @@
+# Changelog
+
+Notable changes to the embodied AI workloads: workloads, harness, results and
+their pages, and micro-benchmarks. Entries cite the pull request that made them.
+
+## Unreleased
+
+### Added
+
+- **Micro-benchmarks** (`micro-benchmarks/`, documented on the site's
+  Micro-benchmarks page): characterization benchmarks that measure what a server
+  can do, to validate the XUE statistics on each machine (#29).
+  - `vulkan-fma-peak`: the peak FP32 FMA throughput of a Vulkan GPU. Measured on the
+    Adreno 623 at 877 MHz: 348.3 GFLOP/s under Mesa Turnip (Ventuno Q), 329.5 under
+    Qualcomm's driver (IQ-8275 EVK) (#29).
+  - `amx-fma-peak`: the peak FP32 and FP64 FMA throughput of Apple's AMX matrix
+    units, from threads on the P and E clusters. M2: 1758.2 GFLOP/s f32, 440.2 f64
+    (#31).
+  - `dispatch-latency`: the cost of one operation on a GPU or NPU, as a host round
+    trip and as one link of a chain of 1000 dependent operations. Back ends: Vulkan,
+    CUDA (with a CUDA-graph chain), Metal, Core ML on the Apple Neural Engine, and the
+    Qualcomm Hexagon through the QNN TFLite delegate (#32, #33).
+- **The `matrix` server** (#31): a CPU's matrix units (Apple AMX) are an XUE server
+  of their own, with their own measured peak, beside `cpu` (the cores' scalar and
+  SIMD pipes) and `gpu`. The runner records Accelerate host runs as `matrix`, one
+  unit per CPU cluster. Needs embodied-ai-schemas 0.49.0 (`Server.MATRIX`).
+- **Results**
+  - Session `2026-12-13-xue`: 825 results on all five machines (#30).
+  - Session `2026-12-13-eskf-gpu`: the ESKF at k = 256 and 512 on the four GPU
+    machines, in the device and shared spaces, with the BLAS host build at k = 512
+    as the CPU reference; 25 results (#32).
+
+### Changed
+
+- The results pages refuse to build when a result's efficiency E exceeds 105% of its
+  server's peak, and warn between 100% and 105% (#31). The Mac's 32 Accelerate
+  results, which read 226% against the cores' peak, were re-recorded as
+  `matrix` results.
+- The results method text notes that powermetrics' GPU residency reads near 100%
+  for small, host-synchronized dispatches, which do little work (#32).
