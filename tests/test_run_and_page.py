@@ -1029,3 +1029,14 @@ def test_the_summary_says_why_utilization_at_one_other_size_makes_no_chart(tmp_p
     summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
     assert "neither at the nominal size (n = 512) nor over three sizes" in summary
     assert "No result records its utilization" not in summary
+
+
+def test_the_percentage_axis_stays_0_to_100_and_an_off_range_nominal_is_not_promised():
+    svg = charts.xue_sweep_chart("t", "n", [("m · b", [(1024, 5.0, 1.00005, 1.02, "u over"),
+                                                     (2048, 6.0, 0.5, 0.2, "b")])], nominal=512)
+    top = charts.XP_TOP
+    assert ">125%<" not in svg and ">100%<" in svg
+    u = [float(y) for y in re.findall(r'class="s2 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
+    assert u[0] == pytest.approx(top)                   # 100.005% drawn at 100%
+    assert "u over" in svg                              # the tooltip keeps the point
+    assert "nominal" not in svg                         # n = 512 is not on this chart

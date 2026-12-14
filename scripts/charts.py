@@ -583,10 +583,10 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
     x_lo = 10 ** math.floor(math.log10(min(xv) / 1.2))
     x_hi = 10 ** math.ceil(math.log10(max(xv) * 1.05))
     decades = max(1, round(math.log10(x_hi / x_lo)))
-    pv = [v for p in pts for v in (p[2], p[3]) if isinstance(v, (int, float)) and math.isfinite(v)]
-    # 0 to 100%, or past it in steps of 25% when a value is (E up to the pages' 5% slack).
-    p_hi = max(1.0, math.ceil(max(pv, default=0) * 4) / 4)
-    p_ticks = [i / 4 for i in range(int(round(p_hi * 4)) + 1)]
+    # 0 to 100% on every chart. A value above it (U's measurement noise, or E within the
+    # pages' 5% slack) is drawn at 100%; its tooltip keeps the value.
+    p_hi = 1.0
+    p_ticks = [i / 4 for i in range(5)]
     a_lo, a_hi = math.log2(xs[0]), math.log2(xs[-1])
     plot_w = PANEL_W - XP_LEFT - XP_RIGHT
     plot_h = XPANEL_H - XP_TOP - XP_BOTTOM
@@ -598,7 +598,7 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
         return XP_TOP + plot_h * (1 - math.log10(v / x_lo) / decades)
 
     def py_p(v):
-        return XP_TOP + plot_h * (1 - v / p_hi)
+        return XP_TOP + plot_h * (1 - min(v, p_hi) / p_hi)
 
     rows = (len(panels) + PANEL_COLS - 1) // PANEL_COLS
     top = 64
@@ -607,6 +607,7 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
            'xmlns="http://www.w3.org/2000/svg" aria-label="%s">' % (WIDTH, height, WIDTH, escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
     _xue_legend(out)
+    nominal = nominal if nominal and xs[0] <= nominal <= xs[-1] else None
     out.append('<text x="0" y="56">%s</text>' % escape(
         note or "against %s (log scale)%s" % (param, "; dashed vertical: the nominal size, %s = %g"
                                               % (param, nominal) if nominal else "")))
@@ -634,7 +635,7 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
         for a in xs:
             out.append('<text x="%.1f" y="%d" text-anchor="middle">%g</text>'
                        % (px(a), XPANEL_H - XP_BOTTOM + 16, a))
-        if nominal and xs[0] <= nominal <= xs[-1]:
+        if nominal:
             out.append('<line class="nominal" x1="%.1f" x2="%.1f" y1="%d" y2="%d"/>'
                        % (px(nominal), px(nominal), XP_TOP, XP_TOP + plot_h))
         line = sorted((p for p in ps if p[0] > 0), key=lambda p: p[0])
