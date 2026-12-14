@@ -607,10 +607,14 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
            'xmlns="http://www.w3.org/2000/svg" aria-label="%s">' % (WIDTH, height, WIDTH, escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
     _xue_legend(out)
-    nominal = nominal if nominal and xs[0] <= nominal <= xs[-1] else None
+    where = ""
+    if nominal and xs[0] <= nominal <= xs[-1]:
+        where = "; dashed vertical: the nominal size, %s = %g" % (param, nominal)
+    elif nominal:
+        where = "; the nominal size, %s = %g, is outside these sizes" % (param, nominal)
+        nominal = None
     out.append('<text x="0" y="56">%s</text>' % escape(
-        note or "against %s (log scale)%s" % (param, "; dashed vertical: the nominal size, %s = %g"
-                                              % (param, nominal) if nominal else "")))
+        note or "against %s (log scale)%s" % (param, where)))
     right = PANEL_W - XP_RIGHT
     for pi, (name, ps) in enumerate(panels):
         ox = (pi % PANEL_COLS) * (PANEL_W + 16)

@@ -1039,4 +1039,5 @@ def test_the_percentage_axis_stays_0_to_100_and_an_off_range_nominal_is_not_prom
     u = [float(y) for y in re.findall(r'class="s2 dot" cx="[0-9.]+" cy="([0-9.]+)"', svg)]
     assert u[0] == pytest.approx(top)                   # 100.005% drawn at 100%
     assert "u over" in svg                              # the tooltip keeps the point
-    assert "nominal" not in svg                         # n = 512 is not on this chart
+    assert 'class="nominal"' not in svg                 # n = 512 is not on this chart ...
+    assert "the nominal size, n = 512, is outside these sizes" in svg   # ... and it says so
