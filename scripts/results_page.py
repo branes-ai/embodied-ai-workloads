@@ -597,9 +597,11 @@ def _energy_bars(workload, groups):
     """Energy per update of every run at the nominal size, a chart per format."""
     key, nominal = NOMINAL.get(workload, (None, None))
     rows = [(rel, r) for g in groups.values() for rel, r in g
-            if key and r["conditions"]["parameters"].get(key) == nominal and _charted(r)]
+            if key and r["conditions"]["parameters"].get(key) == nominal]
     lines = []
-    newest = _newest(rows)
+    # The newest run of each configuration, as in the summary's table; then only the
+    # ones a log axis can draw. An older reading never stands in for a newer run's.
+    newest = [r for r in _newest(rows) if _charted(r)]
     for fmt in sorted({r["variant"] for r in newest}):
         bars = []
         for r in newest:
@@ -616,24 +618,35 @@ def _energy_bars(workload, groups):
     return lines
 
 
+def _least_energy(builds):
+    """The build of least energy: geometric mean over the sizes every build has (over each
+    build's own sizes if they share none), so a build is not favoured by its sizes."""
+    common = set.intersection(*(set(p[0] for p in pts) for pts in builds.values())) if builds else set()
+
+    def score(b):
+        return _geomean(p[1]["energy_mj"] for p in builds[b] if not common or p[0] in common)
+    return min(builds, key=score, default=None)
+
+
 def _energy_sweeps(workload, groups):
     """Energy against the swept parameter, per format: the CPU builds (a panel per machine,
     a line per build), then the devices (a panel per machine and backend, a line per memory
     space, with the machine's CPU build of least energy over the sweep, by geometric mean, as
     its host line)."""
-    key = _sweep_param(groups)
+    # The sizes are counted over the runs with a drawable reading, so a sweep has three.
+    charted = {p: g for p, g in ((p, [x for x in g if _charted(x[1])]) for p, g in groups.items()) if g}
+    key = _sweep_param(charted)
     if not key:
         return []
     best = {}
     for g in groups.values():
         for rel, r in g:
-            if not _charted(r):
-                continue
             c = r["conditions"]
             k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
                  c.get("memory_space") or "", c["parameters"][key])
             if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
                 best[k] = r
+    best = {k: r for k, r in best.items() if _charted(r)}   # newest first, then drawable
     note = "energy per update above idle, mJ, against %s (log scales)" % key
     order = list(CPU_KINDS)
     lines = []
@@ -664,8 +677,7 @@ def _energy_sweeps(workload, groups):
                 lines += [svg, ""]
         panels = []
         for hw, b in sorted(device):
-            least = min(cpu[hw], key=lambda k: _geomean(p[1]["energy_mj"] for p in cpu[hw][k]),
-                        default=None) if hw in cpu else None
+            least = _least_energy(cpu[hw]) if hw in cpu else None
             host = {"host": cpu[hw][least]} if least else {}
             panels.append((names[hw], b + (", host %s" % least if least else ""),
                            dict(host, **device[(hw, b)])))
@@ -698,9 +710,14 @@ def render_energy(cls, results, data_link="../data/README.md"):
         lines += body
         drawn = drawn or bool(body)
     if not drawn:
-        lines += ["No energy chart yet: %s" % (
-            "the readings are neither at the nominal size nor over three sizes or more."
-            if any(_charted(r) for r in mine) else "no result of this class has an energy reading."), ""]
+        if any(_charted(r) for r in mine):
+            why = "the readings are neither at the nominal size nor over three sizes or more."
+        elif any(_energy(r) is not None for r in mine):
+            why = ("every reading is at or below idle (0 mJ or less), which a log axis cannot "
+                   "draw; the summary's table lists them.")
+        else:
+            why = "no result of this class has an energy reading."
+        lines += ["No energy chart yet: " + why, ""]
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 

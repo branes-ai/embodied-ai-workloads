@@ -964,7 +964,7 @@ def test_a_reading_at_or_below_idle_is_a_reading_and_one_without_idle_is_not_abo
     assert "| 7 |" not in i7 and i7.count("| — |") >= 1   # not idle-subtracted: not "above idle"
     # Readings exist, but at one size and none drawable: the page says why there is no chart.
     assert "the readings are neither at the nominal size" not in energy
-    assert "No energy chart yet: no result of this class has an energy reading." in energy
+    assert "No energy chart yet: every reading is at or below idle" in energy
 
 
 def test_the_energy_page_says_why_readings_give_no_chart(tmp_path):
@@ -973,3 +973,25 @@ def test_the_energy_page_says_why_readings_give_no_chart(tmp_path):
     results = results_page.load(str(tmp_path))
     energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
     assert "No energy chart yet: the readings are neither at the nominal size" in energy
+
+
+def test_the_energy_charts_use_the_newest_run_and_count_sizes_over_drawable_readings(tmp_path):
+    hw = "arduino_ventuno_q"
+    old = _powered(_xue_result(hw=hw, units=8), 9.0)
+    new = _powered(_xue_result(hw=hw, units=8), -0.5)
+    new["timestamp"] = "2026-12-14T00:00:00Z"
+    _write(tmp_path, hw, "s1", old)
+    _write(tmp_path, hw, "s2", new)                   # the newest run at n = 512 reads below idle
+    for n in (256, 1024):                             # other sizes, without a reading
+        _write(tmp_path, hw, "s1", _xue_result(n=n, hw=hw, units=8))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "energy 9 mJ" not in energy                # no stale bar from the older run
+    assert "energy of the CPU builds" not in energy   # one size with a reading: no sweep
+
+
+def test_the_host_line_is_the_least_energy_build_over_the_sizes_both_have():
+    pt = lambda k, mj: (k, {"energy_mj": mj}, "")
+    builds = {"simd": [pt(1, 1.0), pt(2, 2.0)],
+              "blas": [pt(1, 0.5), pt(2, 1.0), pt(512, 1000.0)]}   # blas: less at 1 and 2
+    assert results_page._least_energy(builds) == "blas"
