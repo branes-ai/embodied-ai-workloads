@@ -72,3 +72,5 @@ jobs:
         run: python -m pytest -q tests
       - name: Every result is valid and the page is up to date
         run: python scripts/results_page.py --check
+      - name: The micro-benchmarks page's charts are current
+        run: python scripts/micro_benchmarks_page.py --check

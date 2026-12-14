@@ -67,7 +67,7 @@ def _tick(v):
 
 def style_block():
     """The <style> for every chart on a page: emitted once, before the first chart."""
-    return "<style>%s%s</style>" % (STYLE, SWEEP_STYLE)
+    return "<style>%s%s%s</style>" % (STYLE, SWEEP_STYLE, TIMELINE_STYLE)
 
 
 def bar_path(x, y, w, h, r=4):
@@ -399,5 +399,131 @@ def sweep_chart(title, param, panels, budget=None, series=None, value="p50_ms", 
         for yy, xx, label in ends:
             out.append('<text x="%.1f" y="%.1f">%s</text>' % (xx + 7, yy + 4, escape(label)))
         out.append("</g>")
+    out.append("</svg>")
+    return "".join(out)
+
+
+# Phase timelines: one row per transaction, drawn from its start (0) to its end
+# on one linear time axis, as touching colored segments, one per phase, with a
+# 2 px surface gap between them. Each segment is labelled above the bar with
+# its phase and its duration, starting at the segment's start, where a tick
+# rises from the bar; a label that would collide with the one before it goes up
+# a lane. Each bar ends with its total.
+# Labels wear the text inks; the color of a segment carries its phase, named in
+# the legend and in the label, and in a <title> shown on hover.
+
+TL_LABEL_W = 176     # the row-label column
+TL_RIGHT = 70        # room for the total at a bar's end
+TL_BAR = 16          # a transaction's bar
+TL_THIN = 8          # a single-phase comparison row (one op inside a chain)
+TL_LANE = 14         # one label lane above a bar
+TL_ROW_PAD = 10
+TL_GROUP_GAP = 14
+
+TIMELINE_STYLE = (
+    ".eaw-chart .lead{stroke:var(--axis);stroke-width:1}"
+    ".eaw-chart text.total{fill:var(--ink);font-weight:600}"
+    ".eaw-chart text.seg{fill:var(--ink);paint-order:stroke;stroke:var(--surface);"
+    "stroke-width:4px;stroke-linejoin:round}"
+)
+
+
+def _us(v):
+    """A duration in microseconds, 3 significant digits."""
+    return "%.0f" % v if v >= 100 else ("%.3g" % v)
+
+
+def timeline_chart(title, phases, groups, axis_max, tick):
+    """A phase timeline chart.
+
+    phases: [(key, legend name, slot)]: slot 1 to 3 of the palette, fixed per
+    phase so that a phase keeps its color from chart to chart.
+    groups: [(group name or None, [row])]; a row is (label, [(phase key,
+    microseconds, segment label)], note) where the note, if any, follows the
+    total. axis_max and tick: the time axis in microseconds.
+    """
+    slot = {k: "s%d" % n for k, _, n in phases}
+    name = {k: v for k, v, _ in phases}
+    plot_x = TL_LABEL_W
+    plot_w = WIDTH - TL_LABEL_W - TL_RIGHT
+    sx = plot_w / axis_max
+    out_rows = []
+    y = 58
+    for g, rows in groups:
+        if g:
+            out_rows.append('<text class="machine" x="0" y="%.1f">%s</text>' % (y + 11, escape(g)))
+            y += 20
+        for label, segs, note in rows:
+            thin = len(segs) == 1 and segs[0][2] is None
+            h = TL_THIN if thin else TL_BAR
+            # The label lanes: each label starts at its segment, in the lowest lane
+            # where it clears the label before it.
+            placed, lane_end, x0 = [], [], plot_x
+            for k, us, seg_label in segs:
+                if seg_label is not None:
+                    text = "%s %s µs" % (seg_label, _us(us))
+                    tw = len(text) * FONT_W
+                    lx = min(x0 + 1, WIDTH - 2 - tw)
+                    lane = next((i for i, e in enumerate(lane_end) if lx >= e + 8), len(lane_end))
+                    if lane == len(lane_end):
+                        lane_end.append(0)
+                    lane_end[lane] = lx + tw
+                    placed.append((x0, lx, lane, text))
+                x0 += us * sx
+            top = y + (0 if thin else len(lane_end) * TL_LANE + 4)
+            lines = _wrap(label, TL_LABEL_W - 10, FONT_W)
+            for i, ln in enumerate(lines):
+                out_rows.append('<text x="0" y="%.1f">%s</text>'
+                                % (top + h / 2 + 4 + (i - (len(lines) - 1) / 2) * LINE_H, escape(ln)))
+            # The ticks first, then the labels, whose halo hides a tick passing behind.
+            for sx0, lx, lane, text in placed:
+                out_rows.append('<path class="lead" d="M%.1f %.1fV%.1f" fill="none"/>'
+                                % (sx0 + 0.5, top, top - 4 - lane * TL_LANE))
+            for sx0, lx, lane, text in placed:
+                out_rows.append('<text class="seg" x="%.1f" y="%.1f">%s</text>'
+                                % (lx + 3, top - 6 - lane * TL_LANE, escape(text)))
+            x = plot_x
+            total = 0.0
+            for j, (k, us, seg_label) in enumerate(segs):
+                w = us * sx
+                gap = 2 if j < len(segs) - 1 else 0
+                bw = max(w - gap, 1.0)
+                tip = "%s: %s, %s µs" % (label, name[k], _us(us))
+                if j == len(segs) - 1:
+                    shape = '<path class="bar %s" d="%s"><title>%s</title></path>' % (
+                        slot[k], bar_path(x, top, bw, h), escape(tip))
+                else:
+                    shape = ('<rect class="bar %s" x="%.1f" y="%.1f" width="%.1f" height="%d">'
+                             '<title>%s</title></rect>' % (slot[k], x, top, bw, h, escape(tip)))
+                out_rows.append(shape)
+                x += w
+                total += us
+            tot = "%s µs" % _us(total) + (" " + note if note else "")
+            out_rows.append('<text class="total" x="%.1f" y="%.1f">%s</text>'
+                            % (x + 6, top + h / 2 + 4, escape(tot)))
+            y = top + h + TL_ROW_PAD + (max(0, len(lines) - 2) * LINE_H)
+        y += TL_GROUP_GAP
+    axis_y = y
+    height = axis_y + 34
+    out = ['<svg class="eaw-chart" role="img" viewBox="0 0 %d %d" width="%d" '
+           'xmlns="http://www.w3.org/2000/svg" aria-label="%s">'
+           % (WIDTH, height, WIDTH, escape(title))]
+    out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
+    lx = 0
+    for k, n, _ in phases:
+        out.append('<rect class="%s" x="%.1f" y="28" width="10" height="10" rx="2"/>' % (slot[k], lx))
+        out.append('<text x="%.1f" y="37">%s</text>' % (lx + 14, escape(n)))
+        lx += 14 + len(n) * FONT_W + 18
+    t = 0.0
+    while t <= axis_max + 1e-9:
+        gx = plot_x + t * sx
+        out.append('<line class="grid" x1="%.1f" x2="%.1f" y1="50" y2="%.1f"/>' % (gx, gx, axis_y))
+        out.append('<text x="%.1f" y="%.1f" text-anchor="middle">%g</text>' % (gx, axis_y + 14, t))
+        t += tick
+    out.append('<line class="axis" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/>'
+               % (plot_x, plot_x + plot_w, axis_y, axis_y))
+    out.append('<text x="%.1f" y="%.1f" text-anchor="middle">time from the start, µs</text>'
+               % (plot_x + plot_w / 2, axis_y + 29))
+    out.extend(out_rows)
     out.append("</svg>")
     return "".join(out)
