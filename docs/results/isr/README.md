@@ -38,11 +38,11 @@ Per machine and placement: the compute time per second and the deadlines missed 
 | IQ-8275 EVK | CPU | 115 ms | none | — |
 | IQ-8275 EVK | device | 8479 ms | IMU, VIO | — |
 | Jetson Orin Nano | CPU | 125 ms | none | 0.128 W (module) |
-| Jetson Orin Nano | device | 1917 ms | IMU | 0.978 W (module), not reachable: IMU and VIO miss their deadlines |
+| Jetson Orin Nano | device | 1917 ms | IMU | 0.978 W (module), not reachable: IMU and VIO miss their deadlines; the stages need 3227 ms a second of the device |
 | Mac mini M2 | CPU | 42.5 ms | none | 0.175 W (package) |
-| Mac mini M2 | device | 3827 ms | IMU | 6.32 W (package), not reachable: IMU misses its deadline |
+| Mac mini M2 | device | 3827 ms | IMU | 6.32 W (package), not reachable: IMU misses its deadline; the stages need 3827 ms a second of the device |
 | Ventuno Q | CPU | 114 ms | none | 0.267 W (board) |
-| Ventuno Q | device | 2100 ms | IMU | 1.61 W (board), not reachable: IMU misses its deadline |
+| Ventuno Q | device | 2100 ms | IMU | 1.61 W (board), not reachable: IMU misses its deadline; the stages need 2209 ms a second of the device |
 | i7-12700K | CPU | 36.8 ms | none | 1.15 W (package) |
 
 No power monitor was read on IQ-8275 EVK, so it has no power here.

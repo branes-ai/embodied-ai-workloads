@@ -1333,26 +1333,60 @@ def _with_runs(pipe, results):
     return [s for s in _measured(pipe) if _stage_runs(s, results)]
 
 
+def _timed(r):
+    lat = r.get("latency") or {}
+    return lat.get("p50_ms") is not None and lat.get("p99_ms") is not None
+
+
 def _power_notes(pipe, results, machines, low):
-    """The notes for machines with no power in the composed view: no monitor read, or
-    readings of only some stages."""
-    stages, none, some = _measured(pipe), [], []
+    """The notes for machines with no power in the composed view, by what each stage
+    lacks there: an energy reading, or a p99 on the runs that have one (the energy view
+    picks only runs whose deadline it can check)."""
+    stages, none, gaps = _measured(pipe), [], []
     for hw in sorted(machines, key=lambda h: MACHINES.get(h, h)):
         if hw in low:
             continue
-        read = [s["short"] for s in stages
-                if any(r["hardware_id"] == hw and _energy(r) is not None for r in _stage_runs(s, results))]
-        if read:
-            some.append("%s has an energy reading of %s only" % (MACHINES.get(hw, hw), ", ".join(read)))
-        else:
+        no_reading, no_p99 = [], []
+        for s in stages:
+            read = [r for r in _stage_runs(s, results) if r["hardware_id"] == hw and _energy(r) is not None]
+            if not read:
+                no_reading.append(s["short"])
+            elif not any(_timed(r) for r in read):
+                no_p99.append(s["short"])
+        if len(no_reading) == len(stages):
             none.append(MACHINES.get(hw, hw))
+            continue
+        why = []
+        if no_reading:
+            why.append("no energy reading of %s" % ", ".join(no_reading))
+        if no_p99:
+            why.append("no p99 on the runs with an energy reading of %s" % ", ".join(no_p99))
+        if why:
+            gaps.append("%s has %s" % (MACHINES.get(hw, hw), " and ".join(why)))
     lines = []
     if none:
         lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
-    if some:
-        lines += ["%s: the pipeline's power needs a reading of every measured stage."
-                  % "; ".join(some), ""]
+    if gaps:
+        lines += ["%s: the pipeline's power needs, for every measured stage, a run with an energy "
+                  "reading and a p99." % "; ".join(gaps), ""]
     return lines
+
+
+def _unreachable(stages, runs):
+    """Why a placement's runs cannot keep the mission rates, or None: a stage past its
+    deadline, or an executor (the CPU, the device) busy more than 1000 ms a second."""
+    why = []
+    late = [s["short"] for s in stages if _misses(s, runs[s["key"]])]
+    if late:
+        why.append("%s misses its deadline" % late[0] if len(late) == 1
+                   else "%s miss their deadlines" % " and ".join(late))
+    busy = defaultdict(float)
+    for s in stages:
+        busy[_placement(runs[s["key"]])] += _duty_ms(s, runs[s["key"]])
+    for where in ("CPU", "device"):
+        if busy.get(where, 0) > 1000:
+            why.append("the stages need %s ms a second of the %s" % (_fmt_num(busy[where]), where))
+    return "; ".join(why) or None
 
 
 def _watts(stage, r):
@@ -1470,11 +1504,9 @@ def render_pipeline_summary(pipe, results):
                     w = sum(_watts(s, pr[s["key"]]) for s in stages)
                     scope = (pr[stages[0]["key"]].get("power") or {}).get("scope")
                     watts = "%s W (%s)" % (_fmt_num(w), scope) if scope else "%s W" % _fmt_num(w)
-                    late = [s["short"] for s in stages if _misses(s, pr[s["key"]])]
-                    if late:   # its runs cannot keep the rate, so the power is not reachable
-                        watts += ", not reachable: %s" % (
-                            "%s misses its deadline" % late[0] if len(late) == 1
-                            else "%s miss their deadlines" % " and ".join(late))
+                    why = _unreachable(stages, pr)
+                    if why:   # its runs cannot keep the rates, so the power is not reachable
+                        watts += ", not reachable: %s" % why
                 else:
                     watts = "—"
                 lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), place, duty, missed, watts))
@@ -1543,24 +1575,25 @@ def render_pipeline_energy(pipe, results):
     low = _composed(pipe, results, "energy")
     seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
     if not low:
-        lines += ["No machine has an energy reading of every measured stage yet.", ""]
+        lines += ["No machine has, for every measured stage, a run with an energy reading and a p99 yet.", ""]
     else:
         groups = []
         for hw in sorted(low, key=lambda h: MACHINES.get(h, h)):
             rows = []
             for place, runs in low[hw]:
                 segs = [(s["key"], _watts(s, runs[s["key"]]), None) for s in stages]
-                missed = [s["short"] for s in stages if _misses(s, runs[s["key"]])]
-                rows.append((place, segs, "misses: %s" % ", ".join(missed) if missed else None))
+                # The reason is in the summary; the chart's note has to fit beside the bar.
+                rows.append((place, segs, "not reachable" if _unreachable(stages, runs) else None))
             scope = (low[hw][0][1][stages[0]["key"]].get("power") or {}).get("scope")
             groups.append(("%s (%s)" % (MACHINES.get(hw, hw), scope) if scope else MACHINES.get(hw, hw),
                            rows))
         axis_max, tick = _fit_axis(groups, "W")
         lines += ["## Power at the mission rate", "",
                   "Each stage's energy per update above idle times its rate, stacked: the compute "
-                  "power the pipeline adds to the flight power. A row whose run misses a deadline "
-                  "names the stage: it could not run at that rate, so its power there is not "
-                  "reachable. Compare rows of one machine freely; across machines, a `board` "
+                  "power the pipeline adds to the flight power. A row is marked not reachable "
+                  "where its runs cannot keep the rates: a stage past its deadline, or the stages "
+                  "needing more than 1000 ms a second of one executor; the [summary](README.md) "
+                  "says which. Compare rows of one machine freely; across machines, a `board` "
                   "reading carries more than a `package` one.", "",
                   charts.timeline_chart("%s: power at the mission rates, above idle" % pipe["title"],
                                         phases, groups, axis_max, tick,

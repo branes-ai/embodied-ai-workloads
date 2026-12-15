@@ -1235,7 +1235,8 @@ def test_the_isr_power_is_each_stages_least_energy_times_its_rate(tmp_path):
     summary, energy = pages["README.md"], pages["energy.md"]
     assert _glance(summary, "Jetson Orin Nano", "CPU").endswith("| 0.1 W (board) |")
     assert _glance(summary, "Jetson Orin Nano", "device").endswith(
-        "| 1 W (board), not reachable: IMU misses its deadline |")
+        "| 1 W (board), not reachable: IMU misses its deadline; the stages need 1380 ms a second "
+        "of the device |")
     assert _glance(summary, "IQ-8275 EVK", "CPU").endswith("| — |")
     assert "No power monitor was read on IQ-8275 EVK" in summary
     assert "No power monitor was read on IQ-8275 EVK" in energy
@@ -1289,7 +1290,7 @@ def test_a_machine_with_energy_for_some_stages_is_not_said_to_have_no_monitor(tm
     for page in ("README.md", "energy.md"):
         text = pages[page]
         assert "No power monitor was read on IQ-8275 EVK, so" in text, page
-        assert "Jetson Orin Nano has an energy reading of IMU only" in text, page
+        assert "Jetson Orin Nano has no energy reading of VIO:" in text, page
         assert "No power monitor was read on IQ-8275 EVK, Jetson" not in text, page
 
 
@@ -1331,3 +1332,38 @@ def test_every_pipeline_has_at_most_three_measured_stages():
         stages = [s["key"] for s in p["stages"] if s.get("workload")]
         assert len(stages) <= 3, "%s: %s" % (p["name"], stages)
         assert len(stages) == len(set(stages)) and all(s.get("rate") for s in p["stages"]), p["name"]
+
+
+def test_a_reading_on_a_run_without_a_p99_is_reported_as_the_p99_it_lacks(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    no_p99 = _imu(0.1, units=1, mj=0.2)
+    no_p99["latency"]["p99_ms"] = None
+    _write(tmp_path, jet, "s1", no_p99)                  # the IMU's only reading, no p99
+    _write(tmp_path, jet, "s1", _imu(0.3))               # a p99, no reading
+    _write(tmp_path, jet, "s1", _vio(3.0, mj=1.0))
+    _, pages = _isr_pages(tmp_path)
+    for page in ("README.md", "energy.md"):
+        assert ("Jetson Orin Nano has no p99 on the runs with an energy reading of IMU:"
+                in pages[page]), page
+        assert "no energy reading of" not in pages[page], page
+    assert "No machine has, for every measured stage, a run with an energy reading and a p99 yet." \
+        in pages["energy.md"]
+
+
+def test_power_is_not_reachable_when_the_stages_overload_one_executor(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    # Each stage within its deadline, but 200 x 4 + 20 x 40 = 1600 ms a second of the CPU.
+    _write(tmp_path, jet, "s1", _stage("eskf", {"landmarks": 32}, 4.0, mj=1.0))
+    _write(tmp_path, jet, "s1", _stage("msckf", {"features": 100, "window": 10, "eliminate": "qr"},
+                                       40.0, mj=1.0))
+    _, pages = _isr_pages(tmp_path)
+    assert _glance(pages["README.md"], "Jetson Orin Nano", "CPU").endswith(
+        "| 0.22 W (board), not reachable: the stages need 1600 ms a second of the CPU |")
+    assert "not reachable" in pages["energy.md"]
+    # 200 x 1 + 20 x 10 = 400 ms a second: reachable.
+    other = tmp_path / "b"
+    _write(other, jet, "s1", _stage("eskf", {"landmarks": 32}, 1.0, mj=1.0))
+    _write(other, jet, "s1", _stage("msckf", {"features": 100, "window": 10, "eliminate": "qr"},
+                                    10.0, mj=1.0))
+    _, pages = _isr_pages(other)
+    assert _glance(pages["README.md"], "Jetson Orin Nano", "CPU").endswith("| 0.22 W (board) |")
