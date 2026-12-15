@@ -1049,3 +1049,85 @@ def test_the_percentage_axis_stays_0_to_100_and_an_off_range_nominal_is_not_prom
     assert "u over" in svg                              # the tooltip keeps the point
     assert 'class="nominal"' not in svg                 # n = 512 is not on this chart ...
     assert "the nominal size, n = 512, is outside these sizes" in svg   # ... and it says so
+
+
+def _msckf(features, window, how, fmt="f64", p50=2.0):
+    r = _xue_result(n=features * window, fmt=fmt)
+    r["model_id"] = "msckf"
+    r["conditions"]["parameters"] = {"features": features, "window": window, "eliminate": how}
+    r["latency"] = {"mean_ms": p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.2}
+    r["timestamp"] = "2026-12-14T10:%02d:%02dZ" % (features % 60, window)
+    return _powered(r, 10.0 * features)
+
+
+def test_a_workload_with_two_size_parameters_is_drawn_in_slices_one_per_sweep(tmp_path):
+    for how in ("qr", "schur"):
+        for L in (25, 50, 100, 200, 800):
+            _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(L, 10, how))
+        for W in (5, 20, 40):
+            _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(100, W, how))
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(50, 20, "qr", p50=7.77))   # in no slice
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    pages = results_page.render_class(cls, results)
+    summary, latency, energy = pages["README.md"], pages["latency.md"], pages["energy.md"]
+    heads = [l for l in latency.splitlines() if l.startswith("## msckf")]
+    assert heads == ["## msckf, qr, features = 100", "## msckf, qr, window = 10",
+                     "## msckf, schur, features = 100", "## msckf, schur, window = 10"]
+    # each slice sweeps its one parameter, the point (100, 10) in both
+    assert "msckf, qr, window = 10, f64: latency against features" in latency
+    assert "msckf, schur, features = 100, f64: latency against window" in latency
+    assert "the 50 ms budget of a 20 Hz camera frame" in latency
+    # the summary's XUE sweeps, with each slice's nominal value marked
+    assert "against features (log scale); dashed vertical: the nominal size, features = 100" in summary
+    assert "against window (log scale); dashed vertical: the nominal size, window = 10" in summary
+    assert "features = 100 and window = 10" in summary   # the page's nominal size
+    # bar charts at the chosen sizes of each slice's parameter
+    assert "\n### features = 25\n" in latency and "\n### window = 40\n" in latency
+    assert "\n### features = 50\n" not in latency
+    # energy at the nominal point, per slice
+    assert "msckf, qr, window = 10, features = 100, f64: energy per update" in energy
+    # the result outside every slice is on the data page, not in a chart
+    assert '"window": 20' not in summary
+    drawn = [r for slice_ in results_page._by_workload(cls, results).values()
+             for rows in slice_.values() for _, r in rows]
+    assert len(drawn) == 2 * (5 + 3 + 1)   # each sweep's points, (100, 10) in both
+    assert all(r["latency"]["p50_ms"] != 7.77 for r in drawn)
+    assert "7.77" not in latency
+    assert sum(1 for row in results_page.index_rows(results)
+               if row["parameters"] == {"features": 50, "window": 20, "eliminate": "qr"}) == 1
+
+
+def test_a_slice_name_gives_its_workload_and_nominal_without_rendering_first():
+    # derived from SLICES alone, not from state left by an earlier render
+    assert results_page._base("msckf, schur, window = 10") == "msckf"
+    assert results_page._nominal("msckf, schur, window = 10") == ("features", 100)
+    assert results_page._nominal("msckf, qr, features = 100") == ("window", 10)
+    assert results_page._base("msckf, qr, window = 7") == "msckf, qr, window = 7"   # no such sweep
+    assert results_page._nominal("eskf") == ("landmarks", 32)
+    assert results_page._nominal_text("msckf") == "features = 100 and window = 10"
+
+
+def test_a_class_with_no_result_in_a_slice_says_so_on_each_page(tmp_path):
+    # energy is recorded, so the energy page must not blame missing readings
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(50, 20, "qr"))
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    pages = results_page.render_class(cls, results)
+    for name in ("README.md", "latency.md", "energy.md"):
+        assert "no result is in a slice these pages draw" in pages[name], name
+        assert "features swept at window = 10 and window swept at features = 100" in pages[name]
+        assert "<svg" not in pages[name].split("</style>", 1)[-1], name
+    assert "has an energy reading" not in pages["energy.md"]
+
+
+def test_a_single_populated_slice_keeps_its_heading(tmp_path):
+    for L in (25, 50, 200, 400):   # not 100: (100, 10) is in the window sweep too
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(L, 10, "qr"))
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    assert list(results_page._by_workload(cls, results)) == ["msckf, qr, window = 10"]
+    pages = results_page.render_class(cls, results)
+    for name in ("README.md", "latency.md", "energy.md"):
+        assert "\n## msckf, qr, window = 10\n" in pages[name], name
+    assert "\n### features = 25\n" in pages["latency.md"]   # bars one level below

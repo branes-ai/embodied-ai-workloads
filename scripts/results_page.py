@@ -58,8 +58,10 @@ CLASSES = [
      "One 20 Hz camera frame of a multi-state constraint Kalman filter: the 15-state IMU and a "
      "window of W cloned poses (15 + 6W states, 75 at W = 10), updated from L features seen in "
      "every clone, each eliminated by a QR null space projection (qr) or a Schur complement "
-     "(schur); swept over L and over W. On a GPU the products, the factorizations and the solves "
-     "go to the device backend; the QRs and the rest run on the host."),
+     "(schur). Each elimination has two sweeps: L at W = 10, and W at L = 100; the charts and "
+     "headings name them as slices (msckf, qr, window = 10 is the sweep over L). On a GPU the "
+     "products, the factorizations and the solves go to the device backend; the QRs and the "
+     "rest run on the host."),
 ]
 RESERVED = {"readme", "data", "index"}   # names the overview and the data page use
 
@@ -274,8 +276,69 @@ def render_bars(workload, params, rows):
 
 
 # The nominal size of each workload, the one its application runs at: the XUE
-# summary's size. (parameter, value)
+# summary's size. (parameter, value). A workload in SLICES takes its nominal sizes from
+# there.
 NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
+
+# A workload with several size parameters is drawn in slices, each sweeping one of
+# them with the rest fixed, and one slice set per value of its `split` parameter:
+# (swept parameter, the fixed values, the swept parameter's nominal value). The fixed
+# values of each sweep are the other sweeps' nominal values, so the workload's nominal
+# point lies in every slice. A result outside every slice is on the data page only.
+SLICES = {"msckf": {"split": "eliminate",
+                    "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]}}
+
+
+def _slice_name(workload, split, fixed):
+    return "%s, %s, %s" % (workload, split, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
+
+
+def _slices(workload, params):
+    """[(slice name, swept key, nominal value)] holding a result with these parameters:
+    the workload itself where it has no slices."""
+    spec = SLICES.get(workload)
+    if not spec:
+        return [(workload, None, None)]
+    split = params.get(spec["split"])
+    return [(_slice_name(workload, split, fixed), key, nominal)
+            for key, fixed, nominal in spec["sweeps"]
+            if key in params and all(params.get(k) == v for k, v in fixed.items())]
+
+
+def _slice_info(name):
+    """(workload, swept key, nominal value) of a slice name, from SLICES alone; None for
+    a workload's own name."""
+    for workload, spec in SLICES.items():
+        prefix = workload + ", "
+        if not name.startswith(prefix):
+            continue
+        split = name[len(prefix):].split(", ", 1)[0]
+        for key, fixed, nominal in spec["sweeps"]:
+            if name == _slice_name(workload, split, fixed):
+                return workload, key, nominal
+    return None
+
+
+def _nominal(workload):
+    """(key, value) of the workload's nominal size, or of a slice's swept parameter."""
+    info = _slice_info(workload)
+    if info:
+        return info[1], info[2]
+    return NOMINAL.get(workload, (None, None))
+
+
+def _nominal_text(workload):
+    spec = SLICES.get(workload)
+    if spec:
+        return " and ".join("%s = %s" % (key, nominal) for key, _, nominal in spec["sweeps"])
+    if workload not in NOMINAL:
+        return "%s: none yet" % workload
+    return "%s = %s" % NOMINAL[workload]
+
+
+def _base(workload):
+    info = _slice_info(workload)
+    return info[0] if info else workload
 
 
 def xue(r):
@@ -354,7 +417,7 @@ def _fmt_mj(v):
 def render_xue_summary(workload, groups):
     """Per format: X, U and E against the size (the sweeps), then a table of X, U, E,
     energy and the peak at the nominal size."""
-    key, nominal = NOMINAL.get(workload, (None, None))
+    key, nominal = _nominal(workload)
     sweeps = render_xue_sweeps(workload, groups)
     rows = []
     for params, g in groups.items():
@@ -422,7 +485,7 @@ def render_xue_sweeps(workload, groups):
     key = _sweep_param(groups)
     if not key:
         return {}
-    nkey, nominal = NOMINAL.get(workload, (None, None))
+    nkey, nominal = _nominal(workload)
     nominal = nominal if nkey == key else None
     best = {}
     for g in groups.values():
@@ -472,16 +535,20 @@ def render_xue_sweeps(workload, groups):
 
 
 # Loop budgets, for the sweep charts' reference line: (ms, label).
-BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop")}
+BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop"),
+           "msckf": (50.0, "the 50 ms budget of a 20 Hz camera frame")}
 
 # For a swept workload, the sizes that get bar charts: the sweep chart covers the
 # rest, and the data page every number. A workload not listed gets them all.
-BAR_SIZES = {"eskf": (8, 64, 256), "gemm": (64, 256, 1024)}
+BAR_SIZES = {"eskf": (8, 64, 256), "gemm": (64, 256, 1024),
+             "msckf": {"features": (25, 100, 800), "window": (5, 40)}}   # by swept parameter
 
 
 def _bar_groups(workload, groups):
     """The parameter sets that get a bar chart, and a note on the ones left out."""
-    key, sizes = _sweep_param(groups), BAR_SIZES.get(workload)
+    key, sizes = _sweep_param(groups), BAR_SIZES.get(_base(workload))
+    if isinstance(sizes, dict):
+        sizes = sizes.get(key)
     every = _sorted_params(groups)
     if not key or not sizes:
         return every, ""
@@ -535,7 +602,7 @@ def render_sweeps(workload, groups):
              c.get("memory_space") or "", c["parameters"][key])
         if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
             best[k] = r
-    budget = BUDGETS.get(workload)
+    budget = BUDGETS.get(_base(workload))
     lines = []
     for fmt in sorted({k[0] for k in best}):
         mine = {k: r for k, r in best.items() if k[0] == fmt}
@@ -585,7 +652,7 @@ def render_sweeps(workload, groups):
 
 def _energy_bars(workload, groups):
     """Energy per update of every run at the nominal size, a chart per format."""
-    key, nominal = NOMINAL.get(workload, (None, None))
+    key, nominal = _nominal(workload)
     rows = [(rel, r) for g in groups.values() for rel, r in g
             if key and r["conditions"]["parameters"].get(key) == nominal]
     lines = []
@@ -704,7 +771,7 @@ def render_energy(cls, results, data_link="../data/README.md"):
                                   "so it has no energy charts" if missing else "every machine has one",
                                   data_link=data_link, data_route=_route(cls, 2)),
              charts.style_block(), ""]
-    several = len(by) > 1
+    several = _headed(by)
     drawn = False
     for workload in sorted(by):
         body = _energy_bars(workload, by[workload]) + _energy_sweeps(workload, by[workload])
@@ -712,7 +779,9 @@ def render_energy(cls, results, data_link="../data/README.md"):
             lines.append("## %s\n" % workload)
         lines += body
         drawn = drawn or bool(body)
-    if not drawn:
+    if not by:
+        lines += _outside_slices(cls, by, data_link)
+    elif not drawn:
         shown = [r for w in by for r in _selected(by[w])]    # each configuration's newest runs
         if any(_charted(r) for r in shown):
             why = "the readings are neither at the nominal size nor over three sizes or more."
@@ -760,11 +829,41 @@ CLASS_PAGES = ("README.md", "latency.md", "energy.md")
 
 
 def _by_workload(cls, results):
+    """{workload or slice: {parameters: [(rel, result)]}}. A slice's results carry only
+    its swept parameter, so it draws as a workload swept over one."""
     by = defaultdict(lambda: defaultdict(list))
     for rel, r in results:
-        if r["model_id"] in cls["workloads"]:
-            by[r["model_id"]][_params(r["conditions"])].append((rel, r))
+        if r["model_id"] not in cls["workloads"]:
+            continue
+        params = r["conditions"].get("parameters") or {}
+        for name, key, _ in _slices(r["model_id"], params):
+            if key is None:
+                by[name][_params(r["conditions"])].append((rel, r))
+                continue
+            c = dict(r["conditions"], parameters={key: params[key]})
+            by[name][_params(c)].append((rel, dict(r, conditions=c)))
     return by
+
+
+def _headed(by):
+    """Whether each workload or slice of a page gets its own heading: when there are
+    several, or when one is a slice (its name says which sweep it is)."""
+    return len(by) > 1 or any(_slice_info(w) for w in by)
+
+
+def _outside_slices(cls, by, data_link):
+    """The pages' note when the class has results but none lies in a slice they draw,
+    else []."""
+    if by:
+        return []
+    sweeps = []
+    for w, spec in sorted(SLICES.items()):
+        if w in cls["workloads"]:
+            sweeps.append("%s: %s" % (w, " and ".join(
+                "%s swept at %s" % (key, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
+                for key, fixed, _ in spec["sweeps"])))
+    return ["No chart yet: no result is in a slice these pages draw (%s); the "
+            "[data page](%s) lists them." % ("; ".join(sweeps), data_link), ""]
 
 
 def _route(cls, depth):
@@ -778,8 +877,7 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
     """A class's summary: XUE at each workload's nominal size, and the peaks it uses.
     The links are relative to the page."""
     by = _by_workload(cls, results)
-    nominal = ", ".join("%s = %s" % NOMINAL[w] if w in NOMINAL else "%s: none yet" % w
-                        for w in cls["workloads"])
+    nominal = ", ".join(_nominal_text(w) for w in cls["workloads"])
     peak_lines = render_peaks(results, cls["workloads"])
     lines = [SUMMARY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
                                    about=cls["about"] or "The %s workload." % cls["title"],
@@ -787,8 +885,8 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
                                    data_route=_route(cls, 1), overview_link=overview_link,
                                    peaks_link=" ([the peaks](#peak-throughput))" if peak_lines
                                    else " (`scripts/peaks.py`)")]
-    lines += [charts.style_block(), ""]
-    several = len(by) > 1
+    lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
+    several = _headed(by)
     for workload in sorted(by):
         if several:
             lines.append("## %s\n" % workload)
@@ -804,8 +902,8 @@ def render_latency(cls, results, data_link="../data/README.md"):
                                    about=cls["about"] or "The %s workload." % cls["title"],
                                    data_link=data_link, data_route=_route(cls, 2))]
     by = _by_workload(cls, results)
-    lines += [charts.style_block(), ""]
-    several = len(by) > 1
+    lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
+    several = _headed(by)
     for workload in sorted(by):
         groups = by[workload]
         if several:
