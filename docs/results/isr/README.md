@@ -1,0 +1,50 @@
+---
+sidebar:
+  label: "Summary"
+  group: "Pipeline: ISR drone"
+---
+# Pipeline: ISR drone
+
+An intelligence, surveillance and reconnaissance (ISR) quadrotor's autonomy pipeline, stage by stage at its loop rates. Its endurance depends on the compute power: on a 2 kg airframe at about 300 W of flight power, going from 10 W to 40 W of compute costs flight time ([mission-capability](https://github.com/branes-ai/mission-capability)'s energy and endurance model). This view shows which stage takes the time and the power, and where each stage runs best (issue [#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)).
+
+## The stages
+
+| Stage | Rate | Deadline | Workload and size | Results |
+|---|---|---|---|---|
+| IMU propagation and update | 200 Hz | 5 ms | ESKF, 15 states, 32 landmarks | measured: [eskf](../eskf/README.md) |
+| VIO update | 20 Hz | 50 ms | MSCKF, a window of 10 poses (75 states), 100 features | measured: [msckf](../msckf/README.md); qr in any format, schur in f64 only: schur in f32 can stop with P no longer positive definite |
+| Detection | 10–30 Hz | 33.3–100 ms | synapse's ViT encoder block | not measured yet: phase 2 ([#5](https://github.com/branes-ai/embodied-ai-workloads/issues/5)), on the GPUs in phase 4 ([#7](https://github.com/branes-ai/embodied-ai-workloads/issues/7)) |
+| Multi-target tracking | 10–30 Hz | 33.3–100 ms | a small KF per track (6 to 9 states), Mahalanobis gating | not measured yet: a new workload ([#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)) |
+| Mapping and loop closure | 1 Hz | 1000 ms | a pose-graph Gauss-Newton step | not measured yet: phase 5 ([#8](https://github.com/branes-ai/embodied-ai-workloads/issues/8)) |
+| Control | 100 Hz | 10 ms | MPC step, horizon 20 | not measured yet: phase 1 ([#4](https://github.com/branes-ai/embodied-ai-workloads/issues/4)) |
+
+The stages before these (image capture, the ISP, feature detection and KLT tracking) are not linear algebra and are not measured here. A stage not measured yet adds nothing to the totals: every total on these pages is of the measured stages only (IMU, VIO).
+
+## How the view is composed
+
+- **The stages run stand-alone.** Each measured stage comes from its own workload's results at the stage's size: the newest run of each configuration (backend, CPU build, memory space, number format). A run of the whole pipeline at once, with the stages contending for memory bandwidth, caches and clocks, is not measured yet ([#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)).
+- **Placements.** `CPU`: each stage on its best CPU run. `device`: each stage on its best device run (a GPU backend; the host glue of a hybrid run is in its time). `best per stage`: each stage where it does best, shown only where it differs from both. The latency pages pick each stage's run of least median latency, the energy page its run of least energy, so the two can pick different runs.
+- **The deadline** of a stage is its period, 1 / rate. A stage meets it when its p99 latency is within it.
+- **Compute time per second** is each stage's mean latency times its rate: the time its executor is busy each second. Stages on one executor add up, so a total above 1000 ms per second cannot keep up on it.
+- **Power at the mission rate** is each stage's energy per update above idle times its rate: what running it costs above standing still. It takes the energy of an update as independent of the rate, which a stand-alone run at full pace measures; idle time between updates, and the clocks a governor picks at a lower duty, can change it. It is labelled with its monitor's scope: `package`, `module` or `board`.
+- **Copies between stages** on different executors are not counted: the state handed from stage to stage is a few hundred bytes.
+
+## At a glance
+
+Per machine and placement: the compute time per second and the deadlines missed with each stage on its fastest run, and the power at the mission rate with each stage on its run of least energy. [Latency](latency.md) and [Energy](energy.md) break them down by stage.
+
+| Machine | Placement | Compute time per second | Deadlines missed | Power at the mission rate |
+|---|---|---|---|---|
+| IQ-8275 EVK | CPU | 115 ms | none | — |
+| IQ-8275 EVK | device | 8479 ms | IMU, VIO | — |
+| Jetson Orin Nano | CPU | 125 ms | none | 0.128 W (module) |
+| Jetson Orin Nano | device | 1917 ms | IMU | 0.978 W (module), not reachable: IMU and VIO miss their deadlines; the stages need 3227 ms a second of the device |
+| Mac mini M2 | CPU | 42.5 ms | none | 0.175 W (package) |
+| Mac mini M2 | device | 3827 ms | IMU | 6.32 W (package), not reachable: IMU misses its deadline; the stages need 3827 ms a second of the device |
+| Ventuno Q | CPU | 114 ms | none | 0.267 W (board) |
+| Ventuno Q | device | 2100 ms | IMU | 1.61 W (board), not reachable: IMU misses its deadline; the stages need 2209 ms a second of the device |
+| i7-12700K | CPU | 36.8 ms | none | 1.15 W (package) |
+
+No power monitor was read on IQ-8275 EVK, so it has no power here.
+
+<!-- generated by scripts/results_page.py from results/: edit the script, not this page -->

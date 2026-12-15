@@ -11,7 +11,7 @@ The suite covers four workloads. Three are implemented here on [MTL5](https://gi
 
 ## What this plan does not do
 
-- **Mission capability.** No workload closes a control loop or scores a mission. That is [mission-capability](https://github.com/branes-ai/mission-capability)'s job; it can use a latency distribution measured here as an input.
+- **Mission capability.** No workload closes a control loop or scores a mission. That is [mission-capability](https://github.com/branes-ai/mission-capability)'s job; it can use a latency distribution measured here as an input. The pipeline view (phase 7) lays the workloads out as a drone's pipeline, but it scores no mission either: it publishes each stage's latency and energy, which mission-capability's energy and endurance model reads, with its stage names and rates.
 - **Comparison with inference engines.** TensorRT, MLX, ONNX Runtime and llama.cpp are not benchmarked. Where a vendor stack runs the same transformer block, its time is recorded as the machine's ceiling, so a reader can see how far the MTL5 implementation is from it.
 - **Transformer stages.** The reusable transformer stage, its kernels and its quantization schemes live in synapse, where the mission stacks already get them. This suite builds on synapse and runs the experiments: the quantization sweeps, the scheme comparisons and the design-space exploration. See [The transformer: synapse](#the-transformer-synapse).
 - **Hardware models.** graphs (a private repository) models how a workload maps onto hardware. This suite provides the measurements its models are checked against.
@@ -141,6 +141,7 @@ Without these, a transformer stage on a GPU would run its softmax and normalizat
 | **4. The transformer on the GPUs** | phase 2's sweeps on every device backend and memory space | the results page shows both sides, against each machine's vendor-stack ceiling where one exists | [#7](https://github.com/branes-ai/embodied-ai-workloads/issues/7) |
 | **5. The pose-graph solve** | the sparse workload, CPU builds only | results on the CPU of every machine | [#8](https://github.com/branes-ai/embodied-ai-workloads/issues/8) |
 | **6. Comparison with graphs** | graphs' workload-level validation (its Hierarchy B) reads these results | graphs shows its estimate beside each measurement | [#9](https://github.com/branes-ai/embodied-ai-workloads/issues/9) |
+| **7. The pipeline view** | a drone autonomy pipeline (ISR first), stage by stage at its loop rates: each stage's latency against its deadline, its compute time per second and its power at the mission rate, per machine and placement; composed from the stages' own results first, then measured with all stages running at once | the pipeline pages show every stage's latency and energy, and the concurrent run beside the composed totals, on the phase 1 machines | [#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47) |
 
 Phase 1 comes first because its workloads run on today's backends, and state estimation leads it because it builds on existing work (mp-dsp's EKF benchmark, stillwater-sc/mp-dsp#227), so the first results can be published before any MTL5 work. The expected finding is that small dense problems run fastest on the CPU, and its size tells robot builders when offloading stops paying. Phase 2 needs no new work in MTL5 or synapse either, since synapse runs on the CPU today, so the quantization results come early. Phases 3 and 4 can overlap: the encoder block's gemms can be measured on a GPU as soon as batched and quantized gemm land.
 
@@ -161,3 +162,9 @@ Made on 2026-12-12:
 3. **Sizes are swept independently,** each past the point of failure, to measure what failure looks like.
 4. **embodied-ai-schemas stays the one place for result formats.** The fields this suite needs are added there, so every repo and component marshals results the same way.
 5. **The transformer stage lives in synapse,** not in this suite. Its kernels, quantization schemes and memory planner stay reusable by the mission stacks. This suite depends on synapse and owns the experiments and their results.
+
+Made on 2026-12-15, for the pipeline view ([#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)):
+
+6. **The ISR pipeline comes first,** since energy dominates its endurance and its stages are mostly this suite's workloads. Scout's first stages are not linear algebra, and already run in mission-capability.
+7. **This suite publishes each stage's latency and energy,** and mission-capability's energy and endurance model reads them; the stage names and rates match its pipeline definitions.
+8. **The record of a pipeline result** (its stages, rates, sizes and the results it is composed from) goes in embodied-ai-schemas. The composed view needs none: it is computed from the stage results when the pages are written.
