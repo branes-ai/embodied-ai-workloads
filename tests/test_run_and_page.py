@@ -1302,10 +1302,23 @@ def test_a_run_without_a_p99_is_not_a_latency_pick_and_breaks_no_page(tmp_path):
     _write(tmp_path, jet, "s1", _vio(3.0, mj=1.0))
     _, pages = _isr_pages(tmp_path)
     assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.3 |" in pages["latency.md"]
-    # The energy view may pick it: its energy is known, and no deadline is checked.
-    assert "| CPU | IMU | cpu openblas · host, f32 | 0.2 mJ |" in pages["energy.md"]
+    # Nor an energy pick, though its energy is the least: whether it keeps the rate is unknown.
+    assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.5 mJ |" in pages["energy.md"]
+    assert "cpu openblas · host" not in pages["energy.md"]
 
 
 def test_numbers_just_under_a_thousand_print_without_an_exponent():
     for f in (results_page._fmt_num, results_page._fmt_x, results_page._fmt_mj):
         assert f(999.6) == "1000" and f(999.4) == "999" and f(12.34) == "12.3", f
+
+
+def test_the_summary_lists_a_placement_only_the_energy_view_composes(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    _write(tmp_path, jet, "s1", _imu(0.3, mj=0.5))                                  # CPU: fastest, least energy
+    _write(tmp_path, jet, "s1", _imu(1.0, backend="cuda", space="device", mj=5.0))
+    _write(tmp_path, jet, "s1", _vio(3.0, mj=10.0))                                 # CPU: fastest
+    _write(tmp_path, jet, "s1", _vio(9.0, backend="cuda", space="device", mj=2.0))  # device: least energy
+    _, pages = _isr_pages(tmp_path)
+    row = _glance(pages["README.md"], "Jetson Orin Nano", "best per stage")
+    # 0.5 mJ x 200 Hz + 2 mJ x 20 Hz = 0.14 W; no latency row composes this placement.
+    assert row == "| Jetson Orin Nano | best per stage | — | — | 0.14 W (board) |"

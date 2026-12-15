@@ -1269,19 +1269,16 @@ def _placement(r):
 def _stage_picks(stage, results, by):
     """{(machine, "CPU" | "device"): result}: each placement's run of least median
     latency (by="latency") or of least energy per update (by="energy", runs with a
-    reading only)."""
+    reading only). A run without a p50 and a p99 is in neither: its deadline cannot be
+    checked, so whether it keeps the stage's rate is unknown."""
     best = {}
     for r in _stage_runs(stage, results):
-        if by == "energy":
-            v = _energy(r)
-            if v is None:
-                continue
-        else:
-            # The deadline check needs the p99, so a run without one is not a candidate.
-            lat = r.get("latency") or {}
-            v = lat.get("p50_ms")
-            if v is None or lat.get("p99_ms") is None:
-                continue
+        lat = r.get("latency") or {}
+        if lat.get("p50_ms") is None or lat.get("p99_ms") is None:
+            continue
+        v = _energy(r) if by == "energy" else lat["p50_ms"]
+        if v is None:
+            continue
         k = (r["hardware_id"], _placement(r))
         if k not in best or v < best[k][0]:
             best[k] = (v, r)
@@ -1456,11 +1453,18 @@ def render_pipeline_summary(pipe, results):
     else:
         lines += ["| Machine | Placement | Compute time per second | Deadlines missed | "
                   "Power at the mission rate |", "|---|---|---|---|---|"]
-        for hw in sorted(fast, key=lambda h: MACHINES.get(h, h)):
-            power = dict(low.get(hw, []))
-            for place, runs in fast[hw]:
-                duty = sum(_duty_ms(s, runs[s["key"]]) for s in stages)
-                missed = [s["short"] for s in stages if _misses(s, runs[s["key"]])]
+        order = ("CPU", "device", "best per stage")
+        for hw in sorted(set(fast) | set(low), key=lambda h: MACHINES.get(h, h)):
+            speed, power = dict(fast.get(hw, [])), dict(low.get(hw, []))
+            # Every placement either view composes: the latency and the energy picks differ,
+            # so one can have a best per stage row the other lacks.
+            for place in [p for p in order if p in speed or p in power]:
+                if place in speed:
+                    runs = speed[place]
+                    duty = "%s ms" % _fmt_num(sum(_duty_ms(s, runs[s["key"]]) for s in stages))
+                    missed = ", ".join(s["short"] for s in stages if _misses(s, runs[s["key"]])) or "none"
+                else:
+                    duty = missed = "—"
                 if place in power:
                     pr = power[place]
                     w = sum(_watts(s, pr[s["key"]]) for s in stages)
@@ -1473,10 +1477,9 @@ def render_pipeline_summary(pipe, results):
                             else "%s miss their deadlines" % " and ".join(late))
                 else:
                     watts = "—"
-                lines.append("| %s | %s | %s ms | %s | %s |" % (
-                    MACHINES.get(hw, hw), place, _fmt_num(duty), ", ".join(missed) or "none", watts))
+                lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), place, duty, missed, watts))
         lines.append("")
-        lines += _power_notes(pipe, results, fast, low)
+        lines += _power_notes(pipe, results, set(fast) | set(low), low)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
