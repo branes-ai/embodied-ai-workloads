@@ -1066,7 +1066,7 @@ def test_a_workload_with_two_size_parameters_is_drawn_in_slices_one_per_sweep(tm
             _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(L, 10, how))
         for W in (5, 20, 40):
             _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(100, W, how))
-    _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(50, 20, "qr"))   # in no slice
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(50, 20, "qr", p50=7.77))   # in no slice
     results = results_page.load(str(tmp_path))
     cls, = results_page.classes(results)
     pages = results_page.render_class(cls, results)
@@ -1089,5 +1089,10 @@ def test_a_workload_with_two_size_parameters_is_drawn_in_slices_one_per_sweep(tm
     assert "msckf, qr, window = 10, features = 100, f64: energy per update" in energy
     # the result outside every slice is on the data page, not in a chart
     assert '"window": 20' not in summary
+    drawn = [r for slice_ in results_page._by_workload(cls, results).values()
+             for rows in slice_.values() for _, r in rows]
+    assert len(drawn) == 2 * (5 + 3 + 1)   # each sweep's points, (100, 10) in both
+    assert all(r["latency"]["p50_ms"] != 7.77 for r in drawn)
+    assert "7.77" not in latency
     assert sum(1 for row in results_page.index_rows(results)
                if row["parameters"] == {"features": 50, "window": 20, "eliminate": "qr"}) == 1
