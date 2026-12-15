@@ -1142,9 +1142,11 @@ def test_the_documentation_map_links_every_class_page_in_sidebar_order():
     links = re.findall(r"\]\(results/([^)#\s]+)\)", row)
     results_dir = os.path.join(root, "results")
     classes = sorted(d for d in os.listdir(results_dir)
-                     if os.path.exists(os.path.join(results_dir, d, results_page.CLASS_PAGES[0]))
-                     and d != "data")
+                     if os.path.isdir(os.path.join(results_dir, d)) and d != "data")
     assert classes, results_dir
+    for cls in classes:
+        for page in results_page.CLASS_PAGES:
+            assert os.path.exists(os.path.join(results_dir, cls, page)), f"{cls}/{page}"
     data = links.index("data/README.md")
     for cls in classes:
         want = [f"{cls}/{p}" for p in results_page.CLASS_PAGES]
