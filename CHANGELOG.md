@@ -32,6 +32,23 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
   - Session `2026-12-14-eskf-rapl`: the i7's ESKF host sweeps again with RAPL
     package energy (generic x1, SIMD x1 and x12, OpenBLAS x12; k = 1..256, plus
     OpenBLAS at 512); 74 results, the i7's first with energy (#37).
+- **The MSCKF-style VIO update** (`workloads/msckf`, #41): one 20 Hz camera frame of a
+  multi-state constraint Kalman filter, the 15-state IMU and a window of W cloned
+  poses (15 + 6W states), updated from L features seen in every clone. Each feature
+  is eliminated by a QR null-space projection (`--eliminate qr`) or a Schur
+  complement in square-root information form (`--eliminate schur`). The QR and the
+  per-feature algebra stay on the host in the device and shared spaces (hybrid);
+  the work count X covers the device-capable operations only. f32 needs a small
+  stabilizing noise on P each frame and a converged start; `qr` stays within 0.2%
+  of the long-double reference, `schur` is a normal-equations form and can fail in
+  f32 (#44).
+  - Session `2026-12-14-msckf`: L = 25..800 at W = 10 and W = 5..40 at L = 100, both
+    eliminations, f32 and f64, on all five machines at one commit; 840 results of 900
+    runs, every failure schur in f32 (#44).
+- **Slices** (#43): a workload with several size parameters is drawn as slices,
+  each sweeping one parameter with the others at their nominal values (`SLICES` in
+  `scripts/results_page.py`). The MSCKF has four: features and window, per
+  elimination.
 - **An energy page per operator class** (`energy.md`): energy per update above idle
   at the nominal size, then against the size, with each machine labelled by its
   monitor's scope (package, module, board) and machines without a monitor named
@@ -39,6 +56,12 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Changed
 
+- **XUE as size sweeps** (#40): U and E on a linear 0 to 100% right axis, X on a
+  logarithmic left one. The summary draws a panel per run configuration against the
+  size, with the nominal size marked, then the table at the nominal size; the
+  separate XUE-across-sizes page is gone.
+- The XUE axis titles wear their series' colors: GFLOP/s blue, U orange, E green,
+  darkened in the light theme to 4.5:1 contrast (#42).
 - **XUE charts on two log axes** (#38): X (GFLOP/s) on the left, U and E on the
   right, spanning as many decades so one grid serves both. The ESKF's efficiency,
   under 1% on most runs and down to 1e-4 % on the GPUs, read as zero on the old
