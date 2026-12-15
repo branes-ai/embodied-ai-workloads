@@ -1154,6 +1154,29 @@ def test_the_documentation_map_links_every_class_page_in_sidebar_order():
         assert all(links.index(x) < data for x in want), cls
 
 
+def _mtt(targets, batch, p50=1.0):
+    r = _xue_result(n=targets)
+    r["model_id"] = "mtt"
+    r["conditions"]["parameters"] = {"targets": targets, "batch": batch}
+    r["latency"] = {"mean_ms": p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.2}
+    r["timestamp"] = "2026-12-15T10:%02d:%02dZ" % (targets % 60, len(batch))
+    return r
+
+
+def test_a_split_with_nothing_fixed_names_its_slices_by_the_split_alone(tmp_path):
+    for batch in ("loop", "stacked"):
+        for n in (4, 32, 256):
+            _write(tmp_path, "intel_core_i7_12700k", "s1", _mtt(n, batch))
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    assert cls["name"] == "mtt" and cls["title"] == "Multi-target tracking"
+    assert sorted(results_page._by_workload(cls, results)) == ["mtt, loop", "mtt, stacked"]
+    assert results_page._slice_info("mtt, stacked") == ("mtt", "targets", 32)
+    assert results_page._nominal("mtt, loop") == ("targets", 32)
+    pages = results_page.render_class(cls, results)
+    for name in ("README.md", "latency.md"):
+        assert "\n## mtt, loop\n" in pages[name] and "\n## mtt, stacked\n" in pages[name], name
+    assert "targets = 32" in pages["README.md"]
 ISR = results_page.PIPELINES[0]
 
 

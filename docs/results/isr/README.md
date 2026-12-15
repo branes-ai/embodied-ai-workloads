@@ -14,7 +14,7 @@ An intelligence, surveillance and reconnaissance (ISR) quadrotor's autonomy pipe
 | IMU propagation and update | 200 Hz | 5 ms | ESKF, 15 states, 32 landmarks | measured: [eskf](../eskf/README.md) |
 | VIO update | 20 Hz | 50 ms | MSCKF, a window of 10 poses (75 states), 100 features | measured: [msckf](../msckf/README.md); qr in any format, schur in f64 only: schur in f32 can stop with P no longer positive definite |
 | Detection | 10–30 Hz | 33.3–100 ms | synapse's ViT encoder block | not measured yet: phase 2 ([#5](https://github.com/branes-ai/embodied-ai-workloads/issues/5)), on the GPUs in phase 4 ([#7](https://github.com/branes-ai/embodied-ai-workloads/issues/7)) |
-| Multi-target tracking | 10–30 Hz | 33.3–100 ms | a small KF per track (6 to 9 states), Mahalanobis gating | not measured yet: a new workload ([#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)) |
+| Multi-target tracking | 20 Hz | 50 ms | 32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN | not measured yet: the workload is eaw-mtt, its sweeps are to come ([#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)) |
 | Mapping and loop closure | 1 Hz | 1000 ms | a pose-graph Gauss-Newton step | not measured yet: phase 5 ([#8](https://github.com/branes-ai/embodied-ai-workloads/issues/8)) |
 | Control | 100 Hz | 10 ms | MPC step, horizon 20 | not measured yet: phase 1 ([#4](https://github.com/branes-ai/embodied-ai-workloads/issues/4)) |
 

@@ -66,6 +66,15 @@ CLASSES = [
      "headings name them as slices (msckf, qr, window = 10 is the sweep over L). On a GPU the "
      "products, the factorizations and the solves go to the device backend; the QRs and the "
      "rest run on the host."),
+    ("mtt", "Multi-target tracking", "Tracking: multi-target", ("mtt",),
+     "One 20 Hz frame of a multi-target tracker, the ISR pipeline's tracking stage: N "
+     "constant-velocity Kalman filters (6 states each) measured as geolocated positions, gated "
+     "against every detection (90% of the targets plus N / 4 clutter points) and associated by "
+     "greedy nearest neighbour, swept over N. Each way of batching the filters is a slice: loop "
+     "runs one small filter per track, stacked runs the predict, the innovation covariances and "
+     "the gating as a few products over all tracks (mtt, stacked is its sweep over N). On a GPU "
+     "the products, and in loop the factorizations and solves, go to the device backend; the "
+     "association and the rest run on the host."),
 ]
 
 # The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
@@ -97,9 +106,10 @@ PIPELINES = [
          {"key": "detect", "name": "Detection", "rate": "10–30", "size": "synapse's ViT encoder block",
           "status": "not measured yet: phase 2 ([#5](%s/issues/5)), on the GPUs in phase 4 "
                     "([#7](%s/issues/7))" % (REPO, REPO)},
-         {"key": "track", "name": "Multi-target tracking", "rate": "10–30",
-          "size": "a small KF per track (6 to 9 states), Mahalanobis gating",
-          "status": "not measured yet: a new workload ([#47](%s/issues/47))" % REPO},
+         {"key": "track", "name": "Multi-target tracking", "rate": 20,
+          "size": "32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN",
+          "status": "not measured yet: the workload is eaw-mtt, its sweeps are to come "
+                    "([#47](%s/issues/47))" % REPO},
          {"key": "map", "name": "Mapping and loop closure", "rate": 1,
           "size": "a pose-graph Gauss-Newton step",
           "status": "not measured yet: phase 5 ([#8](%s/issues/8))" % REPO},
@@ -330,11 +340,13 @@ NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
 # values of each sweep are the other sweeps' nominal values, so the workload's nominal
 # point lies in every slice. A result outside every slice is on the data page only.
 SLICES = {"msckf": {"split": "eliminate",
-                    "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]}}
+                    "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]},
+          "mtt": {"split": "batch", "sweeps": [("targets", {}, 32)]}}
 
 
 def _slice_name(workload, split, fixed):
-    return "%s, %s, %s" % (workload, split, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
+    """"msckf, qr, window = 10"; with nothing fixed, "mtt, loop"."""
+    return ", ".join([workload, str(split)] + ["%s = %s" % kv for kv in sorted(fixed.items())])
 
 
 def _slices(workload, params):
@@ -904,7 +916,8 @@ def _outside_slices(cls, by, data_link):
     for w, spec in sorted(SLICES.items()):
         if w in cls["workloads"]:
             sweeps.append("%s: %s" % (w, " and ".join(
-                "%s swept at %s" % (key, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
+                "%s swept%s" % (key, " at " + ", ".join("%s = %s" % kv for kv in sorted(fixed.items()))
+                                if fixed else "")
                 for key, fixed, _ in spec["sweeps"])))
     return ["No chart yet: no result is in a slice these pages draw (%s); the "
             "[data page](%s) lists them." % ("; ".join(sweeps), data_link), ""]
