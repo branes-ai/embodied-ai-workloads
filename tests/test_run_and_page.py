@@ -1380,3 +1380,14 @@ def test_power_is_not_reachable_when_the_stages_overload_one_executor(tmp_path):
                                     10.0, mj=1.0))
     _, pages = _isr_pages(other)
     assert _glance(pages["README.md"], "Jetson Orin Nano", "CPU").endswith("| 0.22 W (board) |")
+
+
+def test_a_reading_without_an_idle_baseline_is_not_called_a_missing_monitor(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    _write(tmp_path, jet, "s1", _powered(_imu(0.3), 0.5, idle_subtracted=False))
+    _write(tmp_path, jet, "s1", _powered(_vio(3.0), 1.0, idle_subtracted=False))
+    _, pages = _isr_pages(tmp_path)
+    for page in ("README.md", "energy.md"):
+        assert "No power monitor was read on Jetson" not in pages[page], page
+        assert ("Jetson Orin Nano has no idle baseline under the readings of IMU, VIO, so no energy "
+                "above idle") in pages[page], page

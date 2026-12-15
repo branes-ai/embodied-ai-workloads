@@ -1339,30 +1339,37 @@ def _timed(r):
 
 
 def _power_notes(pipe, results, machines, low):
-    """The notes for machines with no power in the composed view, by what each stage
-    lacks there: an energy reading, or a p99 on the runs that have one (the energy view
-    picks only runs whose deadline it can check)."""
+    """The notes for machines with no power in the composed view, by the first thing
+    each stage lacks there: a monitor read, an idle baseline under its readings (the
+    energy is above idle), or a p50 and a p99 on the runs with an energy reading (the
+    energy view picks only runs whose deadline it can check)."""
     stages, none, gaps = _measured(pipe), [], []
     for hw in sorted(machines, key=lambda h: MACHINES.get(h, h)):
         if hw in low:
             continue
-        no_reading, untimed = [], defaultdict(list)
+        no_monitor, no_idle, untimed = [], [], defaultdict(list)
         for s in stages:
-            read = [r for r in _stage_runs(s, results) if r["hardware_id"] == hw and _energy(r) is not None]
-            if not read:
-                no_reading.append(s["short"])
+            mine = [r for r in _stage_runs(s, results) if r["hardware_id"] == hw]
+            read = [r for r in mine if _energy(r) is not None]
+            if not any((r.get("power") or {}).get("source") for r in mine):
+                no_monitor.append(s["short"])
+            elif not read:
+                no_idle.append(s["short"])
             elif not any(_timed(r) for r in read):
                 # Name what the runs with a reading lack: each field none has, or else
                 # (each is on some run) a run with both.
                 lacks = [k for k in ("p50", "p99")
                          if not any((r.get("latency") or {}).get(k + "_ms") is not None for r in read)]
                 untimed[" and ".join(lacks) if lacks else "run with both a p50 and a p99"].append(s["short"])
-        if len(no_reading) == len(stages):
+        if len(no_monitor) == len(stages):
             none.append(MACHINES.get(hw, hw))
             continue
         why = []
-        if no_reading:
-            why.append("no energy reading of %s" % ", ".join(no_reading))
+        if no_monitor:
+            why.append("no energy reading of %s" % ", ".join(no_monitor))
+        if no_idle:
+            why.append("no idle baseline under the readings of %s, so no energy above idle"
+                       % ", ".join(no_idle))
         for lack, names in untimed.items():
             why.append("no %s on the runs with an energy reading of %s" % (lack, ", ".join(names)))
         if why:
@@ -1372,7 +1379,7 @@ def _power_notes(pipe, results, machines, low):
         lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
     if gaps:
         lines += ["%s: the pipeline's power needs, for every measured stage, a run with an energy "
-                  "reading, a p50 and a p99." % "; ".join(gaps), ""]
+                  "reading above idle, a p50 and a p99." % "; ".join(gaps), ""]
     return lines
 
 
