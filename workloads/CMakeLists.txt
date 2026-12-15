@@ -1,3 +1,4 @@
 # One folder per workload. Each builds one executable, eaw-<workload>.
 add_subdirectory(gemm)
 add_subdirectory(eskf)
+add_subdirectory(msckf)

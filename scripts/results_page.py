@@ -54,6 +54,12 @@ CLASSES = [
      "one update from k landmarks, each measured in the body frame (3k measurement rows), swept "
      "over k. On a GPU the products, the factorization and the solves go to the device backend, "
      "and the rest runs on the host."),
+    ("msckf", "State estimation: MSCKF-style VIO update", "State estimation: MSCKF", ("msckf",),
+     "One 20 Hz camera frame of a multi-state constraint Kalman filter: the 15-state IMU and a "
+     "window of W cloned poses (15 + 6W states, 75 at W = 10), updated from L features seen in "
+     "every clone, each eliminated by a QR null space projection (qr) or a Schur complement "
+     "(schur); swept over L and over W. On a GPU the products, the factorizations and the solves "
+     "go to the device backend; the QRs and the rest run on the host."),
 ]
 RESERVED = {"readme", "data", "index"}   # names the overview and the data page use
 

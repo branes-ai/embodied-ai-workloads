@@ -51,6 +51,12 @@ jobs:
             python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
               --results "$RUNNER_TEMP/results" \
               -- build/${{ matrix.compiler }}/workloads/eskf/eaw-eskf --landmarks 8 --updates 200 --format $fmt
+            for how in qr schur; do
+              python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+                --results "$RUNNER_TEMP/results" \
+                -- build/${{ matrix.compiler }}/workloads/msckf/eaw-msckf --features 20 --window 5 --updates 50 \
+                   --format $fmt --eliminate $how
+            done
           done
           python scripts/results_page.py --results "$RUNNER_TEMP/results" --pages-dir "$RUNNER_TEMP/pages"
           cat "$RUNNER_TEMP/pages/README.md"
