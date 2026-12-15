@@ -62,8 +62,11 @@
 // shows as a position difference of about a metre or more. The check runs one
 // period (1000 frames) up to 64 targets, and fewer above in proportion to the
 // reference's O(N^2) gating, never under 20 frames (reference_frames). The run
-// fails if the tracks do not follow the targets: a position RMSE over the check
-// above TRACKING_LIMIT.
+// fails if the tracks do not follow the targets: more than LOST_FRACTION of its
+// track-frames off their targets (a position error over OFF_TARGET), or more than
+// that fraction of the tracks off target at the timed run's last frame. A track
+// that loses its target is never deleted or restarted, so it coasts away; an RMSE
+// would fail a 1024-target run for two such tracks of 1024.
 
 #include <algorithm>
 #include <array>
@@ -100,7 +103,29 @@ constexpr double PD = 0.9;             // fraction of the targets detected each 
 constexpr double SIGMA_Z = 2.0;        // geolocation noise, m
 constexpr double SIGMA_A = 2.0;        // process noise, white acceleration, m/s^2
 constexpr double GATE = 16.27;         // chi-square, 3 degrees of freedom, 0.999
-constexpr double TRACKING_LIMIT = 10.0;  // position RMSE above which a run fails, m
+constexpr double OFF_TARGET = 10.0;      // a track this far from its target has lost it, m
+constexpr double LOST_FRACTION = 0.01;   // more of the tracks (or track-frames) off target fails a run
+
+// The tracks more than OFF_TARGET from their targets, and the squared error summed.
+template <typename F>
+std::size_t off_target(F& f, const std::vector<std::array<double, 3>>& truth, double& sq) {
+    std::size_t off = 0;
+    for (std::size_t i = 0; i < truth.size(); ++i) {
+        const auto p = f.position(i);
+        double e2 = 0.0;
+        for (int r = 0; r < 3; ++r) {
+            const double e = static_cast<double>(p[r]) - truth[i][r];
+            e2 += e * e;
+        }
+        sq += e2;
+        if (!(e2 <= OFF_TARGET * OFF_TARGET)) ++off;
+    }
+    return off;
+}
+
+inline bool too_many_lost(std::size_t off, std::size_t of) {
+    return static_cast<double>(off) > LOST_FRACTION * static_cast<double>(of);
+}
 
 enum class batching { loop, stacked };
 
@@ -654,27 +679,27 @@ eaw::precision error_of(const world& W, batching b, const std::string& format) {
     tracker<R, eaw::space::host> ref(W, b);
     const std::size_t frames = reference_frames(W.n);
     double max_dp = 0.0, sq = 0.0;
-    std::size_t differ = 0;
+    std::size_t differ = 0, off = 0;
     for (std::size_t k = 0; k < frames; ++k) {
         f.step(k);
         ref.step(k);
         for (std::size_t i = 0; i < W.n; ++i) {
             const auto p = f.position(i);
             const auto pr = ref.position(i);
-            for (int r = 0; r < 3; ++r) {
+            for (int r = 0; r < 3; ++r)
                 max_dp = std::max(max_dp, static_cast<double>(std::fabs(static_cast<R>(p[r]) - pr[r])));
-                const double e = static_cast<double>(p[r]) - W.truth[k][i][r];
-                sq += e * e;
-            }
             if (f.assignment()[i] != ref.assignment()[i]) ++differ;
         }
+        off += off_target(f, W.truth[k], sq);
     }
     const double rmse = std::sqrt(sq / static_cast<double>(frames * W.n));
     if (std::getenv("EAW_MTT_DEBUG"))
-        std::cerr << "eaw-mtt: position RMSE " << rmse << " m; " << differ << " of " << frames * W.n
-                  << " track-frames associated differently from the reference\n";
-    if (!(rmse < TRACKING_LIMIT))
-        throw std::runtime_error("the tracks do not follow the targets: position RMSE " + std::to_string(rmse) + " m");
+        std::cerr << "eaw-mtt: position RMSE " << rmse << " m; " << off << " of " << frames * W.n
+                  << " track-frames off target; " << differ
+                  << " associated differently from the reference\n";
+    if (too_many_lost(off, frames * W.n))
+        throw std::runtime_error("the tracks do not follow the targets: " + std::to_string(off) + " of " +
+                                 std::to_string(frames * W.n) + " track-frames off target");
     R big = 0, err = 0;
     for (std::size_t i = 0; i < W.n; ++i) {
         const auto P = f.covariance(i);
@@ -714,19 +739,13 @@ int run_mtt(eaw::options& o, eaw::description d, std::size_t n, batching b, std:
         });
         work = (f.flops() - warm_flops) / static_cast<double>(k - warm);  // the timed frames' mean
         // The timed tracker too must still follow the targets, at its last frame.
-        const auto& truth = W.truth[(k - 1) % FRAMES];
         double sq = 0.0;
-        for (std::size_t i = 0; i < n; ++i) {
-            const auto p = f.position(i);
-            for (int r = 0; r < 3; ++r) {
-                const double e = static_cast<double>(p[r]) - truth[i][r];
-                sq += e * e;
-            }
-        }
-        const double rmse = std::sqrt(sq / static_cast<double>(n));
-        if (!(rmse < TRACKING_LIMIT))
-            throw std::runtime_error("the timed tracks do not follow the targets: position RMSE " +
-                                     std::to_string(rmse) + " m at frame " + std::to_string(k));
+        const std::size_t off = off_target(f, W.truth[(k - 1) % FRAMES], sq);
+        if (std::getenv("EAW_MTT_DEBUG"))
+            std::cerr << "eaw-mtt: " << off << " of " << n << " tracks off target after " << k << " frames\n";
+        if (too_many_lost(off, n))
+            throw std::runtime_error("the timed tracks do not follow the targets: " + std::to_string(off) + " of " +
+                                     std::to_string(n) + " off target at frame " + std::to_string(k));
         return timing;
     }();
     d.work_per_update = work;
