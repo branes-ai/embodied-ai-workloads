@@ -1257,9 +1257,14 @@ def test_the_pipeline_pages_and_overview_entry_come_with_a_stages_results(tmp_pa
     for name in results_page.CLASS_PAGES:
         assert str(pages_dir / "isr" / name) in files
     overview = results_page.render_overview(results)
-    assert "[Pipeline: ISR drone](isr/README.md)" in overview and "Measured so far: IMU, VIO, of 6" in overview
-    # Only the IMU stage has a run, so no machine has a run of every measured stage.
-    assert "No machine has a run of every measured stage yet." in files[str(pages_dir / "isr" / "README.md")]
+    assert "[Pipeline: ISR drone](isr/README.md)" in overview and "Measured so far: IMU, of 6" in overview
+    # Only the IMU stage has a run, so no machine has a run of every measured stage, and
+    # the VIO stage links no msckf page, which is not generated.
+    summary = files[str(pages_dir / "isr" / "README.md")]
+    assert "No machine has a run of every measured stage yet." in summary
+    assert "no msckf result at this size yet" in summary and "../msckf/" not in summary
+    assert "so it waits for VIO." in summary
+    assert "measured: [eskf](../eskf/README.md)" in summary
 
 
 def test_a_workload_named_like_a_pipeline_gets_another_page_name(tmp_path):
@@ -1268,3 +1273,30 @@ def test_a_workload_named_like_a_pipeline_gets_another_page_name(tmp_path):
     _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     cls, = results_page.classes(results_page.load(str(tmp_path)))
     assert cls["name"] != "isr"
+
+
+def test_a_machine_with_energy_for_some_stages_is_not_said_to_have_no_monitor(tmp_path):
+    jet, evk = "nvidia_jetson_orin_nano_8gb", "qualcomm_iq8275_evk"
+    _write(tmp_path, jet, "s1", _imu(0.3, mj=0.5))
+    _write(tmp_path, jet, "s1", _vio(3.0))                       # no reading
+    _write(tmp_path, evk, "s1", _imu(0.2, hw=evk, units=8))
+    _write(tmp_path, evk, "s1", _vio(3.0, hw=evk, units=8))
+    _, pages = _isr_pages(tmp_path)
+    for page in ("README.md", "energy.md"):
+        text = pages[page]
+        assert "No power monitor was read on IQ-8275 EVK, so" in text, page
+        assert "Jetson Orin Nano has an energy reading of IMU only" in text, page
+        assert "No power monitor was read on IQ-8275 EVK, Jetson" not in text, page
+
+
+def test_a_run_without_a_p99_is_not_a_latency_pick_and_breaks_no_page(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    no_p99 = _imu(0.1, units=1, mj=0.2)
+    no_p99["latency"]["p99_ms"] = no_p99["latency"]["max_ms"] = None
+    _write(tmp_path, jet, "s1", no_p99)                         # fastest, least energy, no p99
+    _write(tmp_path, jet, "s1", _imu(0.3, mj=0.5))
+    _write(tmp_path, jet, "s1", _vio(3.0, mj=1.0))
+    _, pages = _isr_pages(tmp_path)
+    assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.3 |" in pages["latency.md"]
+    # The energy view may pick it: its energy is known, and no deadline is checked.
+    assert "| CPU | IMU | cpu openblas · host, f32 | 0.2 mJ |" in pages["energy.md"]

@@ -989,7 +989,7 @@ def render_overview(results, data_link="data/README.md"):
     if pipes:
         lines.append("## Pipelines\n")
     for p in pipes:
-        measured = [st["short"] for st in _measured(p)]
+        measured = [st["short"] for st in _with_runs(p, results)]
         lines.append("- **[%s](%s/README.md)**: the latency and the energy of each stage, at its "
                      "loop rate, composed per machine from the stages' own results. Measured so far: "
                      "%s, of %d stages.\n" % (p["title"], p["name"], ", ".join(measured),
@@ -1276,8 +1276,10 @@ def _stage_picks(stage, results, by):
             if v is None:
                 continue
         else:
-            v = (r.get("latency") or {}).get("p50_ms")
-            if v is None:
+            # The deadline check needs the p99, so a run without one is not a candidate.
+            lat = r.get("latency") or {}
+            v = lat.get("p50_ms")
+            if v is None or lat.get("p99_ms") is None:
                 continue
         k = (r["hardware_id"], _placement(r))
         if k not in best or v < best[k][0]:
@@ -1319,7 +1321,40 @@ def _duty_ms(stage, r):
 
 
 def _misses(stage, r):
-    return (r.get("latency") or {}).get("p99_ms", 0) > _deadline_ms(stage)
+    """Whether the run's p99 is past the stage's deadline; False where it has no p99."""
+    p99 = (r.get("latency") or {}).get("p99_ms")
+    return p99 is not None and p99 > _deadline_ms(stage)
+
+
+def _fmt_opt(v):
+    return "—" if v is None else _fmt_num(v)
+
+
+def _with_runs(pipe, results):
+    """The measured stages that have a run at their size."""
+    return [s for s in _measured(pipe) if _stage_runs(s, results)]
+
+
+def _power_notes(pipe, results, machines, low):
+    """The notes for machines with no power in the composed view: no monitor read, or
+    readings of only some stages."""
+    stages, none, some = _measured(pipe), [], []
+    for hw in sorted(machines, key=lambda h: MACHINES.get(h, h)):
+        if hw in low:
+            continue
+        read = [s["short"] for s in stages
+                if any(r["hardware_id"] == hw and _energy(r) is not None for r in _stage_runs(s, results))]
+        if read:
+            some.append("%s has an energy reading of %s only" % (MACHINES.get(hw, hw), ", ".join(read)))
+        else:
+            none.append(MACHINES.get(hw, hw))
+    lines = []
+    if none:
+        lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
+    if some:
+        lines += ["%s: the pipeline's power needs a reading of every measured stage."
+                  % "; ".join(some), ""]
+    return lines
 
 
 def _watts(stage, r):
@@ -1363,8 +1398,9 @@ def _fit_axis(groups, unit, floor=0.0):
     return axis_max, tick
 
 
-def _stage_table(pipe, link_depth):
+def _stage_table(pipe, results, link_depth):
     up = "../" * link_depth
+    have = {s["key"] for s in _with_runs(pipe, results)}
     lines = ["## The stages", "",
              "| Stage | Rate | Deadline | Workload and size | Results |",
              "|---|---|---|---|---|"]
@@ -1373,7 +1409,9 @@ def _stage_table(pipe, link_depth):
         rate = "%s Hz" % s["rate"]
         if s.get("workload"):
             dl = "%s ms" % _fmt_num(_deadline_ms(s))
-            res = "measured: [%s](%s%s/README.md)" % (s["workload"], up, s["class"])
+            # A stage with a run has its workload's class pages; one without has no link.
+            res = ("measured: [%s](%s%s/README.md)" % (s["workload"], up, s["class"])
+                   if s["key"] in have else "no %s result at this size yet" % s["workload"])
             if s.get("admissible_text"):
                 res += "; %s" % s["admissible_text"]
         else:
@@ -1385,6 +1423,9 @@ def _stage_table(pipe, link_depth):
               "tracking) are not linear algebra and are not measured here. A stage not measured "
               "yet adds nothing to the totals: every total on these pages is of the measured "
               "stages only (%s)." % ", ".join(s["short"] for s in _measured(pipe)), ""]
+    if have != {s["key"] for s in _measured(pipe)}:
+        lines += ["A total needs a run of every measured stage, so it waits for %s." % ", ".join(
+            s["short"] for s in _measured(pipe) if s["key"] not in have), ""]
     return lines
 
 
@@ -1401,7 +1442,7 @@ def render_pipeline_summary(pipe, results):
     stages = _measured(pipe)
     lines = [PIPELINE_HEADER.format(page="Summary", label=_quote(pipe["label"]), title=pipe["title"],
                                     suffix="", about=pipe["about"])]
-    lines += _stage_table(pipe, 1)
+    lines += _stage_table(pipe, results, 1)
     lines += [PIPELINE_METHOD.format(repo=REPO)]
     fast, low = _composed(pipe, results, "latency"), _composed(pipe, results, "energy")
     lines += ["## At a glance", "",
@@ -1434,9 +1475,7 @@ def render_pipeline_summary(pipe, results):
                 lines.append("| %s | %s | %s ms | %s | %s |" % (
                     MACHINES.get(hw, hw), place, _fmt_num(duty), ", ".join(missed) or "none", watts))
         lines.append("")
-        no_power = sorted(MACHINES.get(h, h) for h in fast if h not in low)
-        if no_power:
-            lines += ["No power monitor was read on %s, so it has no power." % ", ".join(no_power), ""]
+        lines += _power_notes(pipe, results, fast, low)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
@@ -1481,10 +1520,10 @@ def render_pipeline_latency(pipe, results):
             for s in stages:
                 r = runs[s["key"]]
                 lat = r["latency"]
-                p99 = _fmt_num(lat["p99_ms"]) + (" (misses)" if _misses(s, r) else "")
+                p99 = _fmt_opt(lat.get("p99_ms")) + (" (misses)" if _misses(s, r) else "")
                 lines.append("| %s | %s | %s | %s | %s | %s | %s ms | %s ms |" % (
                     place, s["short"], _stage_run_label(r), _fmt_num(lat["p50_ms"]), p99,
-                    _fmt_num(lat["max_ms"]), _fmt_num(_deadline_ms(s)), _fmt_num(_duty_ms(s, r))))
+                    _fmt_opt(lat.get("max_ms")), _fmt_num(_deadline_ms(s)), _fmt_num(_duty_ms(s, r))))
         lines.append("")
     lines.append(MARKER + "\n")
     return "\n".join(lines)
@@ -1499,7 +1538,6 @@ def render_pipeline_energy(pipe, results):
              "[%s](README.md)." % pipe["title"], "", charts.style_block(), ""]
     low = _composed(pipe, results, "energy")
     seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
-    no_power = sorted(MACHINES.get(h, h) for h in seen if h not in low)
     if not low:
         lines += ["No machine has an energy reading of every measured stage yet.", ""]
     else:
@@ -1535,8 +1573,7 @@ def render_pipeline_energy(pipe, results):
                         place, s["short"], _stage_run_label(r), _fmt_mj(_energy(r)), s["rate"],
                         _fmt_num(_watts(s, r))))
             lines.append("")
-    if no_power:
-        lines += ["No power monitor was read on %s, so it has no energy here." % ", ".join(no_power), ""]
+    lines += _power_notes(pipe, results, seen, low)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
