@@ -1096,3 +1096,13 @@ def test_a_workload_with_two_size_parameters_is_drawn_in_slices_one_per_sweep(tm
     assert "7.77" not in latency
     assert sum(1 for row in results_page.index_rows(results)
                if row["parameters"] == {"features": 50, "window": 20, "eliminate": "qr"}) == 1
+
+
+def test_a_slice_name_gives_its_workload_and_nominal_without_rendering_first():
+    # derived from SLICES alone, not from state left by an earlier render
+    assert results_page._base("msckf, schur, window = 10") == "msckf"
+    assert results_page._nominal("msckf, schur, window = 10") == ("features", 100)
+    assert results_page._nominal("msckf, qr, features = 100") == ("window", 10)
+    assert results_page._base("msckf, qr, window = 7") == "msckf, qr, window = 7"   # no such sweep
+    assert results_page._nominal("eskf") == ("landmarks", 32)
+    assert results_page._nominal_text("msckf") == "features = 100 and window = 10"

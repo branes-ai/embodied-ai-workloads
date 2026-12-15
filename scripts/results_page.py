@@ -276,16 +276,21 @@ def render_bars(workload, params, rows):
 
 
 # The nominal size of each workload, the one its application runs at: the XUE
-# summary's size. (parameter, value)
-NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32), "msckf": ("features", 100)}
+# summary's size. (parameter, value). A workload in SLICES takes its nominal sizes from
+# there.
+NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
 
 # A workload with several size parameters is drawn in slices, each sweeping one of
 # them with the rest fixed, and one slice set per value of its `split` parameter:
-# (swept parameter, the fixed values, the swept parameter's nominal value). The nominal
-# point of the workload (NOMINAL) lies in every slice. A result outside every slice is
-# on the data page only.
+# (swept parameter, the fixed values, the swept parameter's nominal value). The fixed
+# values of each sweep are the other sweeps' nominal values, so the workload's nominal
+# point lies in every slice. A result outside every slice is on the data page only.
 SLICES = {"msckf": {"split": "eliminate",
                     "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]}}
+
+
+def _slice_name(workload, split, fixed):
+    return "%s, %s, %s" % (workload, split, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
 
 
 def _slices(workload, params):
@@ -294,37 +299,46 @@ def _slices(workload, params):
     spec = SLICES.get(workload)
     if not spec:
         return [(workload, None, None)]
-    out = []
     split = params.get(spec["split"])
-    for key, fixed, nominal in spec["sweeps"]:
-        if key in params and all(params.get(k) == v for k, v in fixed.items()):
-            name = "%s, %s, %s" % (workload, split, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
-            out.append((name, key, nominal))
-    return out
+    return [(_slice_name(workload, split, fixed), key, nominal)
+            for key, fixed, nominal in spec["sweeps"]
+            if key in params and all(params.get(k) == v for k, v in fixed.items())]
 
 
-_SLICE_INFO = {}   # slice name -> (workload, swept key, nominal value)
+def _slice_info(name):
+    """(workload, swept key, nominal value) of a slice name, from SLICES alone; None for
+    a workload's own name."""
+    for workload, spec in SLICES.items():
+        prefix = workload + ", "
+        if not name.startswith(prefix):
+            continue
+        split = name[len(prefix):].split(", ", 1)[0]
+        for key, fixed, nominal in spec["sweeps"]:
+            if name == _slice_name(workload, split, fixed):
+                return workload, key, nominal
+    return None
 
 
 def _nominal(workload):
     """(key, value) of the workload's nominal size, or of a slice's swept parameter."""
-    if workload in _SLICE_INFO:
-        _, key, value = _SLICE_INFO[workload]
-        return key, value
+    info = _slice_info(workload)
+    if info:
+        return info[1], info[2]
     return NOMINAL.get(workload, (None, None))
 
 
 def _nominal_text(workload):
+    spec = SLICES.get(workload)
+    if spec:
+        return " and ".join("%s = %s" % (key, nominal) for key, _, nominal in spec["sweeps"])
     if workload not in NOMINAL:
         return "%s: none yet" % workload
-    spec = SLICES.get(workload)
-    if not spec:
-        return "%s = %s" % NOMINAL[workload]
-    return " and ".join("%s = %s" % (key, nominal) for key, _, nominal in spec["sweeps"])
+    return "%s = %s" % NOMINAL[workload]
 
 
 def _base(workload):
-    return _SLICE_INFO[workload][0] if workload in _SLICE_INFO else workload
+    info = _slice_info(workload)
+    return info[0] if info else workload
 
 
 def xue(r):
@@ -820,11 +834,10 @@ def _by_workload(cls, results):
         if r["model_id"] not in cls["workloads"]:
             continue
         params = r["conditions"].get("parameters") or {}
-        for name, key, nominal in _slices(r["model_id"], params):
+        for name, key, _ in _slices(r["model_id"], params):
             if key is None:
                 by[name][_params(r["conditions"])].append((rel, r))
                 continue
-            _SLICE_INFO[name] = (r["model_id"], key, nominal)
             c = dict(r["conditions"], parameters={key: params[key]})
             by[name][_params(c)].append((rel, dict(r, conditions=c)))
     return by
