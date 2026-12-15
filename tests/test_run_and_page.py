@@ -1251,13 +1251,17 @@ def test_the_pipeline_pages_and_overview_entry_come_with_a_stages_results(tmp_pa
     files = results_page.outputs(results, str(pages_dir), str(index_dir))
     assert not any(os.sep + "isr" + os.sep in p for p in files)
     assert "## Pipelines" not in results_page.render_overview(results)
+    # An ESKF result, but not at the stage's size: the pages, and no stage measured.
+    _write(tmp_path / "r", "intel_core_i7_12700k", "s1", _stage("eskf", {"landmarks": 8}, 0.1, hw="intel_core_i7_12700k", units=12))
+    overview = results_page.render_overview(results_page.load(str(tmp_path / "r")))
+    assert "Measured so far: none of its 6 stages yet." in overview
     _write(tmp_path / "r", "intel_core_i7_12700k", "s1", _imu(0.1, hw="intel_core_i7_12700k", units=12))
     results = results_page.load(str(tmp_path / "r"))
     files = results_page.outputs(results, str(pages_dir), str(index_dir))
     for name in results_page.CLASS_PAGES:
         assert str(pages_dir / "isr" / name) in files
     overview = results_page.render_overview(results)
-    assert "[Pipeline: ISR drone](isr/README.md)" in overview and "Measured so far: IMU, of 6" in overview
+    assert "[Pipeline: ISR drone](isr/README.md)" in overview and "Measured so far: 1 of its 6 stages (IMU)." in overview
     # Only the IMU stage has a run, so no machine has a run of every measured stage, and
     # the VIO stage links no msckf page, which is not generated.
     summary = files[str(pages_dir / "isr" / "README.md")]
@@ -1300,3 +1304,8 @@ def test_a_run_without_a_p99_is_not_a_latency_pick_and_breaks_no_page(tmp_path):
     assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.3 |" in pages["latency.md"]
     # The energy view may pick it: its energy is known, and no deadline is checked.
     assert "| CPU | IMU | cpu openblas · host, f32 | 0.2 mJ |" in pages["energy.md"]
+
+
+def test_numbers_just_under_a_thousand_print_without_an_exponent():
+    for f in (results_page._fmt_num, results_page._fmt_x, results_page._fmt_mj):
+        assert f(999.6) == "1000" and f(999.4) == "999" and f(12.34) == "12.3", f

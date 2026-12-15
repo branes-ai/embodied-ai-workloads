@@ -433,7 +433,7 @@ def _run_label(r):
 
 
 def _fmt_x(v):
-    return "%.3g" % v if v < 1000 else "%.0f" % v
+    return "%.3g" % v if v < 999.5 else "%.0f" % v   # %.3g writes 999.6 as 1e+03
 
 
 def _fmt_pct(v):
@@ -455,7 +455,7 @@ def _charted(r):
 
 
 def _fmt_mj(v):
-    return "—" if v is None else ("%.3g" % v if v < 1000 else "%.0f" % v)
+    return "—" if v is None else ("%.3g" % v if v < 999.5 else "%.0f" % v)
 
 
 def render_xue_summary(workload, groups):
@@ -990,10 +990,11 @@ def render_overview(results, data_link="data/README.md"):
         lines.append("## Pipelines\n")
     for p in pipes:
         measured = [st["short"] for st in _with_runs(p, results)]
+        so_far = ("%d of its %d stages (%s)" % (len(measured), len(p["stages"]), ", ".join(measured))
+                  if measured else "none of its %d stages yet" % len(p["stages"]))
         lines.append("- **[%s](%s/README.md)**: the latency and the energy of each stage, at its "
-                     "loop rate, composed per machine from the stages' own results. Measured so far: "
-                     "%s, of %d stages.\n" % (p["title"], p["name"], ", ".join(measured),
-                                              len(p["stages"])))
+                     "loop rate, composed per machine from the stages' own results. Measured so "
+                     "far: %s.\n" % (p["title"], p["name"], so_far))
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
@@ -1245,7 +1246,7 @@ def _deadline_ms(stage):
 
 
 def _fmt_num(v):
-    return "%.3g" % v if v < 1000 else "%.0f" % v
+    return "%.3g" % v if v < 999.5 else "%.0f" % v   # %.3g writes 999.6 as 1e+03
 
 
 def _measured(pipe):
