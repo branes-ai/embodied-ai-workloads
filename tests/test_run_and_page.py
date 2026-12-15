@@ -1152,3 +1152,119 @@ def test_the_documentation_map_links_every_class_page_in_sidebar_order():
         want = [f"{cls}/{p}" for p in results_page.CLASS_PAGES]
         assert [x for x in links if x in want] == want, cls
         assert all(links.index(x) < data for x in want), cls
+
+
+ISR = results_page.PIPELINES[0]
+
+
+def _stage(workload, params, p50, mean=None, hw="nvidia_jetson_orin_nano_8gb", backend="cpu",
+           space="host", fmt="f32", mj=None, units=6):
+    r = _xue_result(hw=hw, backend=backend, space=space, fmt=fmt, units=units,
+                    server="cpu" if backend == "cpu" else "gpu")
+    r["model_id"] = workload
+    r["conditions"]["parameters"] = dict(params)
+    if backend == "cpu":   # its own build per thread count, so each is a configuration
+        r["conditions"]["runtime_version"], r["conditions"]["threads"] = "MTL5 over openblas", units
+    r["latency"] = {"mean_ms": mean or p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.5}
+    return _powered(r, mj) if mj is not None else r
+
+
+def _imu(p50, **kw):
+    return _stage("eskf", {"landmarks": 32}, p50, **kw)
+
+
+def _vio(p50, how="qr", **kw):
+    return _stage("msckf", {"features": 100, "window": 10, "eliminate": how}, p50, **kw)
+
+
+def _isr_pages(tmp_path):
+    results = results_page.load(str(tmp_path))
+    return results, results_page.render_pipeline(ISR, results)
+
+
+def _glance(summary, machine, place):
+    return next(l for l in summary.splitlines() if l.startswith("| %s | %s |" % (machine, place)))
+
+
+def test_the_isr_pipeline_composes_each_placement_from_its_stages_fastest_runs(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    _write(tmp_path, jet, "s1", _imu(0.3, mean=0.4))                       # CPU: 0.4 ms x 200 Hz = 80 ms/s
+    _write(tmp_path, jet, "s1", _imu(0.9, units=1))                        # a slower CPU build
+    _write(tmp_path, jet, "s1", _imu(6.0, backend="cuda", space="device"))  # misses 5 ms
+    _write(tmp_path, jet, "s1", _vio(3.0))                                 # CPU: 3 ms x 20 Hz = 60 ms/s
+    _write(tmp_path, jet, "s1", _vio(2.0, backend="cuda", space="device"))  # the device wins VIO
+    _write(tmp_path, jet, "s1", _stage("eskf", {"landmarks": 8}, 0.01))    # not the stage's size
+    results, pages = _isr_pages(tmp_path)
+    summary = pages["README.md"]
+    assert _glance(summary, "Jetson Orin Nano", "CPU").startswith("| Jetson Orin Nano | CPU | 140 ms | none |")
+    assert _glance(summary, "Jetson Orin Nano", "device").startswith(
+        "| Jetson Orin Nano | device | 1240 ms | IMU |")
+    # Best per stage: the IMU on the CPU, the VIO on the device.
+    assert _glance(summary, "Jetson Orin Nano", "best per stage").startswith(
+        "| Jetson Orin Nano | best per stage | 120 ms | none |")
+    # The stages not measured are listed, and add nothing.
+    for name in ("Detection", "Multi-target tracking", "Mapping and loop closure", "Control"):
+        assert "| %s |" % name in summary and "not measured yet" in summary
+    assert "measured stages only (IMU, VIO)" in summary
+    latency = pages["latency.md"]
+    assert "| device | IMU | cuda · device, f32 | 6 | 6.6 (misses) |" in latency
+    assert "<svg" in latency and "misses: IMU" in latency
+
+
+def test_the_vio_stage_never_flies_schur_in_f32(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    _write(tmp_path, jet, "s1", _imu(0.3))
+    _write(tmp_path, jet, "s1", _vio(1.0, how="schur", fmt="f32"))    # fastest, but it can fail
+    _write(tmp_path, jet, "s1", _vio(2.5, how="schur", fmt="f64"))
+    _write(tmp_path, jet, "s1", _vio(3.0, how="qr", fmt="f32"))
+    _, pages = _isr_pages(tmp_path)
+    assert "| CPU | VIO | cpu openblas ×6 · host, f64, schur | 2.5 |" in pages["latency.md"]
+    assert "f32, schur" not in pages["latency.md"]
+
+
+def test_the_isr_power_is_each_stages_least_energy_times_its_rate(tmp_path):
+    jet, evk = "nvidia_jetson_orin_nano_8gb", "qualcomm_iq8275_evk"
+    _write(tmp_path, jet, "s1", _imu(0.3, mj=0.5))                         # 0.5 mJ x 200 Hz = 0.1 W
+    _write(tmp_path, jet, "s1", _imu(0.2, mj=0.8, units=1))                # faster, but more energy
+    _write(tmp_path, jet, "s1", _vio(3.0, mj=-0.1))                        # at or below idle: 0 W
+    _write(tmp_path, jet, "s1", _imu(6.0, backend="cuda", space="device", mj=4.0))   # 0.8 W, misses
+    _write(tmp_path, jet, "s1", _vio(9.0, backend="cuda", space="device", mj=10.0))  # 0.2 W
+    _write(tmp_path, evk, "s1", _imu(0.2, hw=evk, units=8))                # no monitor
+    _write(tmp_path, evk, "s1", _vio(3.0, hw=evk, units=8))
+    _, pages = _isr_pages(tmp_path)
+    summary, energy = pages["README.md"], pages["energy.md"]
+    assert _glance(summary, "Jetson Orin Nano", "CPU").endswith("| 0.1 W (board) |")
+    assert _glance(summary, "Jetson Orin Nano", "device").endswith(
+        "| 1 W (board), not reachable: IMU misses its deadline |")
+    assert _glance(summary, "IQ-8275 EVK", "CPU").endswith("| — |")
+    assert "No power monitor was read on IQ-8275 EVK" in summary
+    assert "No power monitor was read on IQ-8275 EVK" in energy
+    assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.5 mJ | 200 Hz | 0.1 W |" in energy
+    assert "| CPU | VIO | cpu openblas ×6 · host, f32, qr | -0.1 mJ | 20 Hz | 0 W |" in energy
+    assert "| CPU | IMU | cpu openblas · host, f32 |" in pages["latency.md"]   # the faster build
+
+
+def test_the_pipeline_pages_and_overview_entry_come_with_a_stages_results(tmp_path):
+    pages_dir, index_dir = tmp_path / "pages", tmp_path / "index"
+    _write(tmp_path / "r", "intel_core_i7_12700k", "s1", RESULT)          # gemm only
+    results = results_page.load(str(tmp_path / "r"))
+    files = results_page.outputs(results, str(pages_dir), str(index_dir))
+    assert not any(os.sep + "isr" + os.sep in p for p in files)
+    assert "## Pipelines" not in results_page.render_overview(results)
+    _write(tmp_path / "r", "intel_core_i7_12700k", "s1", _imu(0.1, hw="intel_core_i7_12700k", units=12))
+    results = results_page.load(str(tmp_path / "r"))
+    files = results_page.outputs(results, str(pages_dir), str(index_dir))
+    for name in results_page.CLASS_PAGES:
+        assert str(pages_dir / "isr" / name) in files
+    overview = results_page.render_overview(results)
+    assert "[Pipeline: ISR drone](isr/README.md)" in overview and "Measured so far: IMU, VIO, of 6" in overview
+    # Only the IMU stage has a run, so no machine has a run of every measured stage.
+    assert "No machine has a run of every measured stage yet." in files[str(pages_dir / "isr" / "README.md")]
+
+
+def test_a_workload_named_like_a_pipeline_gets_another_page_name(tmp_path):
+    r = copy.deepcopy(RESULT)
+    r["model_id"] = "isr"
+    _write(tmp_path, "intel_core_i7_12700k", "s1", r)
+    cls, = results_page.classes(results_page.load(str(tmp_path)))
+    assert cls["name"] != "isr"
