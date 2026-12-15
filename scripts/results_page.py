@@ -106,10 +106,9 @@ PIPELINES = [
          {"key": "detect", "name": "Detection", "rate": "10–30", "size": "synapse's ViT encoder block",
           "status": "not measured yet: phase 2 ([#5](%s/issues/5)), on the GPUs in phase 4 "
                     "([#7](%s/issues/7))" % (REPO, REPO)},
-         {"key": "track", "name": "Multi-target tracking", "rate": 20,
-          "size": "32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN",
-          "status": "not measured yet: the workload is eaw-mtt, its sweeps are to come "
-                    "([#47](%s/issues/47))" % REPO},
+         {"key": "track", "name": "Multi-target tracking", "short": "Track", "rate": 20,
+          "workload": "mtt", "params": {"targets": 32}, "class": "mtt",
+          "size": "32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN"},
          {"key": "map", "name": "Mapping and loop closure", "rate": 1,
           "size": "a pose-graph Gauss-Newton step",
           "status": "not measured yet: phase 5 ([#8](%s/issues/8))" % REPO},
@@ -1419,9 +1418,10 @@ def _watts(stage, r):
 
 
 def _stage_run_label(r):
-    params = r["conditions"].get("parameters") or {}
-    how = params.get("eliminate")
-    return "%s, %s%s" % (_run_label(r), r["variant"], ", " + how if how else "")
+    """The run, its format, and its slice where its workload has slices (qr, stacked)."""
+    split = SLICES.get(r["model_id"], {}).get("split")
+    how = (r["conditions"].get("parameters") or {}).get(split) if split else None
+    return "%s, %s%s" % (_run_label(r), r["variant"], ", %s" % how if how else "")
 
 
 def _nice_axis(v, ticks=5):
