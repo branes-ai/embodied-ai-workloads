@@ -11,7 +11,10 @@ BenchmarkResult whose hardware_id is its machine folder. From them:
   For a workload swept over one size parameter, latency against it, as small
   multiples per machine; then one bar chart per parameter set and number
   format, each machine, backend and memory space from its newest session.
-- docs/results/README.md, the results overview: the classes, each with a link.
+- docs/results/<pipeline>/, one folder per pipeline view (PIPELINES) with a result of a
+  stage: a drone autonomy pipeline stage by stage at its loop rates, composed per machine
+  from the stages' own results (summary, latency, energy).
+- docs/results/README.md, the results overview: the classes and the pipelines, each with a link.
 - docs/results/data/README.md, the data page: every result of every session in
   one table to filter and sort, built from the index.
 Each page ends with MARKER; a page with it that no class needs any more is
@@ -23,6 +26,7 @@ deleted when the pages are written, and reported by --check.
 import argparse
 import glob
 import json
+import math
 import os
 import re
 import sys
@@ -72,7 +76,48 @@ CLASSES = [
      "the products, and in loop the factorizations and solves, go to the device backend; the "
      "association and the rest run on the host."),
 ]
-RESERVED = {"readme", "data", "index"}   # names the overview and the data page use
+
+# The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
+# composed from each stage's stand-alone results. A stage with a workload is measured
+# at its parameters; admissible, if given, says which of its runs the pipeline could
+# fly (a configuration that can fail is not one). A stage without a workload is listed
+# as not measured, with where it will come from, and adds nothing to the totals.
+PIPELINES = [
+    {"name": "isr", "title": "Pipeline: ISR drone", "label": "Pipeline: ISR drone",
+     "about": "An intelligence, surveillance and reconnaissance (ISR) quadrotor's autonomy "
+              "pipeline, stage by stage at its loop rates. Its endurance depends on the compute "
+              "power: on a 2 kg airframe at about 300 W of flight power, going from 10 W to 40 W "
+              "of compute costs flight time ([mission-capability](https://github.com/branes-ai/"
+              "mission-capability)'s energy and endurance model). This view shows which stage "
+              "takes the time and the power, and where each stage runs best (issue "
+              "[#47](%s/issues/47))." % REPO,
+     "stages": [
+         {"key": "imu", "name": "IMU propagation and update", "short": "IMU", "rate": 200,
+          "workload": "eskf", "params": {"landmarks": 32}, "class": "eskf",
+          "size": "ESKF, 15 states, 32 landmarks"},
+         {"key": "vio", "name": "VIO update", "short": "VIO", "rate": 20,
+          "workload": "msckf", "params": {"features": 100, "window": 10}, "class": "msckf",
+          "size": "MSCKF, a window of 10 poses (75 states), 100 features",
+          # schur in f32 can stop with P no longer positive definite: not flyable.
+          "admissible": lambda r: not (r["conditions"]["parameters"].get("eliminate") == "schur"
+                                       and r["variant"] == "f32"),
+          "admissible_text": "qr in any format, schur in f64 only: schur in f32 can stop with "
+                             "P no longer positive definite"},
+         {"key": "detect", "name": "Detection", "rate": "10–30", "size": "synapse's ViT encoder block",
+          "status": "not measured yet: phase 2 ([#5](%s/issues/5)), on the GPUs in phase 4 "
+                    "([#7](%s/issues/7))" % (REPO, REPO)},
+         {"key": "track", "name": "Multi-target tracking", "rate": 20,
+          "size": "32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN",
+          "status": "not measured yet: the workload is eaw-mtt, its sweeps are to come "
+                    "([#47](%s/issues/47))" % REPO},
+         {"key": "map", "name": "Mapping and loop closure", "rate": 1,
+          "size": "a pose-graph Gauss-Newton step",
+          "status": "not measured yet: phase 5 ([#8](%s/issues/8))" % REPO},
+         {"key": "control", "name": "Control", "rate": 100, "size": "MPC step, horizon 20",
+          "status": "not measured yet: phase 1 ([#4](%s/issues/4))" % REPO},
+     ]},
+]
+RESERVED = {"readme", "data", "index"} | {p["name"] for p in PIPELINES}   # names other pages use
 
 OVERVIEW_HEADER = """# Results
 
@@ -400,7 +445,7 @@ def _run_label(r):
 
 
 def _fmt_x(v):
-    return "%.3g" % v if v < 1000 else "%.0f" % v
+    return "%.3g" % v if v < 999.5 else "%.0f" % v   # %.3g writes 999.6 as 1e+03
 
 
 def _fmt_pct(v):
@@ -422,7 +467,7 @@ def _charted(r):
 
 
 def _fmt_mj(v):
-    return "—" if v is None else ("%.3g" % v if v < 1000 else "%.0f" % v)
+    return "—" if v is None else ("%.3g" % v if v < 999.5 else "%.0f" % v)
 
 
 def render_xue_summary(workload, groups):
@@ -952,6 +997,17 @@ def render_overview(results, data_link="data/README.md"):
         lines.append("- **[%s](%s/README.md)**: %d results from %s; %s; newest session %s.%s\n" % (
             c["title"], c["name"], len(mine), ", ".join(machines), ", ".join(backends),
             sessions[-1], (" " + c["about"]) if c["about"] else ""))
+    pipes = [p for p in PIPELINES
+             if any(r["model_id"] == st.get("workload") for _, r in results for st in p["stages"])]
+    if pipes:
+        lines.append("## Pipelines\n")
+    for p in pipes:
+        measured = [st["short"] for st in _with_runs(p, results)]
+        so_far = ("%d of its %d stages (%s)" % (len(measured), len(p["stages"]), ", ".join(measured))
+                  if measured else "none of its %d stages yet" % len(p["stages"]))
+        lines.append("- **[%s](%s/README.md)**: the latency and the energy of each stage, at its "
+                     "loop rate, composed per machine from the stages' own results. Measured so "
+                     "far: %s.\n" % (p["title"], p["name"], so_far))
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
@@ -1169,6 +1225,429 @@ DATA_TABLE_JS = r"""(function () {
 """
 
 
+# ----------------------------------------------------------------------------
+# The pipeline views (PIPELINES): each measured stage's runs at its parameters,
+# composed per machine into placements, on a summary, a latency and an energy page.
+
+PIPELINE_HEADER = """---
+sidebar:
+  label: "{page}"
+  group: "{label}"
+---
+# {title}{suffix}
+
+{about}
+"""
+
+PIPELINE_METHOD = """## How the view is composed
+
+- **The stages run stand-alone.** Each measured stage comes from its own workload's results at the stage's size: the newest run of each configuration (backend, CPU build, memory space, number format). A run of the whole pipeline at once, with the stages contending for memory bandwidth, caches and clocks, is not measured yet ([#47]({repo}/issues/47)).
+- **Placements.** `CPU`: each stage on its best CPU run. `device`: each stage on its best device run (a GPU backend; the host glue of a hybrid run is in its time). `best per stage`: each stage where it does best, shown only where it differs from both. The latency pages pick each stage's run of least median latency, the energy page its run of least energy, so the two can pick different runs.
+- **The deadline** of a stage is its period, 1 / rate. A stage meets it when its p99 latency is within it.
+- **Compute time per second** is each stage's mean latency times its rate: the time its executor is busy each second. Stages on one executor add up, so a total above 1000 ms per second cannot keep up on it.
+- **Power at the mission rate** is each stage's energy per update above idle times its rate: what running it costs above standing still. It takes the energy of an update as independent of the rate, which a stand-alone run at full pace measures; idle time between updates, and the clocks a governor picks at a lower duty, can change it. It is labelled with its monitor's scope: `package`, `module` or `board`.
+- **Copies between stages** on different executors are not counted: the state handed from stage to stage is a few hundred bytes.
+"""
+
+
+def _rate_hz(stage):
+    return stage["rate"] if isinstance(stage["rate"], (int, float)) else None
+
+
+def _deadline_ms(stage):
+    return 1000.0 / stage["rate"]
+
+
+def _fmt_num(v):
+    return "%.3g" % v if v < 999.5 else "%.0f" % v   # %.3g writes 999.6 as 1e+03
+
+
+def _measured(pipe):
+    return [s for s in pipe["stages"] if s.get("workload")]
+
+
+def _stage_runs(stage, results):
+    """The newest run of each configuration at the stage's parameters that it admits."""
+    want, ok = stage["params"], stage.get("admissible") or (lambda r: True)
+    rows = [(rel, r) for rel, r in results if r["model_id"] == stage["workload"]
+            and all((r["conditions"].get("parameters") or {}).get(k) == v for k, v in want.items())
+            and ok(r)]
+    return _selected({"": rows})
+
+
+def _placement(r):
+    return "CPU" if r["conditions"].get("backend") == "cpu" else "device"
+
+
+def _stage_picks(stage, results, by):
+    """{(machine, "CPU" | "device"): result}: each placement's run of least median
+    latency (by="latency") or of least energy per update (by="energy", runs with a
+    reading only). A run without a p50 and a p99 is in neither: its deadline cannot be
+    checked, so whether it keeps the stage's rate is unknown."""
+    best = {}
+    for r in _stage_runs(stage, results):
+        lat = r.get("latency") or {}
+        if lat.get("p50_ms") is None or lat.get("p99_ms") is None:
+            continue
+        v = _energy(r) if by == "energy" else lat["p50_ms"]
+        if v is None:
+            continue
+        k = (r["hardware_id"], _placement(r))
+        if k not in best or v < best[k][0]:
+            best[k] = (v, r)
+    return {k: r for k, (v, r) in best.items()}
+
+
+def _composed(pipe, results, by):
+    """{machine: [(placement, {stage key: result})]}: CPU, device, and best per stage
+    (each stage's better of the two) where it differs from both; a placement is listed
+    only where every measured stage has a run in it."""
+    stages = _measured(pipe)
+    picks = {s["key"]: _stage_picks(s, results, by) for s in stages}
+
+    def value(r):
+        return _energy(r) if by == "energy" else r["latency"]["p50_ms"]
+    out = {}
+    for hw in sorted({k[0] for p in picks.values() for k in p}):
+        rows = []
+        for place in ("CPU", "device"):
+            if all((hw, place) in picks[s["key"]] for s in stages):
+                rows.append((place, {s["key"]: picks[s["key"]][(hw, place)] for s in stages}))
+        best = {}
+        for s in stages:
+            have = [picks[s["key"]][(hw, p)] for p in ("CPU", "device") if (hw, p) in picks[s["key"]]]
+            if have:
+                best[s["key"]] = min(have, key=value)
+        if len(best) == len(stages) and all(best != dict(m) for _, m in rows):
+            rows.append(("best per stage", best))
+        if rows:
+            out[hw] = rows
+    return out
+
+
+def _duty_ms(stage, r):
+    """Compute time per second, ms: the mean latency times the rate."""
+    lat = r.get("latency") or {}
+    return (lat.get("mean_ms") or lat.get("p50_ms")) * stage["rate"]
+
+
+def _misses(stage, r):
+    """Whether the run's p99 is past the stage's deadline; False where it has no p99."""
+    p99 = (r.get("latency") or {}).get("p99_ms")
+    return p99 is not None and p99 > _deadline_ms(stage)
+
+
+def _fmt_opt(v):
+    return "—" if v is None else _fmt_num(v)
+
+
+def _with_runs(pipe, results):
+    """The measured stages that have a run at their size."""
+    return [s for s in _measured(pipe) if _stage_runs(s, results)]
+
+
+def _timed(r):
+    lat = r.get("latency") or {}
+    return lat.get("p50_ms") is not None and lat.get("p99_ms") is not None
+
+
+def _power_notes(pipe, results, machines, low):
+    """The notes for machines with no power in the composed view, by the first thing
+    each stage lacks there: a monitor read, an idle baseline under its readings (the
+    energy is above idle), or a p50 and a p99 on the runs with an energy reading (the
+    energy view picks only runs whose deadline it can check)."""
+    stages, none, gaps = _measured(pipe), [], []
+    for hw in sorted(machines, key=lambda h: MACHINES.get(h, h)):
+        if hw in low:
+            continue
+        no_monitor, no_idle, untimed = [], [], defaultdict(list)
+        for s in stages:
+            mine = [r for r in _stage_runs(s, results) if r["hardware_id"] == hw]
+            read = [r for r in mine if _energy(r) is not None]
+            if not any((r.get("power") or {}).get("source") for r in mine):
+                no_monitor.append(s["short"])
+            elif not read:
+                no_idle.append(s["short"])
+            elif not any(_timed(r) for r in read):
+                # Name what the runs with a reading lack: each field none has, or else
+                # (each is on some run) a run with both.
+                lacks = [k for k in ("p50", "p99")
+                         if not any((r.get("latency") or {}).get(k + "_ms") is not None for r in read)]
+                untimed[" and ".join(lacks) if lacks else "run with both a p50 and a p99"].append(s["short"])
+        if len(no_monitor) == len(stages):
+            none.append(MACHINES.get(hw, hw))
+            continue
+        why = []
+        if no_monitor:
+            why.append("no energy reading of %s" % ", ".join(no_monitor))
+        if no_idle:
+            why.append("no idle baseline under the readings of %s, so no energy above idle"
+                       % ", ".join(no_idle))
+        for lack, names in untimed.items():
+            why.append("no %s on the runs with an energy reading of %s" % (lack, ", ".join(names)))
+        if why:
+            gaps.append("%s has %s" % (MACHINES.get(hw, hw), " and ".join(why)))
+    lines = []
+    if none:
+        lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
+    if gaps:
+        lines += ["%s: the pipeline's power needs, for every measured stage, a run with an energy "
+                  "reading above idle, a p50 and a p99." % "; ".join(gaps), ""]
+    return lines
+
+
+def _unreachable(stages, runs):
+    """Why a placement's runs cannot keep the mission rates, or None: a stage past its
+    deadline, or an executor (the CPU, the device) busy more than 1000 ms a second."""
+    why = []
+    late = [s["short"] for s in stages if _misses(s, runs[s["key"]])]
+    if late:
+        why.append("%s misses its deadline" % late[0] if len(late) == 1
+                   else "%s miss their deadlines" % " and ".join(late))
+    busy = defaultdict(float)
+    for s in stages:
+        busy[_placement(runs[s["key"]])] += _duty_ms(s, runs[s["key"]])
+    for where in ("CPU", "device"):
+        if busy.get(where, 0) > 1000:
+            why.append("the stages need %s ms a second of the %s" % (_fmt_num(busy[where]), where))
+    return "; ".join(why) or None
+
+
+def _watts(stage, r):
+    """Power at the mission rate above idle, W; a reading at or below idle counts as 0."""
+    return max(_energy(r), 0.0) * stage["rate"] / 1000.0
+
+
+def _stage_run_label(r):
+    params = r["conditions"].get("parameters") or {}
+    how = params.get("eliminate")
+    return "%s, %s%s" % (_run_label(r), r["variant"], ", " + how if how else "")
+
+
+def _nice_axis(v, ticks=5):
+    """(axis_max, tick) for a linear axis from 0 that holds v, in about `ticks` steps."""
+    if v <= 0:
+        return 1.0, 0.2
+    step = v / ticks
+    mag = 10 ** math.floor(math.log10(step))
+    for m in (1, 2, 2.5, 5, 10):
+        if m * mag >= step:
+            step = m * mag
+            break
+    return step * math.ceil(v / step - 1e-9), step
+
+
+def _fit_axis(groups, unit, floor=0.0):
+    """(axis_max, tick) for a timeline whose rows' totals, with their total and note
+    text after the bar, fit in the chart's width."""
+    plot_w = charts.WIDTH - charts.TL_LABEL_W - charts.TL_RIGHT
+    rows = [(sum(v for _, v, _ in segs), "%s %s" % (charts._us(sum(v for _, v, _ in segs)), unit)
+             + (" " + note if note else "")) for _, rs in groups for _, segs, note in rs]
+    top = max([floor] + [t for t, _ in rows])
+    axis_max, tick = _nice_axis(top)
+    for _ in range(40):
+        # 7 px a bold character, 6 px between the bar and its total.
+        if all(t / axis_max * plot_w + 6 + len(text) * charts.BOLD_W <= plot_w + charts.TL_RIGHT
+               for t, text in rows):
+            break
+        axis_max, tick = _nice_axis(axis_max * 1.1)
+    return axis_max, tick
+
+
+def _stage_table(pipe, results, link_depth):
+    up = "../" * link_depth
+    have = {s["key"] for s in _with_runs(pipe, results)}
+    lines = ["## The stages", "",
+             "| Stage | Rate | Deadline | Workload and size | Results |",
+             "|---|---|---|---|---|"]
+    for s in pipe["stages"]:
+        hz = _rate_hz(s)
+        rate = "%s Hz" % s["rate"]
+        if s.get("workload"):
+            dl = "%s ms" % _fmt_num(_deadline_ms(s))
+            # A stage with a run has its workload's class pages; one without has no link.
+            res = ("measured: [%s](%s%s/README.md)" % (s["workload"], up, s["class"])
+                   if s["key"] in have else "no %s result at this size yet" % s["workload"])
+            if s.get("admissible_text"):
+                res += "; %s" % s["admissible_text"]
+        else:
+            dl = "%s ms" % _fmt_num(1000.0 / hz) if hz else "%s ms" % "–".join(
+                _fmt_num(1000.0 / float(x)) for x in reversed(str(s["rate"]).split("–")))
+            res = s["status"]
+        lines.append("| %s | %s | %s | %s | %s |" % (s["name"], rate, dl, s["size"], res))
+    lines += ["", "The stages before these (image capture, the ISP, feature detection and KLT "
+              "tracking) are not linear algebra and are not measured here. A stage not measured "
+              "yet adds nothing to the totals: every total on these pages is of the measured "
+              "stages only (%s)." % ", ".join(s["short"] for s in _measured(pipe)), ""]
+    if have != {s["key"] for s in _measured(pipe)}:
+        lines += ["A total needs a run of every measured stage, so it waits for %s." % ", ".join(
+            s["short"] for s in _measured(pipe) if s["key"] not in have), ""]
+    return lines
+
+
+def _phases(pipe):
+    stages = _measured(pipe)
+    if len(stages) > 3:   # the palette's validated set has three slots
+        raise ValueError("pipeline %s: more than three measured stages need more chart colors"
+                         % pipe["name"])
+    return stages, [(s["key"], "%s (%s Hz)" % (s["short"], s["rate"]), i + 1)
+                    for i, s in enumerate(stages)]
+
+
+def render_pipeline_summary(pipe, results):
+    stages = _measured(pipe)
+    lines = [PIPELINE_HEADER.format(page="Summary", label=_quote(pipe["label"]), title=pipe["title"],
+                                    suffix="", about=pipe["about"])]
+    lines += _stage_table(pipe, results, 1)
+    lines += [PIPELINE_METHOD.format(repo=REPO)]
+    fast, low = _composed(pipe, results, "latency"), _composed(pipe, results, "energy")
+    lines += ["## At a glance", "",
+              "Per machine and placement: the compute time per second and the deadlines missed "
+              "with each stage on its fastest run, and the power at the mission rate with each "
+              "stage on its run of least energy. [Latency](latency.md) and [Energy](energy.md) "
+              "break them down by stage.", ""]
+    seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
+    if not fast and not low:
+        lines += ["No machine has a run of every measured stage yet.", ""]
+    else:
+        lines += ["| Machine | Placement | Compute time per second | Deadlines missed | "
+                  "Power at the mission rate |", "|---|---|---|---|---|"]
+        order = ("CPU", "device", "best per stage")
+        for hw in sorted(set(fast) | set(low), key=lambda h: MACHINES.get(h, h)):
+            speed, power = dict(fast.get(hw, [])), dict(low.get(hw, []))
+            # Every placement either view composes: the latency and the energy picks differ,
+            # so one can have a best per stage row the other lacks.
+            for place in [p for p in order if p in speed or p in power]:
+                if place in speed:
+                    runs = speed[place]
+                    duty = "%s ms" % _fmt_num(sum(_duty_ms(s, runs[s["key"]]) for s in stages))
+                    missed = ", ".join(s["short"] for s in stages if _misses(s, runs[s["key"]])) or "none"
+                else:
+                    duty = missed = "—"
+                if place in power:
+                    pr = power[place]
+                    w = sum(_watts(s, pr[s["key"]]) for s in stages)
+                    scope = (pr[stages[0]["key"]].get("power") or {}).get("scope")
+                    watts = "%s W (%s)" % (_fmt_num(w), scope) if scope else "%s W" % _fmt_num(w)
+                    why = _unreachable(stages, pr)
+                    if why:   # its runs cannot keep the rates, so the power is not reachable
+                        watts += ", not reachable: %s" % why
+                else:
+                    watts = "—"
+                lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), place, duty, missed, watts))
+        lines.append("")
+    lines += _power_notes(pipe, results, seen, low)
+    lines.append(MARKER + "\n")
+    return "\n".join(lines)
+
+
+def render_pipeline_latency(pipe, results):
+    stages, phases = _phases(pipe)
+    lines = [PIPELINE_HEADER.format(page="Latency", label=_quote(pipe["label"]), title=pipe["title"],
+                                    suffix=": latency", about=pipe["about"]),
+             "Each stage on its run of least median latency, per placement. How the view is "
+             "composed, and the stages not measured yet: [%s](README.md)." % pipe["title"], "",
+             charts.style_block(), ""]
+    fast = _composed(pipe, results, "latency")
+    if not fast:
+        lines += ["No machine has a run of every measured stage yet.", "", MARKER + "\n"]
+        return "\n".join(lines)
+    # The time budget: compute time per second, stacked by stage.
+    groups = []
+    for hw in sorted(fast, key=lambda h: MACHINES.get(h, h)):
+        rows = []
+        for place, runs in fast[hw]:
+            segs = [(s["key"], _duty_ms(s, runs[s["key"]]), None) for s in stages]
+            missed = [s["short"] for s in stages if _misses(s, runs[s["key"]])]
+            rows.append((place, segs, "misses: %s" % ", ".join(missed) if missed else None))
+        groups.append((MACHINES.get(hw, hw), rows))
+    axis_max, tick = _fit_axis(groups, "ms", floor=1000.0)
+    lines += ["## Compute time per second", "",
+              "Each stage's mean latency times its rate, stacked: the time the stages keep their "
+              "executor busy each second. Above 1000 ms they cannot keep up on one executor. A "
+              "row that misses a deadline (p99 above the period) names the stage.", "",
+              charts.timeline_chart("%s: compute time per second at the mission rates" % pipe["title"],
+                                    phases, groups, axis_max, tick,
+                                    axis_label="compute time per second of flight, ms", unit="ms"), ""]
+    # The stages' latencies against their deadlines, a table per machine.
+    lines += ["## Latency per stage", "",
+              "The median (p50), the 99th percentile and the worst update (max), in ms, against "
+              "the stage's deadline.", ""]
+    for hw in sorted(fast, key=lambda h: MACHINES.get(h, h)):
+        lines += ["### %s" % MACHINES.get(hw, hw), "",
+                  "| Placement | Stage | Run | p50 | p99 | max | Deadline | Compute time per second |",
+                  "|---|---|---|---|---|---|---|---|"]
+        for place, runs in fast[hw]:
+            for s in stages:
+                r = runs[s["key"]]
+                lat = r["latency"]
+                p99 = _fmt_opt(lat.get("p99_ms")) + (" (misses)" if _misses(s, r) else "")
+                lines.append("| %s | %s | %s | %s | %s | %s | %s ms | %s ms |" % (
+                    place, s["short"], _stage_run_label(r), _fmt_num(lat["p50_ms"]), p99,
+                    _fmt_opt(lat.get("max_ms")), _fmt_num(_deadline_ms(s)), _fmt_num(_duty_ms(s, r))))
+        lines.append("")
+    lines.append(MARKER + "\n")
+    return "\n".join(lines)
+
+
+def render_pipeline_energy(pipe, results):
+    stages, phases = _phases(pipe)
+    lines = [PIPELINE_HEADER.format(page="Energy", label=_quote(pipe["label"]), title=pipe["title"],
+                                    suffix=": energy", about=pipe["about"]),
+             "Each stage on its run of least energy per update, per placement, among the runs "
+             "with a power reading, a p50 and a p99 (its deadline is checked). How the view is composed, and the stages not measured yet: "
+             "[%s](README.md)." % pipe["title"], "", charts.style_block(), ""]
+    low = _composed(pipe, results, "energy")
+    seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
+    if not low:
+        lines += ["No machine has, for every measured stage, a run with an energy reading, a p50 "
+                  "and a p99 yet.", ""]
+    else:
+        groups = []
+        for hw in sorted(low, key=lambda h: MACHINES.get(h, h)):
+            rows = []
+            for place, runs in low[hw]:
+                segs = [(s["key"], _watts(s, runs[s["key"]]), None) for s in stages]
+                # The reason is in the summary; the chart's note has to fit beside the bar.
+                rows.append((place, segs, "not reachable" if _unreachable(stages, runs) else None))
+            scope = (low[hw][0][1][stages[0]["key"]].get("power") or {}).get("scope")
+            groups.append(("%s (%s)" % (MACHINES.get(hw, hw), scope) if scope else MACHINES.get(hw, hw),
+                           rows))
+        axis_max, tick = _fit_axis(groups, "W")
+        lines += ["## Power at the mission rate", "",
+                  "Each stage's energy per update above idle times its rate, stacked: the compute "
+                  "power the pipeline adds to the flight power. A row is marked not reachable "
+                  "where its runs cannot keep the rates: a stage past its deadline, or the stages "
+                  "needing more than 1000 ms a second of one executor; the [summary](README.md) "
+                  "says which. Compare rows of one machine freely; across machines, a `board` "
+                  "reading carries more than a `package` one.", "",
+                  charts.timeline_chart("%s: power at the mission rates, above idle" % pipe["title"],
+                                        phases, groups, axis_max, tick,
+                                        axis_label="power above idle, W", unit="W"), ""]
+        lines += ["## Energy per stage", ""]
+        for hw in sorted(low, key=lambda h: MACHINES.get(h, h)):
+            lines += ["### %s" % MACHINES.get(hw, hw), "",
+                      "| Placement | Stage | Run | Energy per update | Rate | Power at the rate |",
+                      "|---|---|---|---|---|---|"]
+            for place, runs in low[hw]:
+                for s in stages:
+                    r = runs[s["key"]]
+                    lines.append("| %s | %s | %s | %s mJ | %s Hz | %s W |" % (
+                        place, s["short"], _stage_run_label(r), _fmt_mj(_energy(r)), s["rate"],
+                        _fmt_num(_watts(s, r))))
+            lines.append("")
+    lines += _power_notes(pipe, results, seen, low)
+    lines.append(MARKER + "\n")
+    return "\n".join(lines)
+
+
+def render_pipeline(pipe, results):
+    """A pipeline's pages: {file name in its folder: text}."""
+    return {"README.md": render_pipeline_summary(pipe, results),
+            "latency.md": render_pipeline_latency(pipe, results),
+            "energy.md": render_pipeline_energy(pipe, results)}
+
+
 def _link(src, dst):
     return os.path.relpath(os.path.abspath(dst), os.path.dirname(os.path.abspath(src))).replace(os.sep, "/")
 
@@ -1185,6 +1664,10 @@ def outputs(results, pages_dir, index_dir):
         index = os.path.join(folder, CLASS_PAGES[0])
         for name, text in render_class(c, results, _link(index, data), _link(index, overview)).items():
             files[os.path.join(folder, name)] = text
+    for p in PIPELINES:
+        if any(r["model_id"] == s.get("workload") for _, r in results for s in p["stages"]):
+            for name, text in render_pipeline(p, results).items():
+                files[os.path.join(pages_dir, p["name"], name)] = text
     files[os.path.join(index_dir, INDEX_NAMES[0])] = render_index_csv(rows)
     files[os.path.join(index_dir, INDEX_NAMES[1])] = render_index_json(rows)
     return files

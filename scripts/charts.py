@@ -435,7 +435,8 @@ def _us(v):
     return "%.0f" % v if v >= 100 else ("%.3g" % v)
 
 
-def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative duration, µs"):
+def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative duration, µs",
+                   unit="µs"):
     """A phase timeline chart.
 
     phases: [(key, legend name, slot)]: slot 1 to 3 of the palette, fixed per
@@ -446,7 +447,9 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
     transaction's phases in the order they start, each as long as it lasts; a
     phase measured as one sum of work before and after another (a driver's
     submit and its wake-up) is one segment, so the axis is cumulative duration,
-    not a measured clock, unless axis_label says otherwise.
+    not a measured clock, unless axis_label says otherwise. unit: the unit of the
+    segments' values (a segment's "microseconds" are then that unit), in the labels,
+    the tooltips and the totals.
     """
     slot = {k: "s%d" % n for k, _, n in phases}
     name = {k: v for k, v, _ in phases}
@@ -467,7 +470,7 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
             placed, lane_end, x0 = [], [], plot_x
             for k, us, seg_label in segs:
                 if seg_label is not None:
-                    text = "%s %s µs" % (seg_label, _us(us))
+                    text = "%s %s %s" % (seg_label, _us(us), unit)
                     tw = len(text) * FONT_W
                     lx = min(x0 + 1, WIDTH - 2 - tw)
                     lane = next((i for i, e in enumerate(lane_end) if lx >= e + 8), len(lane_end))
@@ -494,7 +497,7 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
                 w = us * sx
                 gap = 2 if j < len(segs) - 1 else 0
                 bw = max(w - gap, 1.0)
-                tip = "%s: %s, %s µs" % (label, name[k], _us(us))
+                tip = "%s: %s, %s %s" % (label, name[k], _us(us), unit)
                 if j == len(segs) - 1:
                     shape = '<path class="bar %s" d="%s"><title>%s</title></path>' % (
                         slot[k], bar_path(x, top, bw, h), escape(tip))
@@ -504,7 +507,7 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
                 out_rows.append(shape)
                 x += w
                 total += us
-            tot = "%s µs" % _us(total) + (" " + note if note else "")
+            tot = "%s %s" % (_us(total), unit) + (" " + note if note else "")
             out_rows.append('<text class="total" x="%.1f" y="%.1f">%s</text>'
                             % (x + 6, top + h / 2 + 4, escape(tot)))
             y = top + h + TL_ROW_PAD + (max(0, len(lines) - 2) * LINE_H)
