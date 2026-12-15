@@ -1322,3 +1322,12 @@ def test_the_summary_lists_a_placement_only_the_energy_view_composes(tmp_path):
     row = _glance(pages["README.md"], "Jetson Orin Nano", "best per stage")
     # 0.5 mJ x 200 Hz + 2 mJ x 20 Hz = 0.14 W; no latency row composes this placement.
     assert row == "| Jetson Orin Nano | best per stage | — | — | 0.14 W (board) |"
+
+
+def test_every_pipeline_has_at_most_three_measured_stages():
+    # The stacked charts give each measured stage one of the palette's three validated
+    # colors; a fourth needs more colors before it is added, or every page fails.
+    for p in results_page.PIPELINES:
+        stages = [s["key"] for s in p["stages"] if s.get("workload")]
+        assert len(stages) <= 3, "%s: %s" % (p["name"], stages)
+        assert len(stages) == len(set(stages)) and all(s.get("rate") for s in p["stages"]), p["name"]
