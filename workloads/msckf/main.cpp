@@ -272,26 +272,27 @@ world make_world(std::size_t window, std::size_t features, std::uint64_t seed) {
     }
     const double tc = static_cast<double>(PER_FRAME) * DT;
     for (std::size_t f = 0; f < FRAMES; ++f) Wd.pos.push_back(pos(static_cast<double>(f) * tc));
+    // Each frame's true pose, once: the observations index them by frame.
+    std::vector<m3> frame_rot;
+    for (std::size_t f = 0; f < FRAMES; ++f) frame_rot.push_back(rot(static_cast<double>(f) * tc));
     Wd.z.resize(FRAMES * features * window * 2);
     for (std::size_t f = 0; f < FRAMES; ++f) {
         // Frame f's window: frames f - W .. f - 1 (in the periodic trajectory).
-        auto frame_t = [&](std::size_t i) {
+        auto frame_of = [&](std::size_t i) {
             const long long g = static_cast<long long>(f) - static_cast<long long>(window) + static_cast<long long>(i);
             const long long fr = static_cast<long long>(FRAMES);
-            return static_cast<double>(((g % fr) + fr) % fr) * tc;
+            return static_cast<std::size_t>(((g % fr) + fr) % fr);
         };
-        const double tn = frame_t(window - 1);
-        const m3 Rn = rot(tn);
-        const v3 pn = pos(tn);
+        const m3& Rn = frame_rot[frame_of(window - 1)];
+        const v3& pn = Wd.pos[frame_of(window - 1)];
         for (std::size_t j = 0; j < features; ++j) {
             const double d = 4.0 + 6.0 * u01(gen);
             const v3 c{(1.2 * u01(gen) - 0.6) * d, (1.2 * u01(gen) - 0.6) * d, d};
             v3 pf;
             for (int r = 0; r < 3; ++r) pf[r] = pn[r] + Rn[r][0] * c[0] + Rn[r][1] * c[1] + Rn[r][2] * c[2];
             for (std::size_t i = 0; i < window; ++i) {
-                const double t = frame_t(i);
-                const m3 R = rot(t);
-                const v3 p = pos(t);
+                const m3& R = frame_rot[frame_of(i)];
+                const v3& p = Wd.pos[frame_of(i)];
                 v3 cc;
                 for (int r = 0; r < 3; ++r)
                     cc[r] = R[0][r] * (pf[0] - p[0]) + R[1][r] * (pf[1] - p[1]) + R[2][r] * (pf[2] - p[2]);
@@ -1048,31 +1049,40 @@ template <typename T, eaw::space S>
 eaw::precision error_of(const world& Wd, const snapshot& start, elimination e,
                         const std::string& format) {
     using R = reference_t<T>;
-    msckf<T, S> f(Wd, e, start);
-    msckf<R, eaw::space::host> ref(Wd, e, start);
     const std::size_t frames = reference_frames(flops_per_step(Wd.W, Wd.L, e, true));
+    // One filter at a time: at the largest sizes the two together outgrow a small
+    // machine's memory. The measured replay keeps its positions and final P.
+    std::vector<std::array<T, 3>> pos;
+    typename msckf<T, S>::M P;
+    {
+        msckf<T, S> f(Wd, e, start);
+        for (std::size_t k = 0; k < frames; ++k) {
+            f.step(start.frame + k);
+            pos.push_back(f.position());
+        }
+        P = f.covariance();
+    }
     double max_dp = 0.0, sq = 0.0;
-    for (std::size_t k = 0; k < frames; ++k) {
-        const std::size_t fr = start.frame + k;
-        f.step(fr);
-        ref.step(fr);
-        const auto p = f.position();
-        const auto pr = ref.position();
+    for (std::size_t k = 0; k < frames; ++k)
         for (int r = 0; r < 3; ++r) {
-            max_dp = std::max(max_dp, static_cast<double>(std::fabs(static_cast<R>(p[r]) - pr[r])));
-            const double d = static_cast<double>(p[r]) - Wd.pos[fr % FRAMES][static_cast<std::size_t>(r)];
+            const double d = static_cast<double>(pos[k][r]) - Wd.pos[(start.frame + k) % FRAMES][static_cast<std::size_t>(r)];
             sq += d * d;
         }
-    }
     const double rmse = std::sqrt(sq / static_cast<double>(frames));
     if (!(rmse < TRACKING_LIMIT))
         throw std::runtime_error("the filter does not track the trajectory: position RMSE " +
                                  std::to_string(rmse) + " m");
-    const auto P = f.covariance();
+    msckf<R, eaw::space::host> ref(Wd, e, start);
+    for (std::size_t k = 0; k < frames; ++k) {
+        ref.step(start.frame + k);
+        const auto pr = ref.position();
+        for (int r = 0; r < 3; ++r)
+            max_dp = std::max(max_dp, static_cast<double>(std::fabs(static_cast<R>(pos[k][r]) - pr[r])));
+    }
     const auto Pr = ref.covariance();
     R big = 0, err = 0;
-    for (std::size_t i = 0; i < f.dim(); ++i)
-        for (std::size_t j = 0; j < f.dim(); ++j) {
+    for (std::size_t i = 0; i < ref.dim(); ++i)
+        for (std::size_t j = 0; j < ref.dim(); ++j) {
             // std::max drops a NaN, so test for one first.
             if (!std::isfinite(static_cast<double>(P(i, j))) || !std::isfinite(static_cast<double>(Pr(i, j))))
                 throw std::runtime_error("the covariance is not finite after " + std::to_string(frames) +
