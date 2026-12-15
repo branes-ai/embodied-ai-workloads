@@ -309,6 +309,7 @@ public:
         associate();
         update(z);
         ++frames_;
+        pulled_ = false;
     }
 
     std::size_t frames() const { return frames_; }
@@ -325,7 +326,10 @@ public:
             for (std::size_t r = 0; r < NX; ++r)
                 for (std::size_t c = 0; c < NX; ++c) out(r, c) = P(r, c);
         } else {
-            Pv_.pull();
+            if (!pulled_) {  // one pull of the stack per frame, however many tracks are read
+                Pv_.pull();
+                pulled_ = true;
+            }
             auto& P = Pv_.ref();
             for (std::size_t r = 0; r < NX; ++r)
                 for (std::size_t c = 0; c < NX; ++c) out(r, c) = P(NX * i + r, c);
@@ -631,6 +635,7 @@ private:
     std::vector<bool> taken_;
     std::size_t frames_ = 0;
     double flops_ = 0.0;
+    bool pulled_ = false;   // stacked: the host mirror of the covariance stack is current
 };
 
 // The reference's format: double for f32, long double for f64.
@@ -703,6 +708,20 @@ int run_mtt(eaw::options& o, eaw::description d, std::size_t n, batching b, std:
         std::size_t k = 0;
         auto timing = eaw::run(sched, [&] { f.step(k++); });
         work = f.flops() / static_cast<double>(f.frames());  // the frames' mean, warm-up included
+        // The timed tracker too must still follow the targets, at its last frame.
+        const auto& truth = W.truth[(k - 1) % FRAMES];
+        double sq = 0.0;
+        for (std::size_t i = 0; i < n; ++i) {
+            const auto p = f.position(i);
+            for (int r = 0; r < 3; ++r) {
+                const double e = static_cast<double>(p[r]) - truth[i][r];
+                sq += e * e;
+            }
+        }
+        const double rmse = std::sqrt(sq / static_cast<double>(n));
+        if (!(rmse < TRACKING_LIMIT))
+            throw std::runtime_error("the timed tracks do not follow the targets: position RMSE " +
+                                     std::to_string(rmse) + " m at frame " + std::to_string(k));
         return timing;
     }();
     d.work_per_update = work;
