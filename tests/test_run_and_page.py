@@ -1145,7 +1145,8 @@ def test_the_documentation_map_links_every_class_page_in_sidebar_order():
                      if os.path.exists(os.path.join(results_dir, d, results_page.CLASS_PAGES[0]))
                      and d != "data")
     assert classes, results_dir
+    data = links.index("data/README.md")
     for cls in classes:
         want = [f"{cls}/{p}" for p in results_page.CLASS_PAGES]
         assert [x for x in links if x in want] == want, cls
-    assert links.index("data/README.md") > max(links.index(f"{c}/README.md") for c in classes)
+        assert all(links.index(x) < data for x in want), cls
