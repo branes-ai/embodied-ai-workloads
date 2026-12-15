@@ -1,0 +1,77 @@
+{
+  "id": "msckf/arduino_ventuno_q/cpu/host/f32/features=100/window=20/eliminate=qr/2026-12-15T02:05:57Z",
+  "model_id": "msckf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      135,
+      4000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 69,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 20,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 144.95705130434783,
+    "std_ms": 0.40765200113794836,
+    "min_ms": 144.421125,
+    "max_ms": 147.651646,
+    "p50_ms": 144.885135,
+    "p90_ms": 145.26671919999998,
+    "p95_ms": 145.33107299999998,
+    "p99_ms": 146.47453811999998
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0006758361826193493,
+    "max_rel_error": 4.7925106345028554e-05,
+    "norm": "after 12 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 41189400,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.002056954,
+    "busy_s": 9.966568000000002,
+    "utilization": 0.12455647930516675,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/msckf/eaw-msckf --features 100 --window 20 --eliminate qr --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T02:05:57Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 69 updates in 10.002057 s; power: 500 samples of ina232 (board input) over 10.002 s",
+  "power": {
+    "mean_watts": 11.324639999999999,
+    "peak_watts": 11.68,
+    "idle_watts": 8.425788423153692,
+    "energy_per_inference_mj": 420.2116428518035,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

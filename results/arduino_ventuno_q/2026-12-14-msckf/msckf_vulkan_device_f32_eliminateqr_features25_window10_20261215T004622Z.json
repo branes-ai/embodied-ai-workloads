@@ -1,0 +1,76 @@
+{
+  "id": "msckf/arduino_ventuno_q/vulkan/device/f32/features=25/window=10/eliminate=qr/2026-12-15T00:46:22Z",
+  "model_id": "msckf",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      500
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 664,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "features": 25,
+      "window": 10,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 15.068791301204824,
+    "std_ms": 6.812378432542449,
+    "min_ms": 7.43029,
+    "max_ms": 42.76496,
+    "p50_ms": 13.7744555,
+    "p90_ms": 16.485888,
+    "p95_ms": 36.772034600000005,
+    "p99_ms": 41.486554430000005
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0008496588969553187,
+    "max_rel_error": 0.00010273525424527118,
+    "norm": "after 197 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 6561000.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0059,
+    "busy_s": 0.6947509890000001,
+    "utilization": 0.06943413276167062,
+    "source": "drm_fdinfo"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/msckf/eaw-msckf --features 25 --window 10 --eliminate qr --format f32 --space device --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T00:46:22Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 664 updates in 10.005929 s; host CPU time 5.869 s over 8 cores; power: 500 samples of ina232 (board input) over 10.006 s",
+  "power": {
+    "mean_watts": 9.0192,
+    "peak_watts": 9.76,
+    "idle_watts": 8.686706586826347,
+    "energy_per_inference_mj": 5.010385305533516,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

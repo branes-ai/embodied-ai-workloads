@@ -1,0 +1,77 @@
+{
+  "id": "msckf/intel_core_i7_12700k/cpu/host/f32/features=25/window=10/eliminate=schur/2026-12-15T01:26:52Z",
+  "model_id": "msckf",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      500
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 13227,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 25,
+      "window": 10,
+      "eliminate": "schur"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.756016647161111,
+    "std_ms": 0.033388636241895656,
+    "min_ms": 0.73365,
+    "max_ms": 1.066642,
+    "p50_ms": 0.743484,
+    "p90_ms": 0.7794878,
+    "p95_ms": 0.8565875999999997,
+    "p99_ms": 0.88934742
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0019552871082864076,
+    "max_rel_error": 0.07492123171740114,
+    "norm": "after 161 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 11910000,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.000285666,
+    "busy_s": 9.999595,
+    "utilization": 0.08332757794774513,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/gcc/workloads/msckf/eaw-msckf --features 25 --window 10 --eliminate schur --format f32 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T01:26:52Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 13227 updates in 10.000286 s; power: 500 samples of rapl (package-0) over 10.000 s",
+  "power": {
+    "mean_watts": 37.375475799926825,
+    "peak_watts": 43.52749483806792,
+    "idle_watts": 4.700788551240467,
+    "energy_per_inference_mj": 24.703763127923047,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

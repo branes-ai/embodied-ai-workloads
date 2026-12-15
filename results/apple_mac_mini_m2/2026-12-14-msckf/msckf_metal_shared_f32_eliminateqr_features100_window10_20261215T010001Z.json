@@ -1,0 +1,76 @@
+{
+  "id": "msckf/apple_mac_mini_m2/metal/shared/f32/features=100/window=10/eliminate=qr/2026-12-15T01:00:01Z",
+  "model_id": "msckf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      2000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 211,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "shared",
+    "parameters": {
+      "features": 100,
+      "window": 10,
+      "eliminate": "qr"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 47.60457481516585,
+    "std_ms": 0.9453031476862099,
+    "min_ms": 43.290708,
+    "max_ms": 48.521125,
+    "p50_ms": 47.916209,
+    "p90_ms": 48.25675,
+    "p95_ms": 48.3173125,
+    "p99_ms": 48.4481586
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0015377245221452895,
+    "max_rel_error": 0.00025622125950223643,
+    "norm": "after 96 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 6561000.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0446,
+    "busy_s": 8.737326699374998,
+    "utilization": 0.8698531249999998,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/msckf/eaw-msckf --features 100 --window 10 --eliminate qr --format f32 --space shared --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T01:00:01Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 211 updates in 10.044622 s; host CPU time 3.567 s over 8 cores; power: 96 samples of powermetrics (CPU + GPU + ANE) over 10.045 s",
+  "power": {
+    "mean_watts": 2.6119375000000002,
+    "peak_watts": 4.43,
+    "idle_watts": 0.05059770114942528,
+    "energy_per_inference_mj": 121.93191347646676,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

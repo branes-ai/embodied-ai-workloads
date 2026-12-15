@@ -1,0 +1,67 @@
+{
+  "id": "msckf/qualcomm_iq8275_evk/cpu/host/f64/features=800/window=10/eliminate=qr/2026-12-15T01:33:55Z",
+  "model_id": "msckf",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      16000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 42,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 800,
+      "window": 10,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 240.81274076190485,
+    "std_ms": 0.18505027878796204,
+    "min_ms": 240.434588,
+    "max_ms": 241.18261,
+    "p50_ms": 240.78659349999998,
+    "p90_ms": 241.0713849,
+    "p95_ms": 241.110188,
+    "p99_ms": 241.16894306
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.0723810756899962e-11,
+    "max_rel_error": 2.7754112667192905e-12,
+    "norm": "after 16 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 6561000,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.114146518,
+    "busy_s": 10.06446,
+    "utilization": 0.12438592794370275,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-msckf --features 800 --window 10 --eliminate qr --format f64 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T01:33:55Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 42 updates in 10.114147 s"
+}

@@ -1,0 +1,67 @@
+{
+  "id": "msckf/qualcomm_iq8275_evk/cpu/host/f64/features=100/window=5/eliminate=qr/2026-12-15T01:39:39Z",
+  "model_id": "msckf",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      45,
+      1000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 9517,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 5,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 1.0507253175370486,
+    "std_ms": 0.01703811500136526,
+    "min_ms": 1.032397,
+    "max_ms": 1.514272,
+    "p50_ms": 1.048438,
+    "p90_ms": 1.057813,
+    "p95_ms": 1.0614694,
+    "p99_ms": 1.09238852
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.1378979967299352e-12,
+    "max_rel_error": 1.2547233449015878e-13,
+    "norm": "after 200 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1267200,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000771062,
+    "busy_s": 79.831805,
+    "utilization": 0.9978206243433753,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/msckf/eaw-msckf --features 100 --window 5 --eliminate qr --format f64 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T01:39:39Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 9517 updates in 10.000771 s"
+}
