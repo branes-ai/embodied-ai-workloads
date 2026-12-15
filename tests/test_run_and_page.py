@@ -1106,3 +1106,16 @@ def test_a_slice_name_gives_its_workload_and_nominal_without_rendering_first():
     assert results_page._base("msckf, qr, window = 7") == "msckf, qr, window = 7"   # no such sweep
     assert results_page._nominal("eskf") == ("landmarks", 32)
     assert results_page._nominal_text("msckf") == "features = 100 and window = 10"
+
+
+def test_a_class_with_no_result_in_a_slice_says_so_on_each_page(tmp_path):
+    # energy is recorded, so the energy page must not blame missing readings
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(50, 20, "qr"))
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    pages = results_page.render_class(cls, results)
+    for name in ("README.md", "latency.md", "energy.md"):
+        assert "no result is in a slice these pages draw" in pages[name], name
+        assert "features swept at window = 10 and window swept at features = 100" in pages[name]
+        assert "<svg" not in pages[name].split("</style>", 1)[-1], name
+    assert "has an energy reading" not in pages["energy.md"]

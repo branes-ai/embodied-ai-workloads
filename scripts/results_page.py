@@ -779,7 +779,9 @@ def render_energy(cls, results, data_link="../data/README.md"):
             lines.append("## %s\n" % workload)
         lines += body
         drawn = drawn or bool(body)
-    if not drawn:
+    if not by:
+        lines += _outside_slices(cls, by, data_link)
+    elif not drawn:
         shown = [r for w in by for r in _selected(by[w])]    # each configuration's newest runs
         if any(_charted(r) for r in shown):
             why = "the readings are neither at the nominal size nor over three sizes or more."
@@ -843,6 +845,21 @@ def _by_workload(cls, results):
     return by
 
 
+def _outside_slices(cls, by, data_link):
+    """The pages' note when the class has results but none lies in a slice they draw,
+    else []."""
+    if by:
+        return []
+    sweeps = []
+    for w, spec in sorted(SLICES.items()):
+        if w in cls["workloads"]:
+            sweeps.append("%s: %s" % (w, " and ".join(
+                "%s swept at %s" % (key, ", ".join("%s = %s" % kv for kv in sorted(fixed.items())))
+                for key, fixed, _ in spec["sweeps"])))
+    return ["No chart yet: no result is in a slice these pages draw (%s); the "
+            "[data page](%s) lists them." % ("; ".join(sweeps), data_link), ""]
+
+
 def _route(cls, depth):
     """The data page's route, with this class's preset, from a page `depth` folders below
     the results folder on the site (a page is a folder there)."""
@@ -862,7 +879,7 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
                                    data_route=_route(cls, 1), overview_link=overview_link,
                                    peaks_link=" ([the peaks](#peak-throughput))" if peak_lines
                                    else " (`scripts/peaks.py`)")]
-    lines += [charts.style_block(), ""]
+    lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
     several = len(by) > 1
     for workload in sorted(by):
         if several:
@@ -879,7 +896,7 @@ def render_latency(cls, results, data_link="../data/README.md"):
                                    about=cls["about"] or "The %s workload." % cls["title"],
                                    data_link=data_link, data_route=_route(cls, 2))]
     by = _by_workload(cls, results)
-    lines += [charts.style_block(), ""]
+    lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
     several = len(by) > 1
     for workload in sorted(by):
         groups = by[workload]
