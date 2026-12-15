@@ -1,0 +1,66 @@
+{
+  "id": "msckf/qualcomm_iq8275_evk/vulkan/shared/f32/features=50/window=10/eliminate=qr/2026-12-15T00:59:11Z",
+  "model_id": "msckf",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      1000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 250,
+    "runtime_version": "Adreno (TM) 623",
+    "backend": "vulkan",
+    "memory_space": "shared",
+    "parameters": {
+      "features": 50,
+      "window": 10,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 40.029539515999986,
+    "std_ms": 7.344934927391639,
+    "min_ms": 23.278259,
+    "max_ms": 58.42221,
+    "p50_ms": 40.225156,
+    "p90_ms": 49.100370299999994,
+    "p95_ms": 51.22190365,
+    "p99_ms": 54.69925021
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0007659135543742757,
+    "max_rel_error": 2.663849073958274e-05,
+    "norm": "after 146 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 6561000.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0075,
+    "busy_s": 0.10369822221832245,
+    "utilization": 0.01036205068381938,
+    "source": "kgsl_gpubusy"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-msckf --features 50 --window 10 --eliminate qr --format f32 --space shared --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T00:59:11Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 250 updates in 10.007522 s; host CPU time 6.269 s over 8 cores"
+}

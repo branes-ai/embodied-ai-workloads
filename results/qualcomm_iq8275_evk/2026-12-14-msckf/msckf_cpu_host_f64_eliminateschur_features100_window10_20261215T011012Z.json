@@ -1,0 +1,67 @@
+{
+  "id": "msckf/qualcomm_iq8275_evk/cpu/host/f64/features=100/window=10/eliminate=schur/2026-12-15T01:10:12Z",
+  "model_id": "msckf",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      2000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1489,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 10,
+      "eliminate": "schur"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 6.717026602417714,
+    "std_ms": 0.05160566271725401,
+    "min_ms": 6.565547,
+    "max_ms": 6.932265,
+    "p50_ms": 6.727319,
+    "p90_ms": 6.7690156,
+    "p95_ms": 6.786620200000001,
+    "p99_ms": 6.843491159999999
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.277826602514617e-11,
+    "max_rel_error": 1.7467826310498933e-10,
+    "norm": "after 60 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 31575000,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.001883597,
+    "busy_s": 9.961367000000001,
+    "utilization": 0.12449363791571029,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-msckf --features 100 --window 10 --eliminate schur --format f64 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T01:10:12Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1489 updates in 10.001884 s"
+}

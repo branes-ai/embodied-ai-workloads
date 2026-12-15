@@ -1,0 +1,77 @@
+{
+  "id": "msckf/nvidia_jetson_orin_nano_8gb/cpu/host/f32/features=100/window=40/eliminate=qr/2026-12-15T03:47:09Z",
+  "model_id": "msckf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      255,
+      8000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 5,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 40,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 2121.1797664,
+    "std_ms": 12.13126695077081,
+    "min_ms": 2099.981088,
+    "max_ms": 2130.564936,
+    "p50_ms": 2125.922198,
+    "p90_ms": 2128.770204,
+    "p95_ms": 2129.66757,
+    "p99_ms": 2130.3854628000004
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0024119839698109047,
+    "max_rel_error": 0.0002211150769529871,
+    "norm": "after 10 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 289769400,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.605904912,
+    "busy_s": 10.589250999999997,
+    "utilization": 0.16640495849343387,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/msckf/eaw-msckf --features 100 --window 40 --eliminate qr --format f32 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T03:47:09Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 5 updates in 10.605905 s; power: 530 samples of jetson (VDD_IN) over 10.606 s",
+  "power": {
+    "mean_watts": 6.197778354716951,
+    "peak_watts": 6.269952,
+    "idle_watts": 5.38802395209578,
+    "energy_per_inference_mj": 1717.6348437519775,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,77 @@
+{
+  "id": "msckf/apple_mac_mini_m2/cpu/host/f64/features=100/window=20/eliminate=qr/2026-12-15T01:33:41Z",
+  "model_id": "msckf",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      135,
+      4000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 166,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 20,
+      "eliminate": "qr"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 60.50345506626505,
+    "std_ms": 0.7296637496688057,
+    "min_ms": 60.22925,
+    "max_ms": 69.707959,
+    "p50_ms": 60.466917,
+    "p90_ms": 60.5582085,
+    "p95_ms": 60.5982705,
+    "p99_ms": 61.02108749999999
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f64",
+    "max_abs_error": 0,
+    "max_rel_error": 0,
+    "norm": "after 12 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 41189400,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.043630166,
+    "busy_s": 10.042063,
+    "utilization": 0.12498049552335538,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/msckf/eaw-msckf --features 100 --window 20 --eliminate qr --format f64 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "5b9ead87940b63d266268c7acf4907e6c87bf765",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T01:33:41Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 166 updates in 10.043630 s; power: 96 samples of powermetrics (CPU + GPU + ANE) over 10.044 s",
+  "power": {
+    "mean_watts": 6.757635416666667,
+    "peak_watts": 7.553,
+    "idle_watts": 0.42870114942528814,
+    "energy_per_inference_mj": 382.92339883412956,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
