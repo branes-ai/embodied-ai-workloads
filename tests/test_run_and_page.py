@@ -1119,3 +1119,15 @@ def test_a_class_with_no_result_in_a_slice_says_so_on_each_page(tmp_path):
         assert "features swept at window = 10 and window swept at features = 100" in pages[name]
         assert "<svg" not in pages[name].split("</style>", 1)[-1], name
     assert "has an energy reading" not in pages["energy.md"]
+
+
+def test_a_single_populated_slice_keeps_its_heading(tmp_path):
+    for L in (25, 50, 200, 400):   # not 100: (100, 10) is in the window sweep too
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _msckf(L, 10, "qr"))
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    assert list(results_page._by_workload(cls, results)) == ["msckf, qr, window = 10"]
+    pages = results_page.render_class(cls, results)
+    for name in ("README.md", "latency.md", "energy.md"):
+        assert "\n## msckf, qr, window = 10\n" in pages[name], name
+    assert "\n### features = 25\n" in pages["latency.md"]   # bars one level below

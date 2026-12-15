@@ -771,7 +771,7 @@ def render_energy(cls, results, data_link="../data/README.md"):
                                   "so it has no energy charts" if missing else "every machine has one",
                                   data_link=data_link, data_route=_route(cls, 2)),
              charts.style_block(), ""]
-    several = len(by) > 1
+    several = _headed(by)
     drawn = False
     for workload in sorted(by):
         body = _energy_bars(workload, by[workload]) + _energy_sweeps(workload, by[workload])
@@ -845,6 +845,12 @@ def _by_workload(cls, results):
     return by
 
 
+def _headed(by):
+    """Whether each workload or slice of a page gets its own heading: when there are
+    several, or when one is a slice (its name says which sweep it is)."""
+    return len(by) > 1 or any(_slice_info(w) for w in by)
+
+
 def _outside_slices(cls, by, data_link):
     """The pages' note when the class has results but none lies in a slice they draw,
     else []."""
@@ -880,7 +886,7 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
                                    peaks_link=" ([the peaks](#peak-throughput))" if peak_lines
                                    else " (`scripts/peaks.py`)")]
     lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
-    several = len(by) > 1
+    several = _headed(by)
     for workload in sorted(by):
         if several:
             lines.append("## %s\n" % workload)
@@ -897,7 +903,7 @@ def render_latency(cls, results, data_link="../data/README.md"):
                                    data_link=data_link, data_route=_route(cls, 2))]
     by = _by_workload(cls, results)
     lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
-    several = len(by) > 1
+    several = _headed(by)
     for workload in sorted(by):
         groups = by[workload]
         if several:
