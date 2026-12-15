@@ -548,8 +548,13 @@ XUE_STYLE = (
     ".eaw-chart .xu{stroke-dasharray:6 3}.eaw-chart .xe{stroke-dasharray:2 3}"
     ".eaw-chart .key{stroke-width:2.5;fill:none}"
     ".eaw-chart .nominal{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3}"
-    # The axis titles wear their series' colors: GFLOP/s X's, U and E theirs.
-    ".eaw-chart .t1{fill:var(--c1)}.eaw-chart .t2{fill:var(--c2)}.eaw-chart .t3{fill:var(--c3)}"
+    # The axis titles wear their series' hues: GFLOP/s X's, U and E theirs. As 11px
+    # text they need 4.5:1 against the surface: the light theme's series colors have
+    # 4.1, 2.9 and 2.5, so its titles take each hue darkened to 4.5; the dark theme's
+    # (5.1, 5.3, 5.8) are used as they are.
+    ".eaw-chart{--t1:#2376d3;--t2:#be5925;--t3:#00866c}"
+    ":root[data-theme='dark'] .eaw-chart{--t1:var(--c1);--t2:var(--c2);--t3:var(--c3)}"
+    ".eaw-chart .t1{fill:var(--t1)}.eaw-chart .t2{fill:var(--t2)}.eaw-chart .t3{fill:var(--t3)}"
     ".eaw-chart .axt{font-weight:600}"
 )
 XUE_SERIES = (("x", "X, throughput: GFLOP/s, left axis (log)", "1", ""),

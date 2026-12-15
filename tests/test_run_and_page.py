@@ -814,7 +814,11 @@ def test_the_summary_sweeps_x_on_a_log_axis_and_u_and_e_on_a_linear_one(tmp_path
     assert '<text class="axt t1" x="0" y="28">GFLOP/s</text>' in summary
     assert '<tspan class="t2">U</tspan>, <tspan class="t3">E</tspan></text>' in summary
     for n in "123":
-        assert ".eaw-chart .t%s{fill:var(--c%s)}" % (n, n) in summary
+        assert ".eaw-chart .t%s{fill:var(--t%s)}" % (n, n) in summary
+    # As 11px text, 4.5:1 on the light surface: each hue darkened (the series colors
+    # themselves have 4.1, 2.9 and 2.5); the dark theme's pass as they are.
+    assert ".eaw-chart{--t1:#2376d3;--t2:#be5925;--t3:#00866c}" in summary
+    assert ":root[data-theme='dark'] .eaw-chart{--t1:var(--c1);--t2:var(--c2);--t3:var(--c3)}" in summary
     for tick in (">0%<", ">25%<", ">50%<", ">75%<", ">100%<"):   # the right axis: linear quarters
         assert tick in summary
     assert "1%<" not in summary.replace(">100%<", "")           # no log percentage ticks
