@@ -1131,3 +1131,24 @@ def test_a_single_populated_slice_keeps_its_heading(tmp_path):
     for name in ("README.md", "latency.md", "energy.md"):
         assert "\n## msckf, qr, window = 10\n" in pages[name], name
     assert "\n### features = 25\n" in pages["latency.md"]   # bars one level below
+
+
+def test_the_documentation_map_links_every_class_page_in_sidebar_order():
+    # docs-kit orders a folder's sidebar by the links in its row of docs/README.md;
+    # a page left out falls after them, alphabetically (Energy, Latency, Summary).
+    root = os.path.join(os.path.dirname(__file__), "..", "docs")
+    with open(os.path.join(root, "README.md")) as f:
+        row = next(line for line in f if line.startswith("| [results/]"))
+    links = re.findall(r"\]\(results/([^)#\s]+)\)", row)
+    results_dir = os.path.join(root, "results")
+    classes = sorted(d for d in os.listdir(results_dir)
+                     if os.path.isdir(os.path.join(results_dir, d)) and d != "data")
+    assert classes, results_dir
+    for cls in classes:
+        for page in results_page.CLASS_PAGES:
+            assert os.path.exists(os.path.join(results_dir, cls, page)), f"{cls}/{page}"
+    data = links.index("data/README.md")
+    for cls in classes:
+        want = [f"{cls}/{p}" for p in results_page.CLASS_PAGES]
+        assert [x for x in links if x in want] == want, cls
+        assert all(links.index(x) < data for x in want), cls
