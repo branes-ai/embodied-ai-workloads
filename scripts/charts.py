@@ -548,6 +548,14 @@ XUE_STYLE = (
     ".eaw-chart .xu{stroke-dasharray:6 3}.eaw-chart .xe{stroke-dasharray:2 3}"
     ".eaw-chart .key{stroke-width:2.5;fill:none}"
     ".eaw-chart .nominal{stroke:var(--ink2);stroke-width:1;stroke-dasharray:3 3}"
+    # The axis titles wear their series' hues: GFLOP/s X's, U and E theirs. As 11px
+    # text they need 4.5:1 against the surface: the light theme's series colors have
+    # 4.1, 2.9 and 2.5, so its titles take each hue darkened to 4.5; the dark theme's
+    # (5.1, 5.3, 5.8) are used as they are.
+    ".eaw-chart{--t1:#2376d3;--t2:#be5925;--t3:#00866c}"
+    ":root[data-theme='dark'] .eaw-chart{--t1:var(--c1);--t2:var(--c2);--t3:var(--c3)}"
+    ".eaw-chart .t1{fill:var(--t1)}.eaw-chart .t2{fill:var(--t2)}.eaw-chart .t3{fill:var(--t3)}"
+    ".eaw-chart .axt{font-weight:600}"
 )
 XUE_SERIES = (("x", "X, throughput: GFLOP/s, left axis (log)", "1", ""),
               ("u", "U, utilization: right axis", "2", " xu"),
@@ -621,8 +629,9 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
         oy = top + (pi // PANEL_COLS) * (XPANEL_H + PANEL_GAP)
         out.append('<g transform="translate(%d %d)">' % (ox, oy))
         out.append('<text class="panel" x="0" y="12">%s</text>' % escape(name))
-        out.append('<text x="0" y="28">GFLOP/s</text>')
-        out.append('<text x="%d" y="28" text-anchor="end">U, E</text>' % PANEL_W)
+        out.append('<text class="axt t1" x="0" y="28">GFLOP/s</text>')
+        out.append('<text class="axt" x="%d" y="28" text-anchor="end"><tspan class="t2">U</tspan>, '
+                   '<tspan class="t3">E</tspan></text>' % PANEL_W)
         for i, v in enumerate(p_ticks):      # the right axis' quarters: the gridlines
             yy = py_p(v)
             out.append('<line class="%s" x1="%d" x2="%d" y1="%.1f" y2="%.1f"/>'
