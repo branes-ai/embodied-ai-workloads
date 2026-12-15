@@ -810,7 +810,11 @@ def test_the_summary_sweeps_x_on_a_log_axis_and_u_and_e_on_a_linear_one(tmp_path
     summary = results_page.render_class(results_page.classes(results)[0], results)["README.md"]
     assert "X, U and E of the CPU builds, against n" in summary
     assert ">i7-12700K · generic</text>" in summary    # a panel per machine and build
-    assert ">GFLOP/s</text>" in summary and ">U, E</text>" in summary
+    # The axis titles wear their lines' colors: GFLOP/s X's (1), U (2) and E (3) theirs.
+    assert '<text class="axt t1" x="0" y="28">GFLOP/s</text>' in summary
+    assert '<tspan class="t2">U</tspan>, <tspan class="t3">E</tspan></text>' in summary
+    for n in "123":
+        assert ".eaw-chart .t%s{fill:var(--c%s)}" % (n, n) in summary
     for tick in (">0%<", ">25%<", ">50%<", ">75%<", ">100%<"):   # the right axis: linear quarters
         assert tick in summary
     assert "1%<" not in summary.replace(">100%<", "")           # no log percentage ticks
