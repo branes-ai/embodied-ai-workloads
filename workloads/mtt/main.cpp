@@ -706,8 +706,13 @@ int run_mtt(eaw::options& o, eaw::description d, std::size_t n, batching b, std:
     const auto t = [&] {  // the timed tracker is freed before the precision run builds two more
         tracker<T, S> f(W, b);
         std::size_t k = 0;
-        auto timing = eaw::run(sched, [&] { f.step(k++); });
-        work = f.flops() / static_cast<double>(f.frames());  // the frames' mean, warm-up included
+        double warm_flops = 0.0;  // the counter when the timed frames start
+        const auto warm = static_cast<std::size_t>(sched.warmup);
+        auto timing = eaw::run(sched, [&] {
+            if (k == warm) warm_flops = f.flops();
+            f.step(k++);
+        });
+        work = (f.flops() - warm_flops) / static_cast<double>(k - warm);  // the timed frames' mean
         // The timed tracker too must still follow the targets, at its last frame.
         const auto& truth = W.truth[(k - 1) % FRAMES];
         double sq = 0.0;
