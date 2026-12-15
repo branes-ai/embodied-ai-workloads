@@ -115,12 +115,21 @@ enum class elimination { qr, schur };
 
 constexpr std::size_t states(std::size_t W) { return NI + 6 * W; }
 
-// The FMA work of one step, in flops (an FMA counts two): the IMU integration
-// (Phi = F Phi, Q = F Q F^T + Q_k per sample), the covariance propagation, the
-// elimination's per-feature and stacked linear algebra, the factorizations,
-// solves and products of the update. Not counted: the Jacobian entries, the
-// triangulation, the additions, transposes and copies.
-constexpr double flops_per_step(std::size_t window, std::size_t features, elimination e) {
+// The FMA work of one step, in flops (an FMA counts two). As in eaw-eskf, the
+// count is of the operations MTL5 can run on a device, in every space: the
+// products, the factorizations and the solves.
+//   predict  P Phi^T, Phi (P Phi^T)                         4N^3
+//   qr       P H^T, H (P H^T); Cholesky of S (m x m); N solves; K y, K H,
+//            K K^T; (I - K H) P (I - K H)^T                 6N^2 m + 4N m^2 + m^3/3 + 2N m + 4N^3
+//   schur    H_X^T H_X, G G^T, H_X^T r, G w                 4WL N^2 + 6L N^2 + 4WL N + 6L N
+//            Cholesky of P and of A; L^T Y, (L^T Y) L; N solves; L X; P+ g
+//                                                           8N^3 + 2N^3/3 + 2N^2
+// with_host adds what runs on the host in every space, for the precision replay's
+// budget: the IMU integration, the QRs (qr) or the per-feature 3 x 3 algebra
+// (schur). Never counted: the Jacobian entries, the triangulation, the additions,
+// transposes and copies.
+constexpr double flops_per_step(std::size_t window, std::size_t features, elimination e,
+                                bool with_host = false) {
     const double W = static_cast<double>(window), L = static_cast<double>(features);
     const double N = static_cast<double>(states(window)), n15 = static_cast<double>(NI);
     const double imu = static_cast<double>(PER_FRAME) * 6 * n15 * n15 * n15;
@@ -136,14 +145,20 @@ constexpr double flops_per_step(std::size_t window, std::size_t features, elimin
             m = 6 * W;
         }
         const double update = 6 * N * N * m + 4 * N * m * m + m * m * m / 3 + 2 * N * m + 4 * N * N * N;
-        return imu + predict + L * (qr_f + apply) + compress + update;
+        return predict + update + (with_host ? imu + L * (qr_f + apply) + compress : 0.0);
     }
     const double per_feature = 36 * W + 9 + 12 * N * W + 12 * N + 12 * W + 12;
     const double info = 4 * W * L * N * N + 6 * L * N * N + 4 * W * L * N + 6 * L * N;
     const double update = 8 * N * N * N + 2 * N * N * N / 3 + 2 * N * N;
-    return imu + predict + L * per_feature + info + update;
+    return predict + info + update + (with_host ? imu + L * per_feature : 0.0);
 }
-static_assert(flops_per_step(2, 1, elimination::qr) > 0 && flops_per_step(2, 1, elimination::schur) > 0);
+// W = 2, L = 1: N = 27, m = 1 (qr); 2WL = 4 rows, 3L = 3 columns (schur).
+static_assert(flops_per_step(2, 1, elimination::qr) ==
+              4.0 * 27 * 27 * 27 + 6.0 * 27 * 27 + 4.0 * 27 + 1.0 / 3 + 2.0 * 27 + 4.0 * 27 * 27 * 27);
+static_assert(flops_per_step(2, 1, elimination::schur) ==
+              4.0 * 27 * 27 * 27 + 8.0 * 27 * 27 + 6.0 * 27 * 27 + 8.0 * 27 + 6.0 * 27 +
+                  8.0 * 27 * 27 * 27 + 2.0 * 27 * 27 * 27 / 3 + 2.0 * 27 * 27);
+static_assert(flops_per_step(2, 1, elimination::qr, true) > flops_per_step(2, 1, elimination::qr));
 
 // The frames of the precision check: one period while the reference's work stays
 // under 2 GFLOP, fewer above it, never under 10.
@@ -460,6 +475,7 @@ public:
     /// One camera frame f: propagate to it, update with its features, clone it.
     void step(std::size_t f) {
         propagate(f);
+        for (std::size_t i = 0; i < nw_; ++i) rot_[i] = rot_of(cq_[i]);   // the clones' rotations
         if (e_ == elimination::qr) update_qr(f);
         else update_schur(f);
         augment();
@@ -480,22 +496,24 @@ private:
     // Sizes and buffers only; the public constructors set the state.
     msckf(const world& Wd, elimination e, std::size_t L, int)
         : W_(Wd), e_(e), nw_(Wd.W), nl_(L), N_(states(Wd.W)),
-          M_(L * (2 * Wd.W - 3)), m_(std::min(M_, 6 * Wd.W)), q_rows_(e == elimination::qr ? m_ : 0),
-          s_rows_(e == elimination::schur ? 2 * Wd.W * L : 0), s_g_(e == elimination::schur ? 3 * L : 0),
+          // The other elimination's buffers are 1 x 1 rather than empty, since a
+          // device backend may refuse an empty allocation.
+          M_(L * (2 * Wd.W - 3)), m_(std::min(M_, 6 * Wd.W)), q_rows_(e == elimination::qr ? m_ : 1),
+          s_rows_(e == elimination::schur ? 2 * Wd.W * L : 1), s_g_(e == elimination::schur ? 3 * L : 1),
           P_(zeros<T>(N_, N_)), F_(zeros<T>(N_, N_)), Ft_(zeros<T>(N_, N_)), T1_(zeros<T>(N_, N_)),
           T2_(zeros<T>(N_, N_)), dx_(zeros<T>(N_)),
           // qr
           H_(zeros<T>(q_rows_, N_)), Ht_(zeros<T>(N_, q_rows_)), PHt_(zeros<T>(N_, q_rows_)),
           S_(zeros<T>(q_rows_, q_rows_)), K_(zeros<T>(N_, q_rows_)), Kt_(zeros<T>(q_rows_, N_)),
-          KH_(zeros<T>(e == elimination::qr ? N_ : 0, e == elimination::qr ? N_ : 0)),
+          KH_(zeros<T>(e == elimination::qr ? N_ : 1, e == elimination::qr ? N_ : 1)),
           b_(zeros<T>(q_rows_)), x_(zeros<T>(q_rows_)), y_(zeros<T>(q_rows_)),
           Ho_(zeros<T>(e == elimination::qr ? M_ : 0, e == elimination::qr ? 6 * Wd.W + 1 : 0)),
           // schur
           HX_(zeros<T>(s_rows_, N_)), HXt_(zeros<T>(N_, s_rows_)), G_(zeros<T>(N_, s_g_)),
           Gt_(zeros<T>(s_g_, N_)), r_(zeros<T>(s_rows_)), w_(zeros<T>(s_g_)), g1_(zeros<T>(N_)),
-          g2_(zeros<T>(N_)), cb_(zeros<T>(e == elimination::schur ? N_ : 0)),
-          cx_(zeros<T>(e == elimination::schur ? N_ : 0)), g_(zeros<T>(e == elimination::schur ? N_ : 0)),
-          cp_(nw_), cq_(nw_) {
+          g2_(zeros<T>(N_)), cb_(zeros<T>(e == elimination::schur ? N_ : 1)),
+          cx_(zeros<T>(e == elimination::schur ? N_ : 1)), g_(zeros<T>(e == elimination::schur ? N_ : 1)),
+          cp_(nw_), cq_(nw_), rot_(nw_) {
         if (L > Wd.L) throw std::logic_error("more features than the world has");
     }
 
@@ -661,10 +679,9 @@ private:
     template <typename Hx>
     void feature(std::size_t f, std::size_t j, Hx& Hx_out, std::size_t row, std::size_t col0,
                  std::vector<T>& r, std::vector<std::array<T, 3>>& Hf) {
-        std::vector<r3> R(nw_);
+        const auto& R = rot_;
         T A[3][3] = {}, rhs[3] = {};
         for (std::size_t i = 0; i < nw_; ++i) {
-            R[i] = rot_of(cq_[i]);
             const T u = T(W_.obs(f, j, i, 0)), v = T(W_.obs(f, j, i, 1));
             t3 ra, rb;
             for (int c = 0; c < 3; ++c) {
@@ -1002,6 +1019,7 @@ private:
     slot<S, V> r_, w_, g1_, g2_, cb_, cx_, g_;
     std::vector<t3> cp_;
     std::vector<std::array<T, 4>> cq_;
+    std::vector<r3> rot_;
 };
 
 // The converged state every measured filter starts from: a host double filter
@@ -1027,12 +1045,12 @@ const char* reference_format() {
 }
 
 template <typename T, eaw::space S>
-eaw::precision error_of(const world& Wd, const snapshot& start, elimination e, double work,
+eaw::precision error_of(const world& Wd, const snapshot& start, elimination e,
                         const std::string& format) {
     using R = reference_t<T>;
     msckf<T, S> f(Wd, e, start);
     msckf<R, eaw::space::host> ref(Wd, e, start);
-    const std::size_t frames = reference_frames(work);
+    const std::size_t frames = reference_frames(flops_per_step(Wd.W, Wd.L, e, true));
     double max_dp = 0.0, sq = 0.0;
     for (std::size_t k = 0; k < frames; ++k) {
         const std::size_t fr = start.frame + k;
@@ -1055,6 +1073,10 @@ eaw::precision error_of(const world& Wd, const snapshot& start, elimination e, d
     R big = 0, err = 0;
     for (std::size_t i = 0; i < f.dim(); ++i)
         for (std::size_t j = 0; j < f.dim(); ++j) {
+            // std::max drops a NaN, so test for one first.
+            if (!std::isfinite(static_cast<double>(P(i, j))) || !std::isfinite(static_cast<double>(Pr(i, j))))
+                throw std::runtime_error("the covariance is not finite after " + std::to_string(frames) +
+                                         " frames");
             big = std::max(big, std::fabs(Pr(i, j)));
             err = std::max(err, std::fabs(static_cast<R>(P(i, j)) - Pr(i, j)));
         }
@@ -1078,7 +1100,7 @@ int run_msckf(eaw::options& o, eaw::description d, std::size_t W, std::size_t L,
         std::size_t fr = start.frame;
         return eaw::run(sched, [&] { f.step(fr++); });
     }();
-    const auto p = error_of<T, S>(Wd, start, e, d.work_per_update, d.format);
+    const auto p = error_of<T, S>(Wd, start, e, d.format);
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
 }
