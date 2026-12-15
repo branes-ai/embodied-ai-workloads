@@ -1346,21 +1346,25 @@ def _power_notes(pipe, results, machines, low):
     for hw in sorted(machines, key=lambda h: MACHINES.get(h, h)):
         if hw in low:
             continue
-        no_reading, no_p99 = [], []
+        no_reading, untimed = [], defaultdict(list)
         for s in stages:
             read = [r for r in _stage_runs(s, results) if r["hardware_id"] == hw and _energy(r) is not None]
             if not read:
                 no_reading.append(s["short"])
             elif not any(_timed(r) for r in read):
-                no_p99.append(s["short"])
+                # Name what the runs with a reading lack: each field none has, or else
+                # (each is on some run) a run with both.
+                lacks = [k for k in ("p50", "p99")
+                         if not any((r.get("latency") or {}).get(k + "_ms") is not None for r in read)]
+                untimed[" and ".join(lacks) if lacks else "run with both a p50 and a p99"].append(s["short"])
         if len(no_reading) == len(stages):
             none.append(MACHINES.get(hw, hw))
             continue
         why = []
         if no_reading:
             why.append("no energy reading of %s" % ", ".join(no_reading))
-        if no_p99:
-            why.append("no p99 on the runs with an energy reading of %s" % ", ".join(no_p99))
+        for lack, names in untimed.items():
+            why.append("no %s on the runs with an energy reading of %s" % (lack, ", ".join(names)))
         if why:
             gaps.append("%s has %s" % (MACHINES.get(hw, hw), " and ".join(why)))
     lines = []
@@ -1368,7 +1372,7 @@ def _power_notes(pipe, results, machines, low):
         lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
     if gaps:
         lines += ["%s: the pipeline's power needs, for every measured stage, a run with an energy "
-                  "reading and a p99." % "; ".join(gaps), ""]
+                  "reading, a p50 and a p99." % "; ".join(gaps), ""]
     return lines
 
 
@@ -1482,7 +1486,8 @@ def render_pipeline_summary(pipe, results):
               "with each stage on its fastest run, and the power at the mission rate with each "
               "stage on its run of least energy. [Latency](latency.md) and [Energy](energy.md) "
               "break them down by stage.", ""]
-    if not fast:
+    seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
+    if not fast and not low:
         lines += ["No machine has a run of every measured stage yet.", ""]
     else:
         lines += ["| Machine | Placement | Compute time per second | Deadlines missed | "
@@ -1511,7 +1516,7 @@ def render_pipeline_summary(pipe, results):
                     watts = "—"
                 lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), place, duty, missed, watts))
         lines.append("")
-        lines += _power_notes(pipe, results, set(fast) | set(low), low)
+    lines += _power_notes(pipe, results, seen, low)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
@@ -1570,12 +1575,13 @@ def render_pipeline_energy(pipe, results):
     lines = [PIPELINE_HEADER.format(page="Energy", label=_quote(pipe["label"]), title=pipe["title"],
                                     suffix=": energy", about=pipe["about"]),
              "Each stage on its run of least energy per update, per placement, among the runs "
-             "with a power reading. How the view is composed, and the stages not measured yet: "
+             "with a power reading, a p50 and a p99 (its deadline is checked). How the view is composed, and the stages not measured yet: "
              "[%s](README.md)." % pipe["title"], "", charts.style_block(), ""]
     low = _composed(pipe, results, "energy")
     seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
     if not low:
-        lines += ["No machine has, for every measured stage, a run with an energy reading and a p99 yet.", ""]
+        lines += ["No machine has, for every measured stage, a run with an energy reading, a p50 "
+                  "and a p99 yet.", ""]
     else:
         groups = []
         for hw in sorted(low, key=lambda h: MACHINES.get(h, h)):

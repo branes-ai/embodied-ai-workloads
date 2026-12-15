@@ -1346,8 +1346,21 @@ def test_a_reading_on_a_run_without_a_p99_is_reported_as_the_p99_it_lacks(tmp_pa
         assert ("Jetson Orin Nano has no p99 on the runs with an energy reading of IMU:"
                 in pages[page]), page
         assert "no energy reading of" not in pages[page], page
-    assert "No machine has, for every measured stage, a run with an energy reading and a p99 yet." \
-        in pages["energy.md"]
+    assert ("No machine has, for every measured stage, a run with an energy reading, a p50 and a "
+            "p99 yet.") in pages["energy.md"]
+    assert "with a power reading, a p50 and a p99" in pages["energy.md"]
+
+
+def test_a_reading_on_a_run_without_a_p50_is_reported_as_the_p50_it_lacks(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    no_p50 = _imu(0.1, units=1, mj=0.2)
+    no_p50["latency"]["p50_ms"] = None
+    _write(tmp_path, jet, "s1", no_p50)                  # the IMU's only reading: a p99, no p50
+    _write(tmp_path, jet, "s1", _vio(3.0, mj=1.0))
+    _, pages = _isr_pages(tmp_path)
+    for page in ("README.md", "energy.md"):
+        assert "Jetson Orin Nano has no p50 on the runs with an energy reading of IMU:" in pages[page], page
+        assert "no p99" not in pages[page], page
 
 
 def test_power_is_not_reachable_when_the_stages_overload_one_executor(tmp_path):
