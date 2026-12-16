@@ -1,0 +1,66 @@
+{
+  "id": "mtt/qualcomm_iq8275_evk/cpu/host/f64/targets=256/batch=stacked/2026-12-15T20:26:51Z",
+  "model_id": "mtt",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1536,
+      294
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 14335,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 256,
+      "batch": "stacked"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 0.6975068754795996,
+    "std_ms": 0.013846761659905012,
+    "min_ms": 0.673908,
+    "max_ms": 1.320056,
+    "p50_ms": 0.695262,
+    "p90_ms": 0.704689,
+    "p95_ms": 0.709376,
+    "p99_ms": 0.72836724
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 4.424581268000599e-13,
+    "max_rel_error": 1.9230049858082473e-15,
+    "norm": "after 62 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 15872 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2440421.893268225,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000523291,
+    "busy_s": 79.775801,
+    "utilization": 0.9971453327821663,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/mtt/eaw-mtt --targets 256 --batch stacked --format f64 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "08c2afb23ca57183351d960d2eff47670bdafcfd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T20:26:51Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 14335 updates in 10.000523 s"
+}
