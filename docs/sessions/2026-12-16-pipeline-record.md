@@ -9,6 +9,7 @@
 | #56 | Every chart wrapped in a `<div>` HTML block: the MSCKF and tracking summaries and the tracking latency page rendered empty on the site |
 | branes-ai/mission-capability#14 | The ISR mission reads the records: each board's compute power is its baseline plus the measured stages |
 | branes-ai/mission-capability#16 | Capability cards: speed, endurance and distance per board on four reference airframes (mission-capability#15) |
+| branes-ai/mission-capability#17 | The capability cards run the ISR pipeline from this repository's pipeline record (mission-capability#15) |
 
 Issue #47 tracks the pipeline view; its checklist decided that the pipeline record goes in
 embodied-ai-schemas (plan decision 8).
@@ -101,7 +102,18 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
   - CodeRabbit found five problems, four of them valid and fixed with tests: a partial set of runs, a partial load, a run at another rate, and a run with no frames.
   - The fifth, figures missing from the repository, was wrong.
   - Two on-demand reviews, $0.50 each.
-- **Still open:** the new placeholders are not yet in mission-capability#8, waiting for the user's OK. They are the nano airframe, the reference profile, and the boards' mass ranges (Jetson 60–250 g, Ventuno 40–200 g).
+- **Placeholders:** with the user's OK, mission-capability#8 got a section "The capability cards (#15, #16)": the nano airframe, the reference profile, the boards' mass ranges (Jetson 60–250 g, Ventuno 40–200 g), the no-compute baseline, the stand-in inputs and the heavy airframe's top speed.
+
+## The cards read the pipeline record (mission-capability#17)
+
+- **The request:** wire the pipeline records into the capability cards.
+- **The decision (the user's):** each board's card runs the ISR stack, composed as the ISR mission composes it (mission-capability#14), rather than adding the record's stages to the three stand-ins or showing both:
+  - the measured stages (IMU, VIO, tracking) from `isr_quadrotor.json` on the board's `hardware_id`, on the least-power placement that keeps every rate (the CPU on every board);
+  - the stand-ins for the stages not measured yet: the full-load racing run's idle plus its power above idle;
+  - the latency: the inspection stand-in's p99 under full load.
+- **The numbers:** Jetson GPU 9.41 W (5.28 + 4.00 + 0.13), max clocks 11.33 W, Ventuno NPU 13.43 W (8.52 + 4.63 + 0.27). The measured stages are 1–2% of the power today. The Jetson's latency drops from 41.4 to 36.3 ms, since it no longer takes the scouting pipeline's p99. The Jetson card matches the ISR mission's Jetson option exactly, and a test checks it. The Ventuno card is 0.12 W above its ISR option because it takes the bench run's own idle.
+- **Review:** CodeRabbit's one finding (the agreement test compared only the baseline) was valid and fixed. One on-demand review, $0.25.
+- **Still open:** the max-clocks Jetson reuses the record's Jetson stages, since this repository records the nvpmodel mode and the CPU governor but not `jetson_clocks`. That placeholder is in `boards.json`, not yet in mission-capability#8.
 
 ## Findings
 
@@ -115,7 +127,9 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
 ## Still open (#47)
 
 - mission-capability: the board masses weighed (they decide the capability cards' ranking),
-  one power scope on both boards, and #8 updated with #16's placeholders.
+  and one power scope on both boards.
+- Recording the Jetson clock policy (`jetson_clocks`) in the results, so a record's stages can be
+  matched to a max-clocks board.
 - The concurrent run: a pipeline driver in `runner/`, written as `concurrent` records.
 - The detection, mapping and control stages.
 - A batched gemm in MTL5.
