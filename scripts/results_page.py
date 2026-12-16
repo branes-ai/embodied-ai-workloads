@@ -1671,7 +1671,8 @@ def _schema_pipeline(pipe):
 
 def schema_mismatches(pipe):
     """How the view's stages differ from the catalog's pipeline of its schema_id: their
-    keys and order, rates, workloads, sizes and whether they are measured."""
+    keys and order, names, rates, sizes (the words and, when measured, the workload and
+    its parameters) and whether they are measured."""
     try:
         entry = _schema_pipeline(pipe)
     except ValueError as e:
@@ -1681,6 +1682,9 @@ def schema_mismatches(pipe):
         return ["stages %s, the catalog's %s" % (", ".join(ours), ", ".join(theirs))]
     out = []
     for s, d in zip(pipe["stages"], entry.stages):
+        for ours, theirs, what in ((s["name"], d.name, "name"), (s.get("size"), d.size, "size")):
+            if ours != theirs:
+                out.append("%s: %s %r, the catalog's %r" % (s["key"], what, ours, theirs))
         if isinstance(s["rate"], str):
             rng = d.rate_range_hz and "%g–%g" % d.rate_range_hz
             if d.rate_hz is not None or rng != s["rate"]:
@@ -1697,7 +1701,7 @@ def schema_mismatches(pipe):
             if s["workload"] != d.workload:
                 out.append("%s: workload %s, the catalog's %s" % (s["key"], s["workload"], d.workload))
             if s["params"] != d.parameters:
-                out.append("%s: size %s, the catalog's %s" % (s["key"], s["params"], d.parameters))
+                out.append("%s: parameters %s, the catalog's %s" % (s["key"], s["params"], d.parameters))
     return out
 
 
@@ -1785,8 +1789,9 @@ def generated(path):
     return bool(lines) and lines[-1].strip() == MARKER
 
 
-def orphans(pages_dir, files):
-    """Generated pages (they end with MARKER) that no output is any more."""
+def orphans(pages_dir, files, index_dir=None):
+    """Generated pages (they end with MARKER), and pipeline records (every .json in the
+    index folder's PIPELINE_DIR is written by this script), that no output is any more."""
     keep = {os.path.normcase(os.path.realpath(p)) for p in files}
     out = []
     for path in sorted(glob.glob(os.path.join(pages_dir, "*.md"))
@@ -1795,6 +1800,10 @@ def orphans(pages_dir, files):
             continue
         if generated(path):
             out.append(path)
+    if index_dir:
+        for path in sorted(glob.glob(os.path.join(index_dir, PIPELINE_DIR, "*.json"))):
+            if os.path.normcase(os.path.realpath(path)) not in keep:
+                out.append(path)
     return out
 
 
@@ -1848,7 +1857,7 @@ def main(argv=None):
               "CLASSES under another name" % ", ".join(os.path.relpath(p, ROOT) for p in taken),
               file=sys.stderr)
         return 2
-    old = orphans(args.pages_dir, files)
+    old = orphans(args.pages_dir, files, index_dir)
     if args.check:
         stale = []
         for path, text in files.items():

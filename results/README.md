@@ -19,7 +19,8 @@ Each file is one run, an embodied_schemas `BenchmarkResult`, written by
   naming the runs they are composed from, for mission-capability's energy and
   endurance model and other tools. `<id>` is the pipeline's id in the
   embodied-ai-schemas catalog (`isr_quadrotor`), whose stages, rates and sizes
-  the view must match;
+  the view must match. Every file in `pipelines/` is generated: one no view
+  writes any more is deleted, and reported by `--check`;
 - `docs/results/<class>.md`, a page of charts per operator class;
   `docs/results/README.md`, the overview that links them; and
   `docs/results/data/README.md`, the same rows in a table to filter and sort.
