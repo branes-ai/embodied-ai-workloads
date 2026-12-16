@@ -14,11 +14,11 @@ An intelligence, surveillance and reconnaissance (ISR) quadrotor's autonomy pipe
 | IMU propagation and update | 200 Hz | 5 ms | ESKF, 15 states, 32 landmarks | measured: [eskf](../eskf/README.md) |
 | VIO update | 20 Hz | 50 ms | MSCKF, a window of 10 poses (75 states), 100 features | measured: [msckf](../msckf/README.md); qr in any format, schur in f64 only: schur in f32 can stop with P no longer positive definite |
 | Detection | 10–30 Hz | 33.3–100 ms | synapse's ViT encoder block | not measured yet: phase 2 ([#5](https://github.com/branes-ai/embodied-ai-workloads/issues/5)), on the GPUs in phase 4 ([#7](https://github.com/branes-ai/embodied-ai-workloads/issues/7)) |
-| Multi-target tracking | 20 Hz | 50 ms | 32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN | not measured yet: the workload is eaw-mtt, its sweeps are to come ([#47](https://github.com/branes-ai/embodied-ai-workloads/issues/47)) |
+| Multi-target tracking | 20 Hz | 50 ms | 32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN | measured: [mtt](../mtt/README.md) |
 | Mapping and loop closure | 1 Hz | 1000 ms | a pose-graph Gauss-Newton step | not measured yet: phase 5 ([#8](https://github.com/branes-ai/embodied-ai-workloads/issues/8)) |
 | Control | 100 Hz | 10 ms | MPC step, horizon 20 | not measured yet: phase 1 ([#4](https://github.com/branes-ai/embodied-ai-workloads/issues/4)) |
 
-The stages before these (image capture, the ISP, feature detection and KLT tracking) are not linear algebra and are not measured here. A stage not measured yet adds nothing to the totals: every total on these pages is of the measured stages only (IMU, VIO).
+The stages before these (image capture, the ISP, feature detection and KLT tracking) are not linear algebra and are not measured here. A stage not measured yet adds nothing to the totals: every total on these pages is of the measured stages only (IMU, VIO, Track).
 
 ## How the view is composed
 
@@ -35,15 +35,15 @@ Per machine and placement: the compute time per second and the deadlines missed 
 
 | Machine | Placement | Compute time per second | Deadlines missed | Power at the mission rate |
 |---|---|---|---|---|
-| IQ-8275 EVK | CPU | 115 ms | none | — |
-| IQ-8275 EVK | device | 8479 ms | IMU, VIO | — |
-| Jetson Orin Nano | CPU | 125 ms | none | 0.128 W (module) |
-| Jetson Orin Nano | device | 1917 ms | IMU | 0.978 W (module), not reachable: IMU and VIO miss their deadlines; the stages need 3227 ms a second of the device |
-| Mac mini M2 | CPU | 42.5 ms | none | 0.175 W (package) |
-| Mac mini M2 | device | 3827 ms | IMU | 6.32 W (package), not reachable: IMU misses its deadline; the stages need 3827 ms a second of the device |
-| Ventuno Q | CPU | 114 ms | none | 0.267 W (board) |
-| Ventuno Q | device | 2100 ms | IMU | 1.61 W (board), not reachable: IMU misses its deadline; the stages need 2209 ms a second of the device |
-| i7-12700K | CPU | 36.8 ms | none | 1.15 W (package) |
+| IQ-8275 EVK | CPU | 116 ms | none | — |
+| IQ-8275 EVK | device | 9919 ms | IMU, VIO, Track | — |
+| Jetson Orin Nano | CPU | 126 ms | none | 0.129 W (module) |
+| Jetson Orin Nano | device | 2230 ms | IMU | 1.16 W (module), not reachable: IMU and VIO miss their deadlines; the stages need 3539 ms a second of the device |
+| Mac mini M2 | CPU | 42.9 ms | none | 0.177 W (package) |
+| Mac mini M2 | device | 4553 ms | IMU | 7.88 W (package), not reachable: IMU misses its deadline; the stages need 4553 ms a second of the device |
+| Ventuno Q | CPU | 115 ms | none | 0.269 W (board) |
+| Ventuno Q | device | 3509 ms | IMU, Track | 3.18 W (board), not reachable: IMU and Track miss their deadlines; the stages need 3617 ms a second of the device |
+| i7-12700K | CPU | 37.2 ms | none | 1.16 W (package) |
 
 No power monitor was read on IQ-8275 EVK, so it has no power here.
 

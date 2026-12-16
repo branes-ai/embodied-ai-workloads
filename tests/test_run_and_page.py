@@ -1180,6 +1180,21 @@ def test_a_split_with_nothing_fixed_names_its_slices_by_the_split_alone(tmp_path
 ISR = results_page.PIPELINES[0]
 
 
+def _two_stage(pipe):
+    """The pipeline with only its IMU and VIO stages measured: the mechanics tests below
+    were written for those two, and a third would change every total they check."""
+    p = copy.deepcopy(pipe)
+    for s in p["stages"]:
+        if s["key"] not in ("imu", "vio") and s.get("workload"):
+            for k in ("workload", "params", "class", "short", "admissible", "admissible_text"):
+                s.pop(k, None)
+            s["status"] = "not measured yet"
+    return p
+
+
+ISR2 = _two_stage(ISR)
+
+
 def _stage(workload, params, p50, mean=None, hw="nvidia_jetson_orin_nano_8gb", backend="cpu",
            space="host", fmt="f32", mj=None, units=6):
     r = _xue_result(hw=hw, backend=backend, space=space, fmt=fmt, units=units,
@@ -1200,9 +1215,13 @@ def _vio(p50, how="qr", **kw):
     return _stage("msckf", {"features": 100, "window": 10, "eliminate": how}, p50, **kw)
 
 
-def _isr_pages(tmp_path):
+def _track(p50, batch="stacked", **kw):
+    return _stage("mtt", {"targets": 32, "batch": batch}, p50, **kw)
+
+
+def _isr_pages(tmp_path, pipe=ISR2):
     results = results_page.load(str(tmp_path))
-    return results, results_page.render_pipeline(ISR, results)
+    return results, results_page.render_pipeline(pipe, results)
 
 
 def _glance(summary, machine, place):
@@ -1291,7 +1310,8 @@ def test_the_pipeline_pages_and_overview_entry_come_with_a_stages_results(tmp_pa
     summary = files[str(pages_dir / "isr" / "README.md")]
     assert "No machine has a run of every measured stage yet." in summary
     assert "no msckf result at this size yet" in summary and "../msckf/" not in summary
-    assert "so it waits for VIO." in summary
+    assert "no mtt result at this size yet" in summary and "../mtt/" not in summary
+    assert "so it waits for VIO, Track." in summary
     assert "measured: [eskf](../eskf/README.md)" in summary
 
 
@@ -1414,3 +1434,24 @@ def test_a_reading_without_an_idle_baseline_is_not_called_a_missing_monitor(tmp_
         assert "No power monitor was read on Jetson" not in pages[page], page
         assert ("Jetson Orin Nano has no idle baseline under the readings of IMU, VIO, so no energy "
                 "above idle") in pages[page], page
+
+
+def test_the_isr_pipeline_measures_tracking_as_its_third_stage(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    assert [s["key"] for s in ISR["stages"] if s.get("workload")] == ["imu", "vio", "track"]
+    _write(tmp_path, jet, "s1", _imu(0.3, mean=0.4))                  # 0.4 ms x 200 Hz = 80 ms/s
+    _write(tmp_path, jet, "s1", _vio(3.0))                            # 3 ms x 20 Hz = 60 ms/s
+    _write(tmp_path, jet, "s1", _track(2.0, batch="loop"))
+    _write(tmp_path, jet, "s1", _track(1.0, batch="stacked"))         # the faster batching: 20 ms/s
+    _write(tmp_path, jet, "s1", _stage("mtt", {"targets": 64, "batch": "stacked"}, 0.1))  # not its size
+    _, pages = _isr_pages(tmp_path, ISR)
+    summary = pages["README.md"]
+    assert _glance(summary, "Jetson Orin Nano", "CPU").startswith("| Jetson Orin Nano | CPU | 160 ms | none |")
+    assert "measured stages only (IMU, VIO, Track)" in summary
+    assert "| CPU | Track | cpu openblas ×6 · host, f32, stacked | 1 |" in pages["latency.md"]
+    # Without a tracking run, no placement composes.
+    other = tmp_path / "b"
+    _write(other, jet, "s1", _imu(0.3))
+    _write(other, jet, "s1", _vio(3.0))
+    _, pages = _isr_pages(other, ISR)
+    assert "No machine has a run of every measured stage yet." in pages["README.md"]
