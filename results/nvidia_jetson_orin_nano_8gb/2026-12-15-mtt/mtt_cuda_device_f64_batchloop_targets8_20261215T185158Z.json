@@ -1,0 +1,75 @@
+{
+  "id": "mtt/nvidia_jetson_orin_nano_8gb/cuda/device/f64/targets=8/batch=loop/2026-12-15T18:51:58Z",
+  "model_id": "mtt",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      48,
+      9
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 542,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "device",
+    "parameters": {
+      "targets": 8,
+      "batch": "loop"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W"
+  },
+  "latency": {
+    "mean_ms": 18.459099273062733,
+    "std_ms": 0.21293768198093826,
+    "min_ms": 17.639538,
+    "max_ms": 19.812142,
+    "p50_ms": 18.463770500000003,
+    "p90_ms": 18.6746789,
+    "p95_ms": 18.76497385,
+    "p99_ms": 19.007017630000004
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.4337433429937697e-13,
+    "max_rel_error": 5.56420421468371e-16,
+    "norm": "after 1000 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 8000 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 21357.431734317342,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0051,
+    "busy_s": 5.011894864974617,
+    "utilization": 0.500934010152284,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/mtt/eaw-mtt --targets 8 --batch loop --format f64 --space device --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "08c2afb23ca57183351d960d2eff47670bdafcfd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T18:51:58Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 542 updates in 10.005068 s; host CPU time 9.206 s over 6 cores; power: 500 samples of jetson (VDD_IN) over 10.005 s",
+  "power": {
+    "mean_watts": 5.852373119999988,
+    "peak_watts": 5.861184,
+    "idle_watts": 5.2833048782435545,
+    "energy_per_inference_mj": 10.504768755714558,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

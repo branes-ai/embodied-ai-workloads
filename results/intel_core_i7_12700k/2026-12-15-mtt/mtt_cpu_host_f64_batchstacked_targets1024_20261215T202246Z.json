@@ -1,0 +1,76 @@
+{
+  "id": "mtt/intel_core_i7_12700k/cpu/host/f64/targets=1024/batch=stacked/2026-12-15T20:22:46Z",
+  "model_id": "mtt",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      6144,
+      1178
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 2625,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 1024,
+      "batch": "stacked"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 3.8106333028571395,
+    "std_ms": 0.09601691322021211,
+    "min_ms": 3.690779,
+    "max_ms": 4.877398,
+    "p50_ms": 3.783674,
+    "p90_ms": 3.9059456,
+    "p95_ms": 3.9853633999999993,
+    "p99_ms": 4.17948352
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f80",
+    "max_abs_error": 8.780753901760363e-13,
+    "max_rel_error": 7.304883424556192e-16,
+    "norm": "after 20 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 20480 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 31488467.382857144,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.00305219,
+    "busy_s": 10.002131,
+    "utilization": 0.08332565909232416,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/gcc/workloads/mtt/eaw-mtt --targets 1024 --batch stacked --format f64 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "d06b1d0858ac57eb534ab13a84a61520ead00ae1",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T20:22:46Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2625 updates in 10.003052 s; power: 500 samples of rapl (package-0) over 10.003 s",
+  "power": {
+    "mean_watts": 39.35335483421753,
+    "peak_watts": 59.46647832691082,
+    "idle_watts": 4.6755087412738785,
+    "energy_per_inference_mj": 132.1470332389808,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
