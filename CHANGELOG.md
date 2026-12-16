@@ -70,6 +70,16 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
     machines; 900 results (#51). The CPUs take 0.018 to 0.082 ms a frame at 32
     targets, the GPUs 15.7 to 74 ms; stacked beats loop everywhere, by up to 4x on
     the GPUs.
+- **The ISR view as embodied-ai-schemas pipeline records** (#54, schema 0.60.0 from
+  branes-ai/embodied-ai-schemas#175).
+  - The view names its definition in that repository's catalog, `isr_quadrotor`, and
+    `results_page.py` fails when a stage's key, order, name, rate, size or coverage
+    differs from it, or a measured stage's workload or parameters do.
+  - `results/pipelines/isr_quadrotor.json` holds every composed placement as a
+    `PipelineResult`, per machine, placement and pick (latency, energy): 16 records,
+    each naming the runs it is composed from, for mission-capability's energy and
+    endurance model. `--check` covers it, and a record no view writes any more is
+    deleted.
 - **An energy page per operator class** (`energy.md`): energy per update above idle
   at the nominal size, then against the size, with each machine labelled by its
   monitor's scope (package, module, board) and machines without a monitor named
