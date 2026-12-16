@@ -1,0 +1,75 @@
+{
+  "id": "mtt/apple_mac_mini_m2/metal/device/f32/targets=4/batch=stacked/2026-12-15T18:12:54Z",
+  "model_id": "mtt",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      24,
+      5
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 745,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "device",
+    "parameters": {
+      "targets": 4,
+      "batch": "stacked"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 13.428732444295298,
+    "std_ms": 1.6553299009955147,
+    "min_ms": 9.350208,
+    "max_ms": 23.30525,
+    "p50_ms": 12.8395,
+    "p90_ms": 15.23975,
+    "p95_ms": 16.1000998,
+    "p99_ms": 20.233473999999973
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 6.505959689206975e-05,
+    "max_rel_error": 1.2067591560514286e-06,
+    "norm": "after 1000 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 4000 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 10978.469798657718,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0045,
+    "busy_s": 10.0045,
+    "utilization": 1.0,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/mtt/eaw-mtt --targets 4 --batch stacked --format f32 --space device --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "08c2afb23ca57183351d960d2eff47670bdafcfd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T18:12:54Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 745 updates in 10.004460 s; host CPU time 2.182 s over 8 cores; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.005 s",
+  "power": {
+    "mean_watts": 2.472926315789473,
+    "peak_watts": 8.172,
+    "idle_watts": 0.18166666666666664,
+    "energy_per_inference_mj": 30.769002898857877,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

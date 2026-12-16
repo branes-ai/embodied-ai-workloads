@@ -1,0 +1,65 @@
+{
+  "id": "mtt/qualcomm_iq8275_evk/vulkan/shared/f32/targets=32/batch=stacked/2026-12-15T19:01:16Z",
+  "model_id": "mtt",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      192,
+      37
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 139,
+    "runtime_version": "Adreno (TM) 623",
+    "backend": "vulkan",
+    "memory_space": "shared",
+    "parameters": {
+      "targets": 32,
+      "batch": "stacked"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null
+  },
+  "latency": {
+    "mean_ms": 71.96926310791368,
+    "std_ms": 15.589119294612928,
+    "min_ms": 23.705449,
+    "max_ms": 108.483796,
+    "p50_ms": 73.942498,
+    "p90_ms": 89.3777286,
+    "p95_ms": 96.46328,
+    "p99_ms": 106.62826924000001
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.00014275923217610398,
+    "max_rel_error": 5.398852478944558e-07,
+    "norm": "after 1000 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 32000 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 108129.8417266187,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0039,
+    "busy_s": 0.3262566641868464,
+    "utilization": 0.03261294736921065,
+    "source": "kgsl_gpubusy"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-mtt --targets 32 --batch stacked --format f32 --space shared --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "08c2afb23ca57183351d960d2eff47670bdafcfd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-15T19:01:16Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 139 updates in 10.003935 s; host CPU time 3.474 s over 8 cores"
+}
