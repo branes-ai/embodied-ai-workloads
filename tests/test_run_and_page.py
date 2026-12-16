@@ -1455,3 +1455,113 @@ def test_the_isr_pipeline_measures_tracking_as_its_third_stage(tmp_path):
     _write(other, jet, "s1", _vio(3.0))
     _, pages = _isr_pages(other, ISR)
     assert "No machine has a run of every measured stage yet." in pages["README.md"]
+
+
+# The pipeline views as embodied-ai-schemas records (PipelineResult, 0.60.0)
+
+
+def test_the_isr_view_matches_the_catalogs_isr_pipeline():
+    assert ISR["schema_id"] == "isr_quadrotor"
+    assert results_page.schema_mismatches(ISR) == []
+
+
+@pytest.mark.parametrize("change, want", [
+    (lambda p: p["stages"][0].update(rate=100), "imu: rate 100 Hz, the catalog's 200.0 Hz"),
+    (lambda p: p["stages"][2].update(rate="10–20"), "detect: rate 10–20 Hz, the catalog's 10–30 Hz"),
+    (lambda p: p["stages"][1]["params"].update(window=5), "vio: parameters"),
+    (lambda p: p["stages"][5].update(size="MPC step, horizon 40"), "control: size 'MPC step, horizon 40'"),
+    (lambda p: p["stages"][4].update(name="Mapping"), "map: name 'Mapping', the catalog's"),
+    (lambda p: p["stages"][3].update(workload="jpdaf"), "track: workload jpdaf, the catalog's mtt"),
+    (lambda p: p["stages"].pop(), "stages imu, vio, detect, track, map, the catalog's"),
+    (lambda p: p.update(schema_id="scout"), "no pipeline 'scout'"),
+])
+def test_a_view_that_drifts_from_the_catalog_is_named(change, want):
+    p = copy.deepcopy(ISR)
+    change(p)
+    bad = results_page.schema_mismatches(p)
+    assert len(bad) == 1 and want in bad[0], bad
+    two = results_page.schema_mismatches(_two_stage(ISR))   # track measured in the catalog only
+    assert two == ["track: not measured here, measured in the catalog"]
+
+
+def test_main_fails_when_a_view_drifts_from_the_catalog(tmp_path, monkeypatch, capsys):
+    p = copy.deepcopy(ISR)
+    p["stages"][0]["rate"] = 400
+    monkeypatch.setattr(results_page, "PIPELINES", [p])
+    res = tmp_path / "results"
+    _write(res, "nvidia_jetson_orin_nano_8gb", "s1", _imu(0.3))
+    assert results_page.main(["--results", str(res), "--pages-dir", str(tmp_path / "p")]) == 1
+    assert "does not match embodied-ai-schemas' 'isr_quadrotor'" in capsys.readouterr().err
+
+
+def test_the_isr_records_carry_each_placement_and_agree_with_the_pages(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    runs = {
+        ("imu", "cpu"): _imu(0.3, mean=0.4, mj=1.0),                        # 80 ms/s, 0.2 W
+        ("imu", "device"): _imu(6.0, backend="cuda", space="device", mj=0.5),  # misses 5 ms
+        ("vio", "cpu"): _vio(3.0, mj=20.0),                                  # 60 ms/s, 0.4 W
+        ("vio", "device"): _vio(2.0, backend="cuda", space="device", mj=30.0),
+        ("track", "cpu"): _track(1.0, mj=5.0),                               # 20 ms/s, 0.1 W
+        ("track", "device"): _track(0.5, backend="cuda", space="device", mj=8.0),
+    }
+    for (key, where), r in runs.items():
+        r["id"] = "%s/%s" % (key, where)   # distinct, so each stage's run can be told apart
+        _write(tmp_path, jet, "s1", r)
+    results = results_page.load(str(tmp_path))
+    recs = {(r["placement"], r["picked_by"]): r for r in results_page.pipeline_records(ISR, results)}
+    assert set(recs) == {(p, by) for p in ("cpu", "device", "best_per_stage")
+                         for by in ("latency", "energy")}
+    cpu = recs[("cpu", "latency")]
+    assert cpu["id"] == "isr_quadrotor/%s/composed/cpu/latency" % jet
+    assert cpu["not_measured"] == ["detect", "map", "control"]
+    assert [s["key"] for s in cpu["stages"]] == ["imu", "vio", "track"]
+    assert cpu["stages"][1]["parameters"]["eliminate"] == "qr"      # the run's, beyond the size
+    assert [s["result_ids"] for s in cpu["stages"]] == [["imu/cpu"], ["vio/cpu"], ["track/cpu"]]
+    # Best per stage by latency: the IMU on the CPU, VIO and tracking on the device; by
+    # energy, the IMU and VIO on their least-energy runs (device IMU, CPU VIO).
+    assert [s["result_ids"][0] for s in recs[("best_per_stage", "latency")]["stages"]] == [
+        "imu/cpu", "vio/device", "track/device"]
+    assert [s["result_ids"][0] for s in recs[("best_per_stage", "energy")]["stages"]] == [
+        "imu/device", "vio/cpu", "track/cpu"]
+    assert cpu["compute_ms_per_s"] == {"cpu": pytest.approx(160.0)}
+    assert cpu["power_w"] == pytest.approx(0.7)
+    assert cpu["stages"][0]["power_scope"] == "board" and cpu["keeps_rates"] is True
+    # The device placement misses the IMU's deadline: the pages call it not reachable.
+    dev = recs[("device", "latency")]
+    assert dev["keeps_rates"] is False and dev["stages"][0]["meets_deadline"] is False
+    # Every record agrees with the pages' rule for a reachable placement.
+    for by in ("latency", "energy"):
+        for place, runs in results_page._composed(ISR, results, by)[jet]:
+            rec = recs[(results_page.PLACEMENTS[place], by)]
+            reachable = results_page._unreachable(results_page._measured(ISR), runs) is None
+            assert rec["keeps_rates"] is reachable
+            assert rec["timestamp"] == max(r["timestamp"] for r in runs.values())
+
+
+def test_the_records_are_written_beside_the_index_and_checked(tmp_path):
+    res, page = tmp_path / "results", tmp_path / "pages"
+    jet = "nvidia_jetson_orin_nano_8gb"
+    for r in (_imu(0.3), _vio(3.0), _track(1.0)):
+        _write(res, jet, "s1", r)
+    assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
+    out = res / "pipelines" / "isr_quadrotor.json"
+    from embodied_schemas import PipelineResult
+    recs = [PipelineResult.model_validate(r) for r in json.loads(out.read_text())]
+    # No energy readings: the latency pick only, with no power.
+    assert [(r.placement.value, r.picked_by.value) for r in recs] == [("cpu", "latency")]
+    assert recs[0].power_w is None
+    assert "results/pipelines/isr_quadrotor.json" in (page / "isr" / "README.md").read_text()
+    out.write_text("[]\n")
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(page)]) == 1
+
+
+def test_a_pipeline_record_no_view_writes_is_stale_and_removed(tmp_path, capsys):
+    res, page = tmp_path / "results", tmp_path / "pages"
+    _write(res, "intel_core_i7_12700k", "s1", dict(RESULT))   # gemm only: no pipeline stage
+    old = res / "pipelines" / "isr_quadrotor.json"
+    old.parent.mkdir(parents=True)
+    old.write_text("[]\n")
+    assert results_page.main(["--check", "--results", str(res), "--pages-dir", str(page)]) == 1
+    assert "pipelines/isr_quadrotor.json" in capsys.readouterr().err
+    assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
+    assert not old.exists()

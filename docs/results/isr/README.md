@@ -28,6 +28,7 @@ The stages before these (image capture, the ISP, feature detection and KLT track
 - **Compute time per second** is each stage's mean latency times its rate: the time its executor is busy each second. Stages on one executor add up, so a total above 1000 ms per second cannot keep up on it.
 - **Power at the mission rate** is each stage's energy per update above idle times its rate: what running it costs above standing still. It takes the energy of an update as independent of the rate, which a stand-alone run at full pace measures; idle time between updates, and the clocks a governor picks at a lower duty, can change it. It is labelled with its monitor's scope: `package`, `module` or `board`.
 - **Copies between stages** on different executors are not counted: the state handed from stage to stage is a few hundred bytes.
+- **The data:** every placement on these pages, with the runs it is composed from, is in [`results/pipelines/isr_quadrotor.json`](https://github.com/branes-ai/embodied-ai-workloads/blob/main/results/pipelines/isr_quadrotor.json), as embodied-ai-schemas `PipelineResult` records. The stages, their rates and their sizes are that repository's `isr_quadrotor` pipeline, and CI checks that they match.
 
 ## At a glance
 
