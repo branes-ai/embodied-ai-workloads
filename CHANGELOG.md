@@ -49,10 +49,39 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
   each sweeping one parameter with the others at their nominal values (`SLICES` in
   `scripts/results_page.py`). The MSCKF has four: features and window, per
   elimination.
+- **The ISR drone pipeline view** (`docs/results/isr/`, #48): a scout or ISR drone's
+  stages composed from their stand-alone results, as compute time per second of
+  flight and power at the mission rates (summary, latency and energy pages), per
+  machine and placement: CPU, device, and the best per stage. A placement keeps
+  its rates when every stage's p99 meets its deadline and no executor is busy more
+  than 1000 ms a second. The measured stages are the IMU (ESKF, 32 landmarks,
+  200 Hz), VIO (MSCKF, 100 features, window 10, 20 Hz; schur only in f64) and, from
+  #52, tracking (32 targets, 20 Hz); detection, mapping and control are listed as
+  not measured yet. Every CPU keeps all three: 37 ms a second (i7) to 126 ms
+  (Jetson), at 0.13 to 1.16 W. No device placement keeps the IMU's 200 Hz.
+- **Multi-target tracking** (`workloads/mtt`, #49): one 20 Hz frame of N
+  constant-velocity Kalman filters (6 states each) measured as geolocated
+  positions, Mahalanobis gating of every track against every detection (90% of the
+  targets plus N / 4 clutter), greedy global nearest neighbour on the host, and a
+  Joseph-form update. `--batch loop` runs one small filter per track, `--batch
+  stacked` the predict, H P Hᵀ and the gating as a few products over all tracks.
+  Its class pages draw the two batchings as slices over the targets (nominal 32).
+  - Session `2026-12-15-mtt`: 4 to 1024 targets, both batchings, on all five
+    machines; 900 results (#51). The CPUs take 0.018 to 0.082 ms a frame at 32
+    targets, the GPUs 15.7 to 74 ms; stacked beats loop everywhere, by up to 4x on
+    the GPUs.
 - **An energy page per operator class** (`energy.md`): energy per update above idle
   at the nominal size, then against the size, with each machine labelled by its
   monitor's scope (package, module, board) and machines without a monitor named
   (#38).
+
+### Fixed
+
+- The MSCKF pages are listed in the documentation map, so the sidebar orders them
+  Summary, Latency, Energy like the other classes; a test checks every class (#46).
+- `eaw-mtt` fails a run on the fraction of tracks off target (more than 1% over
+  10 m), not on the position RMSE: at 1024 targets, 2 lost tracks coasting away
+  failed runs whose median error was 1.6 m (#50).
 
 ### Changed
 
