@@ -10,6 +10,7 @@
 | branes-ai/mission-capability#14 | The ISR mission reads the records: each board's compute power is its baseline plus the measured stages |
 | branes-ai/mission-capability#16 | Capability cards: speed, endurance and distance per board on four reference airframes (mission-capability#15) |
 | branes-ai/mission-capability#17 | The capability cards run the ISR pipeline from this repository's pipeline record (mission-capability#15) |
+| branes-ai/mission-capability#18 | Board mass estimates from the boards' parts, published as a table (mission-capability#15) |
 
 Issue #47 tracks the pipeline view; its checklist decided that the pipeline record goes in
 embodied-ai-schemas (plan decision 8).
@@ -113,7 +114,18 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
   - the latency: the inspection stand-in's p99 under full load.
 - **The numbers:** Jetson GPU 9.41 W (5.28 + 4.00 + 0.13), max clocks 11.33 W, Ventuno NPU 13.43 W (8.52 + 4.63 + 0.27). The measured stages are 1–2% of the power today. The Jetson's latency drops from 41.4 to 36.3 ms, since it no longer takes the scouting pipeline's p99. The Jetson card matches the ISR mission's Jetson option exactly, and a test checks it. The Ventuno card is 0.12 W above its ISR option because it takes the bench run's own idle.
 - **Review:** CodeRabbit's one finding (the agreement test compared only the baseline) was valid and fixed. One on-demand review, $0.25.
-- **Still open:** the max-clocks Jetson reuses the record's Jetson stages, since this repository records the nvpmodel mode and the CPU governor but not `jetson_clocks`. That placeholder is in `boards.json`, not yet in mission-capability#8.
+- **Still open:** the max-clocks Jetson reuses the record's Jetson stages, since this repository records the nvpmodel mode and the CPU governor but not `jetson_clocks`. With the user's OK it is now in mission-capability#8.
+
+## Board mass estimates (mission-capability#18)
+
+- **The request:** instead of weighing the boards, estimate each one's mass as PCB + SoC + memory + 15% of SoC and memory for other components + heat sink, assert a nominal mass per board, and publish the table as a ballpark.
+- **The model** (`models/board_mass.py`): PCB = area × (thickness × FR-4 + layers × copper × coverage), for the module or SoM and its carrier; a package = its envelope × 2.0 g/cm³; a heat sink = its envelope × fill × aluminium, plus the fan.
+- **The result:** Jetson Orin Nano developer kit 97 g (66 g without the carrier); Ventuno Q 129 g (61 g). The PCBs and heat sinks are nearly all of it, and the 15% allowance is under 1 g.
+- **Checks:** the Orin Nano kit weighs 176 g and the Orin NX module 28 g, both about 1.8× the estimate. The connectors aren't in the formula, so the page calls the nominal a floor.
+- **Sources:** the Ventuno's board (160 × 100 mm), SoM (57.5 mm) and memory (2 × 8 GB LPDDR5) are from Arduino's ABX00181 datasheet; the QCS8275 package (25 × 25 × 2.76 mm) from Qualcomm. NVIDIA doesn't publish the Orin package or memory sizes, so those are assumed, as are the layer counts and the heat sinks.
+- **The cards** list the estimate beside each unweighed board's mass range; the bands are unchanged.
+- **Review:** the local CodeRabbit review found the Ventuno's SoC named QCS8300 (the datasheet says QCS8275; the device tree reports the qcs8300 family) and that a weighed board would still show the estimate. Both were fixed. The GitHub review found nothing.
+- **Still open:** the assumed sizes are not in mission-capability#8, waiting for the user's OK.
 
 ## Findings
 
