@@ -50,6 +50,20 @@ BOLD_W = 7.0         # the same for the bold machine names
 LINE_H = 13          # a wrapped label's line height
 
 
+
+# A chart is one raw HTML block: the line opens with <div> (CommonMark HTML block
+# type 6) and the SVG has no blank line. An <svg> opening a line is not a block
+# start, so Markdown would parse the chart as a paragraph and run its labels
+# through the site's text plugins: smartypants' sentence parser overflowed its
+# stack on the MSCKF and tracking pages, which then rendered empty.
+FIGURE_OPEN, FIGURE_CLOSE = '<div class="eaw-figure">', "</div>"
+
+
+def _figure(out):
+    svg = "".join(out)
+    assert "\n\n" not in svg, "a blank line would end the chart's HTML block"
+    return FIGURE_OPEN + svg + FIGURE_CLOSE
+
 def _fmt(ms):
     """A latency for a tooltip: 3 significant digits, ms."""
     return "%.0f" % ms if ms >= 100 else "%.3g" % ms
@@ -240,7 +254,7 @@ def latency_chart(title, groups, series=SERIES, scale="log", unit="ms", caption=
                        % (si + 1, bar_path(PLOT_X, by, max(x(v) - PLOT_X, 0.5), BAR), escape(tip),
                           shown))
     out.append("</svg>")
-    return "".join(out)
+    return _figure(out)
 
 
 # ----------------------------------------------------------------------------
@@ -402,7 +416,7 @@ def sweep_chart(title, param, panels, budget=None, series=None, value="p50_ms", 
             out.append('<text x="%.1f" y="%.1f">%s</text>' % (xx + 7, yy + 4, escape(label)))
         out.append("</g>")
     out.append("</svg>")
-    return "".join(out)
+    return _figure(out)
 
 
 # Phase timelines: one row per transaction, drawn from its start (0) to its end
@@ -535,7 +549,7 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
                % (plot_x + plot_w / 2, axis_y + 29, escape(axis_label)))
     out.extend(out_rows)
     out.append("</svg>")
-    return "".join(out)
+    return _figure(out)
 
 
 # ----------------------------------------------------------------------------
@@ -671,4 +685,4 @@ def xue_sweep_chart(title, param, panels, nominal=None, note=None):
                            % (c, px(a), y, "4" if key == "x" else "3.5", escape(tip)))
         out.append("</g>")
     out.append("</svg>")
-    return "".join(out)
+    return _figure(out)

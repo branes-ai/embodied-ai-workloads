@@ -1,6 +1,7 @@
 """power/run.py and scripts/results_page.py, without a workload binary."""
 
 import copy
+import glob
 import json
 import os
 import re
@@ -363,10 +364,25 @@ def test_one_style_block_and_hover_titles(tmp_path):
     assert "<title>i7-12700K · cpu generic · host, gemm n = 128 (f64): p50 0.35 ms</title>" in text
 
 
-def test_a_chart_has_no_blank_lines():
-    # Markdown would end the raw HTML block at a blank line.
-    svg = charts.latency_chart("t", [("M", "cpu · host", "tip", RESULT["latency"])])
-    assert "\n\n" not in svg and svg.startswith("<svg") and svg.endswith("</svg>")
+def test_a_chart_is_one_raw_html_block():
+    # A blank line would end the HTML block, and it must open with a block-level tag:
+    # a line opening with <svg> is a paragraph to Markdown.
+    fig = charts.latency_chart("t", [("M", "cpu · host", "tip", RESULT["latency"])])
+    assert "\n\n" not in fig
+    assert fig.startswith(charts.FIGURE_OPEN + "<svg") and fig.endswith("</svg>" + charts.FIGURE_CLOSE)
+
+
+def test_every_chart_in_docs_opens_its_own_html_block():
+    """On the site, a chart parsed as a paragraph runs its labels through smartypants,
+    whose sentence parser overflowed its stack on the MSCKF and tracking pages: they
+    rendered empty. Each chart must open a line with the figure's div."""
+    pages = glob.glob(os.path.join(results_page.ROOT, "docs", "**", "*.md"), recursive=True)
+    assert pages
+    for path in pages:
+        text = open(path, encoding="utf-8").read()
+        for m in re.finditer(r'<svg class="eaw-chart"', text):
+            start = text.rfind("\n", 0, m.start()) + 1
+            assert text[start:m.start()] == charts.FIGURE_OPEN, (path, text[start:m.start() + 30])
 
 
 def test_the_floor_keeps_the_smallest_bar_visible():

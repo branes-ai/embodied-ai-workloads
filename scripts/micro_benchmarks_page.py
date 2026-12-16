@@ -106,7 +106,7 @@ def section():
     return "\n".join([
         BEGIN,
         "",
-        style_block() + gpu_chart(),
+        style_block() + "\n" + gpu_chart(),
         "",
         "**A GPU operation the host waits for costs 30 to 150 µs; inside a chain it costs about 1 µs.** "
         "Each machine has two bars. The first is one operation that the host submits and then waits for. "
