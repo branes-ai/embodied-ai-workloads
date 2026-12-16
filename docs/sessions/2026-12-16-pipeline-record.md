@@ -1,4 +1,4 @@
-# 2026-12-16: the pipeline record in embodied-ai-schemas, and the ISR view's records
+# 2026-12-16: the pipeline record, the ISR records in mission-capability, and the empty results pages
 
 ## What was done
 
@@ -6,6 +6,8 @@
 |---|---|
 | branes-ai/embodied-ai-schemas#175 | The pipeline record (0.60.0): `PipelineEntry` and the `isr_quadrotor` catalog entry, `PipelineResult`, `check_against` |
 | #54 | The ISR view checked against `isr_quadrotor`, and its composed placements written to `results/pipelines/isr_quadrotor.json`; schema pin 0.60.0 |
+| #56 | Every chart wrapped in a `<div>` HTML block: the MSCKF and tracking summaries and the tracking latency page rendered empty on the site |
+| branes-ai/mission-capability#14 | The ISR mission reads the records: each board's compute power is its baseline plus the measured stages |
 
 Issue #47 tracks the pipeline view; its checklist decided that the pipeline record goes in
 embodied-ai-schemas (plan decision 8).
@@ -44,8 +46,43 @@ embodied-ai-schemas (plan decision 8).
   Negative finite energy stays valid; it clamps to 0 W.
 - **The records are written beside the index** (`results/pipelines/`), not under
   `docs/`: they are data for tools, like `index.json`. Every file there is generated.
-- CodeRabbit spend: embodied-ai-schemas#175, $0.75 for an on-demand review; #54, an
-  included review with no findings.
+- CodeRabbit spend: embodied-ai-schemas#175, $0.75 for an on-demand review. #54, #56 and
+  mission-capability#14 used included reviews; #56's on-demand offer ($4.50) was over
+  budget, so it waited for the included one.
+
+## The empty results pages (#56)
+
+- **Symptom:** the user reported that the MSCKF and multi-target tracking summaries were empty on the site. The tracking latency page was too. The title rendered, the body didn't.
+- **Cause:**
+  - Each chart's `<svg>` opened a line. That is not a tag that starts a CommonMark HTML block, so Markdown parsed every chart as a paragraph, with its labels and titles as text.
+  - Starlight's remark-smartypants runs that text through parse-latin's sentence parser, which overflowed its stack (`RangeError: Maximum call stack size exceeded`) on the three pages with the most chart text.
+  - Astro logged the error, rendered the page empty, and the build exited 0, so the docs check passed.
+- **Fix:** every chart is wrapped in `<div class="eaw-figure">`, an HTML block of type 6, and a test checks it on every page in `docs/`. The deployed pages now show 16, 8 and 44 charts.
+- **Still open:** docs-kit's check passes a build that failed to render a page. That is a docs-kit change, not filed.
+- **Not changed:** CodeRabbit's local review found two problems in the chart content, which were the same on main:
+  - the MSCKF Mac schur f32 sweep's CPU baseline covers only 25 and 50 features;
+  - the tracking energy charts move some end labels away from their lines without a leader line.
+
+## mission-capability reads the records (mission-capability#14)
+
+The user's decisions (2026-12-16):
+- **Power:** a board's compute power is a baseline plus the measured stages' power above idle.
+  - The baseline is the measured idle (eaw's: 5.28 W Jetson module, 8.41 W Ventuno board), plus a stand-in for the front end and detection. The stand-in is the bench's heavier racing run above idle on the accelerator: 4.00 W and 4.63 W.
+  - The stages' power is the least-power placement that keeps every rate. On every board that is all three stages on the CPU.
+- **Airframe:** a placeholder `isr-2kg`, sized to the README's example of about 300 W of flight power. A 10-inch propeller gives 304 W of electrical hover power.
+- **Boards:** one compute option per flyable measured board (Jetson Orin Nano, Ventuno Q, IQ-8275 EVK). These options pair only with the `isr` mission, so the other missions' estimates are unchanged.
+
+The results:
+
+| Board | Compute power | Measured stages | Time on station | Stages cost |
+|---|---|---|---|---|
+| Jetson Orin Nano | 9.41 W | 0.13 W | 41.9 min | 0.02 min |
+| Ventuno Q | 13.31 W | 0.27 W | 43.7 min | 0.04 min |
+| IQ-8275 EVK | — | no power reading | not scored | — |
+
+Estimation and tracking are 1 to 2% of the compute power. On this airframe a watt costs about 0.15 min and 100 g about 2.8 min, so the unweighed masses decide the ranking.
+
+The placeholders are listed in mission-capability#14. They are not yet in that repository's tracking issue, mission-capability#8, which waits for the user's OK.
 
 ## Findings
 
@@ -58,8 +95,8 @@ embodied-ai-schemas (plan decision 8).
 
 ## Still open (#47)
 
-- mission-capability reading `results/pipelines/isr_quadrotor.json` into its energy and
-  endurance model.
+- mission-capability: the board masses weighed, one power scope on both boards, and its
+  #8 updated with the new placeholders.
 - The concurrent run: a pipeline driver in `runner/`, written as `concurrent` records.
 - The detection, mapping and control stages.
 - A batched gemm in MTL5.

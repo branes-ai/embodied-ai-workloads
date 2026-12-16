@@ -87,6 +87,13 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Fixed
 
+- The MSCKF summary and the multi-target tracking summary and latency pages render
+  on the site (#56). Each chart's `<svg>` opened a line, which CommonMark does not
+  treat as an HTML block, so the site parsed every chart as a paragraph and ran its
+  labels through remark-smartypants. Its sentence parser overflowed its stack on
+  the pages with the most chart text, which rendered empty while the docs build
+  still passed. Every chart is now wrapped in `<div class="eaw-figure">`, and a
+  test checks that every chart in `docs/` opens its own HTML block.
 - The MSCKF pages are listed in the documentation map, so the sidebar orders them
   Summary, Latency, Energy like the other classes; a test checks every class (#46).
 - `eaw-mtt` fails a run on the fraction of tracks off target (more than 1% over
