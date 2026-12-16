@@ -8,6 +8,7 @@
 | #54 | The ISR view checked against `isr_quadrotor`, and its composed placements written to `results/pipelines/isr_quadrotor.json`; schema pin 0.60.0 |
 | #56 | Every chart wrapped in a `<div>` HTML block: the MSCKF and tracking summaries and the tracking latency page rendered empty on the site |
 | branes-ai/mission-capability#14 | The ISR mission reads the records: each board's compute power is its baseline plus the measured stages |
+| branes-ai/mission-capability#16 | Capability cards: speed, endurance and distance per board on four reference airframes (mission-capability#15) |
 
 Issue #47 tracks the pipeline view; its checklist decided that the pipeline record goes in
 embodied-ai-schemas (plan decision 8).
@@ -84,6 +85,24 @@ Estimation and tracking are 1 to 2% of the compute power. On this airframe a wat
 
 The placeholders are listed in mission-capability#14. They are not yet in that repository's tracking issue, mission-capability#8, which waits for the user's OK.
 
+## Capability cards in mission-capability (mission-capability#15, #16)
+
+- **Why:** the user pointed out that the repo's pitch is mission capability instead of TOPS and TDP, but its site reported only rate, latency and watts. The user had mission-capability#8 updated with the ISR placeholders, and filed #15: simple, universally useful metrics for speed, endurance and distance.
+- **The user's decisions (2026-12-16):**
+  - four reference airframes: nano 0.25 kg, 5-inch 0.97 kg (`rp1`), ISR 2 kg, heavy 6.1 kg;
+  - unweighed boards shown as a band over a plausible mass range;
+  - each metric's share measured against a no-compute baseline. I took that as power 0 and mass 0 with the latency unchanged, and the PR says so.
+- **What it does:**
+  - **Metrics:** speed is the highest safe speed of one reference profile (stop within 20 m, hold a 10 m turn); endurance and distance are at the energy-optimal speeds.
+  - **Boards:** each board's power and latency come from its Phase 2 runs with all three pipelines going at once, at their mission rates.
+  - **Page:** `models/capability.py --page` writes the page, and the site's landing page leads with it.
+- **The result:** compute's share of endurance is 46 to 71% on the nano airframe, 7 to 19% on the 2 kg one and 3 to 7% on the heavy one. On the nano airframe each board's mass band is wider than the spread between boards, so the boards must be weighed before they can be ranked.
+- **Review:**
+  - CodeRabbit found five problems, four of them valid and fixed with tests: a partial set of runs, a partial load, a run at another rate, and a run with no frames.
+  - The fifth, figures missing from the repository, was wrong.
+  - Two on-demand reviews, $0.50 each.
+- **Still open:** the new placeholders are not yet in mission-capability#8, waiting for the user's OK. They are the nano airframe, the reference profile, and the boards' mass ranges (Jetson 60–250 g, Ventuno 40–200 g).
+
 ## Findings
 
 - The records reproduce the published ISR view. The CPU placement uses 37 ms of compute a
@@ -95,8 +114,8 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
 
 ## Still open (#47)
 
-- mission-capability: the board masses weighed, one power scope on both boards, and its
-  #8 updated with the new placeholders.
+- mission-capability: the board masses weighed (they decide the capability cards' ranking),
+  one power scope on both boards, and #8 updated with #16's placeholders.
 - The concurrent run: a pipeline driver in `runner/`, written as `concurrent` records.
 - The detection, mapping and control stages.
 - A batched gemm in MTL5.
