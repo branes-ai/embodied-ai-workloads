@@ -115,7 +115,7 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
   - the latency: the inspection stand-in's p99 under full load.
 - **The numbers:** Jetson GPU 9.41 W (5.28 + 4.00 + 0.13), max clocks 11.33 W, Ventuno NPU 13.43 W (8.52 + 4.63 + 0.27). The measured stages are 1–2% of the power today. The Jetson's latency drops from 41.4 to 36.3 ms, since it no longer takes the scouting pipeline's p99. The Jetson card matches the ISR mission's Jetson option exactly, and a test checks it. The Ventuno card is 0.12 W above its ISR option because it takes the bench run's own idle.
 - **Review:** CodeRabbit's one finding (the agreement test compared only the baseline) was valid and fixed. One on-demand review, $0.25.
-- **Still open:** the max-clocks Jetson reuses the record's Jetson stages, since this repository records the nvpmodel mode and the CPU governor but not `jetson_clocks`. With the user's OK it is now in mission-capability#8.
+- **Still open:** the max-clocks Jetson reuses the record's Jetson stages, since this repository records the nvpmodel mode and the CPU governor but not `jetson_clocks`. With the user's OK it is now in mission-capability#8. Resolved on 2026-12-17 ([the clock setting](2026-12-17-clock-policy.md)).
 
 ## Board mass estimates (mission-capability#18)
 
@@ -134,7 +134,7 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
 - **The change:** each card computes at the board's estimate (97 g Jetson, 129 g Ventuno), or at its weighing once its range is a point. A board with a range and no estimate is refused. The range stays as the band, and the figures mark the nominal with a dot.
 - **The result:** compute costs 53–61% of the endurance on the nano airframe at the estimated masses (46–71% over the bands), and 3–5% on the heavy one. At the estimated masses the Jetson at default clocks costs the least on every airframe. The bands are still wider than the spread between the boards on the nano airframe, so the page keeps "weigh before ranking".
 - **Review:** the local CodeRabbit review found that the Limits bullet named passives as missing, though the 15% allowance covers them, and that two tests would fail once a board is weighed. Both were fixed. The GitHub review found nothing.
-- **Still open:** the #8 item added for #18 says the shortfall is "mostly connectors and passives"; it should say connectors and mechanical parts. That edit waits for the user's OK.
+- **Followed up:** with the user's OK, the #8 item added for #18 now says the shortfall is "mostly connectors and mechanical parts", not "connectors and passives".
 
 ## Findings
 
@@ -149,8 +149,6 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
 
 - mission-capability: the board masses weighed (they decide the capability cards' ranking),
   and one power scope on both boards.
-- Recording the Jetson clock policy (`jetson_clocks`) in the results, so a record's stages can be
-  matched to a max-clocks board.
 - The concurrent run: a pipeline driver in `runner/`, written as `concurrent` records.
 - The detection, mapping and control stages.
 - A batched gemm in MTL5.
