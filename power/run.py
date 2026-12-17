@@ -123,17 +123,20 @@ def clocks(cpufreq=CPUFREQ, devfreq=DEVFREQ):
     cpus, gpus = _list(cpufreq), _list(devfreq)
     if cpus is None or (gpus is None and os.path.exists(devfreq)):
         return None
-    domains = [_pinned(os.path.join(cpufreq, d, "cpufreq"), "scaling_min_freq", "scaling_max_freq")
-               for d in cpus if re.match(r"cpu\d+$", d)]
-    domains = [d for d in domains if d is not None]
-    if not domains:
+    domains = []
+    for d in cpus:
+        folder = os.path.join(cpufreq, d, "cpufreq")
+        # An offline CPU, or one cpufreq doesn't scale, has no clock to read: skip it.
+        if not re.match(r"cpu\d+$", d) or _read(os.path.join(cpufreq, d, "online")) == "0" \
+                or not os.path.isdir(folder):
+            continue
+        domains.append(_pinned(folder, "scaling_min_freq", "scaling_max_freq"))
+    for d in gpus or []:
+        if _is_gpu(d):
+            domains.append(_pinned(os.path.join(devfreq, d), "min_freq", "max_freq"))
+    # An active domain whose limits can't be read could be scaled: the setting is unknown.
+    if not domains or None in domains:
         return None
-    if gpus:
-        for d in gpus:
-            if _is_gpu(d):
-                g = _pinned(os.path.join(devfreq, d), "min_freq", "max_freq")
-                if g is not None:
-                    domains.append(g)
     return "fixed" if all(domains) else "dvfs"
 
 

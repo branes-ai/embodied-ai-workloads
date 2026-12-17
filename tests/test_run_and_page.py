@@ -1634,6 +1634,22 @@ def test_a_folder_that_cannot_be_listed_records_no_clocks(tmp_path, monkeypatch)
     assert run.clocks(cpu, dev) is None
 
 
+def test_an_unreadable_active_domain_records_no_clocks(tmp_path):
+    cpu, dev = _sysfs(tmp_path, [(1344, 1344)] * 6, (306, 918))
+    os.remove(os.path.join(dev, "17000000.gpu", "max_freq"))      # the GPU: scaled, unreadable
+    assert run.clocks(cpu, dev) is None
+    cpu, dev = _sysfs(tmp_path / "b", [(1344, 1344)] * 6, (918, 918))
+    os.remove(os.path.join(cpu, "cpu5", "cpufreq", "scaling_max_freq"))
+    assert run.clocks(cpu, dev) is None
+
+
+def test_an_offline_cpu_is_skipped(tmp_path):
+    cpu, dev = _sysfs(tmp_path, [(1344, 1344)] * 5 + [(729, 1344)], (918, 918))
+    with open(os.path.join(cpu, "cpu5", "online"), "w") as f:
+        f.write("0\n")
+    assert run.clocks(cpu, dev) == "fixed"
+
+
 def test_no_cpufreq_records_no_clocks(tmp_path):
     assert run.clocks(str(tmp_path / "none"), str(tmp_path / "none")) is None
 
