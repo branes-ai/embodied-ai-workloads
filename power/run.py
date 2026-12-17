@@ -89,11 +89,12 @@ DEVFREQ = "/sys/class/devfreq"
 
 
 def _pinned(folder, low, high):
-    """Whether a frequency domain's floor equals its ceiling, or None if unreadable."""
+    """Whether a frequency domain's floor equals its ceiling, or None if unreadable. A
+    limit of 0 is unset (devfreq's "the user does not care"): the domain can still scale."""
     lo, hi = _read(os.path.join(folder, low)), _read(os.path.join(folder, high))
     if lo is None or hi is None:
         return None
-    return lo == hi
+    return lo == hi and lo != "0"
 
 
 # The GPU's devfreq node: "17000000.gpu" on JetPack 6, named for the GPU on earlier

@@ -1142,7 +1142,7 @@ DATA_TABLE_JS = r"""(function () {
     {k: 'workload', h: 'workload'}, {k: 'machine', h: 'machine'}, {k: 'session', h: 'session'},
     {k: 'backend', h: 'backend'}, {k: 'runtime', h: 'runtime'},
     {k: 'threads', h: 'threads', num: true, count: true},
-    {k: 'memory_space', h: 'space'}, {k: 'format', h: 'format'}
+    {k: 'memory_space', h: 'space'}, {k: 'format', h: 'format'}, {k: 'clocks', h: 'clocks'}
   ];
   data.params.forEach(function (p) {
     cols.push({k: p, h: p, param: true, num: data.numeric.indexOf(p) >= 0});

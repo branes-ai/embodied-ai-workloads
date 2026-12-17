@@ -578,7 +578,7 @@ def test_text_parameters_sort_as_text(tmp_path):
 
 
 def test_the_table_shows_every_index_column():
-    for k in results_page.INDEX_TAIL:
+    for k in results_page.INDEX_FIELDS + results_page.INDEX_TAIL:
         assert "k: '%s'" % k in results_page.DATA_TABLE_JS, k
 
 
@@ -1609,6 +1609,7 @@ def _sysfs(tmp_path, cpus, gpu=None, gpu_node="17000000.gpu"):
     ([(1344, 1344)] * 5 + [(729, 1344)], (918, 918), "dvfs"),   # one CPU still scaled
     ([(1344, 1344)] * 6, (306, 918), "dvfs"),             # the GPU still scaled
     ([(800, 4900)] * 4, None, "dvfs"),                    # a machine without a GPU devfreq
+    ([(1344, 1344)] * 6, (0, 0), "dvfs"),                 # the GPU's limits unset: it can scale
 ])
 def test_the_clocks_are_fixed_only_when_every_floor_is_its_ceiling(tmp_path, cpus, gpu, want):
     assert run.clocks(*_sysfs(tmp_path, cpus, gpu)) == want
