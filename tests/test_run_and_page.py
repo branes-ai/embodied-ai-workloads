@@ -1622,6 +1622,18 @@ def test_a_scaled_gpu_under_its_older_names_is_dvfs(tmp_path, node):
     assert run._is_gpu(node) and not run._is_gpu("15340000.vic")
 
 
+def test_a_folder_that_cannot_be_listed_records_no_clocks(tmp_path, monkeypatch):
+    cpu, dev = _sysfs(tmp_path, [(1344, 1344)] * 6, (918, 918))
+    real = os.listdir
+
+    def refuse(path):
+        if path == dev:
+            raise PermissionError(path)
+        return real(path)
+    monkeypatch.setattr(run.os, "listdir", refuse)
+    assert run.clocks(cpu, dev) is None
+
+
 def test_no_cpufreq_records_no_clocks(tmp_path):
     assert run.clocks(str(tmp_path / "none"), str(tmp_path / "none")) is None
 

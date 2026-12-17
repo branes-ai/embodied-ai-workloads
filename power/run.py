@@ -106,19 +106,30 @@ def _is_gpu(node):
     return node.endswith("gpu") or node.rsplit(".", 1)[-1] in JETSON_GPUS
 
 
+def _list(folder):
+    """A folder's entries, sorted, or None when it is missing or can't be listed."""
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return None
+
+
 def clocks(cpufreq=CPUFREQ, devfreq=DEVFREQ):
     """"fixed" when every CPU's and every GPU's clock floor equals its ceiling (as
     jetson_clocks leaves them), "dvfs" when a governor may scale any of them, None when
-    there is no cpufreq to read (macOS). Read from sysfs, so it needs no root; the memory
-    clock is readable only by root and is left out."""
+    there is no cpufreq to read (macOS) or a folder can't be listed. Read from sysfs, so it
+    needs no root; the memory clock is readable only by root and is left out. It never
+    raises: the run's result is saved without it rather than lost."""
+    cpus, gpus = _list(cpufreq), _list(devfreq)
+    if cpus is None or (gpus is None and os.path.exists(devfreq)):
+        return None
     domains = [_pinned(os.path.join(cpufreq, d, "cpufreq"), "scaling_min_freq", "scaling_max_freq")
-               for d in sorted(os.listdir(cpufreq)) if re.match(r"cpu\d+$", d)] \
-        if os.path.isdir(cpufreq) else []
+               for d in cpus if re.match(r"cpu\d+$", d)]
     domains = [d for d in domains if d is not None]
     if not domains:
         return None
-    if os.path.isdir(devfreq):
-        for d in sorted(os.listdir(devfreq)):
+    if gpus:
+        for d in gpus:
             if _is_gpu(d):
                 g = _pinned(os.path.join(devfreq, d), "min_freq", "max_freq")
                 if g is not None:
