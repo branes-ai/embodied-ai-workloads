@@ -222,6 +222,31 @@ MACHINES = {
 }
 
 
+# A run with its clocks fixed (conditions.clocks, jetson_clocks on a Jetson) is its own
+# machine on the pages and in the pipeline records: it is not the same configuration as
+# the machine's runs under its governors, so it never replaces them as the newest. A run
+# that doesn't record its clocks is counted as the governors'.
+FIXED_CLOCKS = "fixed-clocks"
+
+
+def _machine(r):
+    """The machine a result counts as: its hardware id, with +fixed-clocks when its clocks
+    were fixed."""
+    fixed = (r.get("conditions") or {}).get("clocks") == "fixed"
+    return r["hardware_id"] + ("+" + FIXED_CLOCKS if fixed else "")
+
+
+def _hardware(machine):
+    """The catalog hardware id of a machine (_machine)."""
+    return machine.split("+", 1)[0]
+
+
+def machine_name(machine):
+    """A machine's short name: "Jetson Orin Nano", "Jetson Orin Nano (fixed clocks)"."""
+    hw = _hardware(machine)
+    return MACHINES.get(hw, hw) + (" (fixed clocks)" if machine != hw else "")
+
+
 def load(results_dir=RESULTS):
     """[(path, result dict)] for every result file, validated; raise ValueError on the first bad one."""
     from embodied_schemas import BenchmarkResult
@@ -295,7 +320,7 @@ def _newest(rows):
     best = {}
     for rel, r in rows:
         c = r["conditions"]
-        key = (r["hardware_id"], c.get("backend") or "", _config(r), c.get("memory_space") or "",
+        key = (_machine(r), c.get("backend") or "", _config(r), c.get("memory_space") or "",
                r["variant"])
         if key not in best or (r["_session"], r["timestamp"]) > (best[key]["_session"],
                                                                   best[key]["timestamp"]):
@@ -306,7 +331,7 @@ def _newest(rows):
 def _scoped(r):
     """The machine's short name with its power monitor's scope: "i7-12700K (package)"."""
     scope = (r.get("power") or {}).get("scope")
-    m = MACHINES.get(r["hardware_id"], r["hardware_id"])
+    m = machine_name(_machine(r))
     return "%s (%s)" % (m, scope) if scope else m
 
 
@@ -320,7 +345,7 @@ def render_bars(workload, params, rows):
             if r["variant"] != fmt:
                 continue
             c = r["conditions"]
-            machine = MACHINES.get(r["hardware_id"], r["hardware_id"])
+            machine = machine_name(_machine(r))
             backend = c.get("backend") or "?"
             if _config(r):
                 backend += " " + _config(r)
@@ -499,7 +524,7 @@ def render_xue_summary(workload, groups):
         for r in _newest([x for x in rows if x[1]["variant"] == fmt]):
             v = xue(r)
             table.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (
-                MACHINES.get(r["hardware_id"], r["hardware_id"]), _run_label(r), v["server"],
+                machine_name(_machine(r)), _run_label(r), v["server"],
                 _fmt_x(v["x"]), _fmt_pct(v["u"]), _fmt_pct(v["e"]), _fmt_mj(_energy(r)),
                 "—" if v["peak"] is None else _fmt_x(v["peak"])))
         if table:
@@ -531,7 +556,7 @@ def render_peaks(results, workloads):
         if how is None and peaks.POWER_MODES.get(hw):
             how = "the table holds the %s mode's peak, not %s" % (peaks.POWER_MODES[hw],
                                                                    mode or "an unrecorded mode")
-        name = MACHINES.get(hw, hw) + (" (%s)" % mode if mode else "")
+        name = machine_name(hw) + (" (%s)" % mode if mode else "")
         lines.append("| %s | %s | %s | %s | %s |" % (name, server, fmt,
                                                      "—" if peak is None else _fmt_x(peak),
                                                      how or "not in the table"))
@@ -554,7 +579,7 @@ def render_xue_sweeps(workload, groups):
             if not v:
                 continue
             c = r["conditions"]
-            k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+            k = (r["variant"], _machine(r), c.get("backend") or "", _config(r),
                  c.get("memory_space") or "", c["parameters"][key])
             if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
                 best[k] = r
@@ -566,7 +591,7 @@ def render_xue_sweeps(workload, groups):
         for (f, hw, backend, config, space, xv), r in sorted(best.items()):
             if f != fmt:
                 continue
-            m = MACHINES.get(hw, hw)
+            m = machine_name(hw)
             v = xue(r)
             tip = "%s · %s · %s, %s = %g (%s): X %s GFLOP/s, U %s, E %s" % (
                 m, "%s %s" % (backend, config) if config else backend, space, key, xv, fmt,
@@ -577,14 +602,14 @@ def render_xue_sweeps(workload, groups):
                 kinds[config] = cpu_build(r["conditions"])[0]
             else:
                 gpu[(hw, backend, space)].append(point)
-        panels = [("%s · %s" % (MACHINES.get(hw, hw), b), cpu[(hw, b)])
+        panels = [("%s · %s" % (machine_name(hw), b), cpu[(hw, b)])
                   for hw, b in sorted(cpu, key=lambda k: (k[0], order.index(kinds[k[1]]), k[1]))]
         svg = charts.xue_sweep_chart("%s, %s: X, U and E of the CPU builds, against %s"
                                      % (workload, fmt, key), key, panels, nominal) if panels else ""
         if svg:
             lines += [svg, ""]
         spaces = list(charts.SPACE_ORDER)
-        panels = [("%s · %s · %s" % (MACHINES.get(hw, hw), b, sp), gpu[(hw, b, sp)])
+        panels = [("%s · %s · %s" % (machine_name(hw), b, sp), gpu[(hw, b, sp)])
                   for hw, b, sp in sorted(gpu, key=lambda k: (k[0], k[1], spaces.index(k[2])
                                                               if k[2] in spaces else 9, k[2]))]
         svg = charts.xue_sweep_chart("%s, %s: X, U and E of the devices, against %s"
@@ -658,7 +683,7 @@ def render_sweeps(workload, groups):
     best = {}
     for rel, r in rows:
         c = r["conditions"]
-        k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+        k = (r["variant"], _machine(r), c.get("backend") or "", _config(r),
              c.get("memory_space") or "", c["parameters"][key])
         if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
             best[k] = r
@@ -670,7 +695,7 @@ def render_sweeps(workload, groups):
         kinds = {}                                     # build -> kind
         device = defaultdict(lambda: defaultdict(list))   # (hw, backend) -> space -> points
         for (_, hw, backend, config, space, xv), r in sorted(mine.items()):
-            machine = MACHINES.get(hw, hw)
+            machine = machine_name(hw)
             where = "%s %s" % (backend, config) if config else backend
             tip = "%s · %s · %s, %s = %g (%s)" % (machine, where, space, key, xv, fmt)
             point = (xv, r.get("latency") or {}, tip)
@@ -684,7 +709,7 @@ def render_sweeps(workload, groups):
             order = list(CPU_KINDS)
             series = [(b,) + CPU_KINDS[kinds[b]]
                       for b in sorted(kinds, key=lambda b: (order.index(kinds[b]), b))]
-            panels = [(MACHINES.get(hw, hw), "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
+            panels = [(machine_name(hw), "cpu", dict(cpu[hw])) for hw in sorted(cpu)]
             svg = charts.sweep_chart("%s, %s: the CPU builds, latency against %s" % (workload, fmt, key),
                                      key, panels, budget, series)
             if svg:
@@ -699,9 +724,9 @@ def render_sweeps(workload, groups):
             named = ", host %s" % fastest if fastest and several else ""
             backends = sorted(b for h, b in device if h == hw)
             for b in backends:
-                panels.append((MACHINES.get(hw, hw), b + named, dict(host, **device[(hw, b)])))
+                panels.append((machine_name(hw), b + named, dict(host, **device[(hw, b)])))
             if not backends and not several and host:
-                panels.append((MACHINES.get(hw, hw), "cpu", host))
+                panels.append((machine_name(hw), "cpu", host))
         title = ("%s, %s: the devices against the fastest CPU build, latency against %s" if several
                  else "%s, %s: latency against %s") % (workload, fmt, key)
         svg = charts.sweep_chart(title, key, panels, budget) if panels else ""
@@ -742,7 +767,7 @@ def _selected(groups):
     for g in groups.values():
         for rel, r in g:
             c = r["conditions"]
-            k = (r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+            k = (r["variant"], _machine(r), c.get("backend") or "", _config(r),
                  c.get("memory_space") or "", _params(c))
             if k not in best or (r["_session"], r["timestamp"]) > (best[k]["_session"], best[k]["timestamp"]):
                 best[k] = r
@@ -773,7 +798,7 @@ def _energy_sweeps(workload, groups):
     for r in _selected(groups):
         if _charted(r):
             c = r["conditions"]
-            best[(r["variant"], r["hardware_id"], c.get("backend") or "", _config(r),
+            best[(r["variant"], _machine(r), c.get("backend") or "", _config(r),
                   c.get("memory_space") or "", c["parameters"][key])] = r
     note = "energy per update above idle, mJ, against %s (log scales)" % key
     order = list(CPU_KINDS)
@@ -823,9 +848,9 @@ def render_energy(cls, results, data_link="../data/README.md"):
     """A class's energy per update: at the nominal size, then across the sizes."""
     by = _by_workload(cls, results)
     mine = [r for _, r in results if r["model_id"] in cls["workloads"]]
-    have = {r["hardware_id"] for r in mine if (r.get("power") or {}).get("source")}
-    missing = sorted({MACHINES.get(r["hardware_id"], r["hardware_id"]) for r in mine
-                      if r["hardware_id"] not in have})
+    have = {_machine(r) for r in mine if (r.get("power") or {}).get("source")}
+    missing = sorted({machine_name(_machine(r)) for r in mine
+                      if _machine(r) not in have})
     lines = [ENERGY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
                                   missing=", ".join(missing) + ": no power monitor was read there, "
                                   "so it has no energy charts" if missing else "every machine has one",
@@ -995,7 +1020,7 @@ def render_overview(results, data_link="data/README.md"):
         lines.append("No sessions have been published yet.\n")
     for c in cls:
         mine = [r for _, r in results if r["model_id"] in c["workloads"]]
-        machines = sorted({MACHINES.get(r["hardware_id"], r["hardware_id"]) for r in mine})
+        machines = sorted({machine_name(_machine(r)) for r in mine})
         backends = sorted({r["conditions"].get("backend") or "?" for r in mine})
         sessions = sorted({r["_session"] for r in mine})
         lines.append("- **[%s](%s/README.md)**: %d results from %s; %s; newest session %s.%s\n" % (
@@ -1017,7 +1042,7 @@ def render_overview(results, data_link="data/README.md"):
 
 
 INDEX_FIELDS = ("workload", "machine", "session", "backend", "runtime", "threads", "memory_space",
-                "format")
+                "format", "clocks")
 INDEX_TAIL = ("p50_ms", "p99_ms", "max_ms", "mean_ms", "updates", "server", "gflops", "utilization",
               "efficiency", "energy_mj", "power_w", "idle_w",
               "power_source", "power_scope", "max_rel_error", "max_abs_error", "commit", "mtl5",
@@ -1033,7 +1058,8 @@ def index_rows(results):
         row = {"workload": r["model_id"], "machine": r["hardware_id"], "session": r["_session"],
                "backend": c.get("backend"), "runtime": c.get("runtime_version"),
                "threads": c.get("threads"), "memory_space": c.get("memory_space"),
-               "format": r["variant"], "parameters": dict(c.get("parameters") or {}),
+               "format": r["variant"], "clocks": c.get("clocks"),
+               "parameters": dict(c.get("parameters") or {}),
                "p50_ms": lat.get("p50_ms"), "p99_ms": lat.get("p99_ms"), "max_ms": lat.get("max_ms"),
                "mean_ms": lat.get("mean_ms"), "updates": c.get("test_iterations"),
                "server": (r.get("utilization") or {}).get("server"),
@@ -1297,7 +1323,7 @@ def _stage_picks(stage, results, by):
         v = _energy(r) if by == "energy" else lat["p50_ms"]
         if v is None:
             continue
-        k = (r["hardware_id"], _placement(r))
+        k = (_machine(r), _placement(r))
         if k not in best or v < best[k][0]:
             best[k] = (v, r)
     return {k: r for k, (v, r) in best.items()}
@@ -1362,12 +1388,12 @@ def _power_notes(pipe, results, machines, low):
     energy is above idle), or a p50 and a p99 on the runs with an energy reading (the
     energy view picks only runs whose deadline it can check)."""
     stages, none, gaps = _measured(pipe), [], []
-    for hw in sorted(machines, key=lambda h: MACHINES.get(h, h)):
+    for hw in sorted(machines, key=lambda h: machine_name(h)):
         if hw in low:
             continue
         no_monitor, no_idle, untimed = [], [], defaultdict(list)
         for s in stages:
-            mine = [r for r in _stage_runs(s, results) if r["hardware_id"] == hw]
+            mine = [r for r in _stage_runs(s, results) if _machine(r) == hw]
             read = [r for r in mine if _energy(r) is not None]
             if not any((r.get("power") or {}).get("source") for r in mine):
                 no_monitor.append(s["short"])
@@ -1380,7 +1406,7 @@ def _power_notes(pipe, results, machines, low):
                          if not any((r.get("latency") or {}).get(k + "_ms") is not None for r in read)]
                 untimed[" and ".join(lacks) if lacks else "run with both a p50 and a p99"].append(s["short"])
         if len(no_monitor) == len(stages):
-            none.append(MACHINES.get(hw, hw))
+            none.append(machine_name(hw))
             continue
         why = []
         if no_monitor:
@@ -1391,7 +1417,7 @@ def _power_notes(pipe, results, machines, low):
         for lack, names in untimed.items():
             why.append("no %s on the runs with an energy reading of %s" % (lack, ", ".join(names)))
         if why:
-            gaps.append("%s has %s" % (MACHINES.get(hw, hw), " and ".join(why)))
+            gaps.append("%s has %s" % (machine_name(hw), " and ".join(why)))
     lines = []
     if none:
         lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
@@ -1512,14 +1538,14 @@ def render_pipeline_summary(pipe, results):
               "with each stage on its fastest run, and the power at the mission rate with each "
               "stage on its run of least energy. [Latency](latency.md) and [Energy](energy.md) "
               "break them down by stage.", ""]
-    seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
+    seen = {_machine(r) for s in stages for r in _stage_runs(s, results)}
     if not fast and not low:
         lines += ["No machine has a run of every measured stage yet.", ""]
     else:
         lines += ["| Machine | Placement | Compute time per second | Deadlines missed | "
                   "Power at the mission rate |", "|---|---|---|---|---|"]
         order = ("CPU", "device", "best per stage")
-        for hw in sorted(set(fast) | set(low), key=lambda h: MACHINES.get(h, h)):
+        for hw in sorted(set(fast) | set(low), key=lambda h: machine_name(h)):
             speed, power = dict(fast.get(hw, [])), dict(low.get(hw, []))
             # Every placement either view composes: the latency and the energy picks differ,
             # so one can have a best per stage row the other lacks.
@@ -1540,7 +1566,7 @@ def render_pipeline_summary(pipe, results):
                         watts += ", not reachable: %s" % why
                 else:
                     watts = "—"
-                lines.append("| %s | %s | %s | %s | %s |" % (MACHINES.get(hw, hw), place, duty, missed, watts))
+                lines.append("| %s | %s | %s | %s | %s |" % (machine_name(hw), place, duty, missed, watts))
         lines.append("")
     lines += _power_notes(pipe, results, seen, low)
     lines.append(MARKER + "\n")
@@ -1560,13 +1586,13 @@ def render_pipeline_latency(pipe, results):
         return "\n".join(lines)
     # The time budget: compute time per second, stacked by stage.
     groups = []
-    for hw in sorted(fast, key=lambda h: MACHINES.get(h, h)):
+    for hw in sorted(fast, key=lambda h: machine_name(h)):
         rows = []
         for place, runs in fast[hw]:
             segs = [(s["key"], _duty_ms(s, runs[s["key"]]), None) for s in stages]
             missed = [s["short"] for s in stages if _misses(s, runs[s["key"]])]
             rows.append((place, segs, "misses: %s" % ", ".join(missed) if missed else None))
-        groups.append((MACHINES.get(hw, hw), rows))
+        groups.append((machine_name(hw), rows))
     axis_max, tick = _fit_axis(groups, "ms", floor=1000.0)
     lines += ["## Compute time per second", "",
               "Each stage's mean latency times its rate, stacked: the time the stages keep their "
@@ -1579,8 +1605,8 @@ def render_pipeline_latency(pipe, results):
     lines += ["## Latency per stage", "",
               "The median (p50), the 99th percentile and the worst update (max), in ms, against "
               "the stage's deadline.", ""]
-    for hw in sorted(fast, key=lambda h: MACHINES.get(h, h)):
-        lines += ["### %s" % MACHINES.get(hw, hw), "",
+    for hw in sorted(fast, key=lambda h: machine_name(h)):
+        lines += ["### %s" % machine_name(hw), "",
                   "| Placement | Stage | Run | p50 | p99 | max | Deadline | Compute time per second |",
                   "|---|---|---|---|---|---|---|---|"]
         for place, runs in fast[hw]:
@@ -1604,20 +1630,20 @@ def render_pipeline_energy(pipe, results):
              "with a power reading, a p50 and a p99 (its deadline is checked). How the view is composed, and the stages not measured yet: "
              "[%s](README.md)." % pipe["title"], "", charts.style_block(), ""]
     low = _composed(pipe, results, "energy")
-    seen = {r["hardware_id"] for s in stages for r in _stage_runs(s, results)}
+    seen = {_machine(r) for s in stages for r in _stage_runs(s, results)}
     if not low:
         lines += ["No machine has, for every measured stage, a run with an energy reading, a p50 "
                   "and a p99 yet.", ""]
     else:
         groups = []
-        for hw in sorted(low, key=lambda h: MACHINES.get(h, h)):
+        for hw in sorted(low, key=lambda h: machine_name(h)):
             rows = []
             for place, runs in low[hw]:
                 segs = [(s["key"], _watts(s, runs[s["key"]]), None) for s in stages]
                 # The reason is in the summary; the chart's note has to fit beside the bar.
                 rows.append((place, segs, "not reachable" if _unreachable(stages, runs) else None))
             scope = (low[hw][0][1][stages[0]["key"]].get("power") or {}).get("scope")
-            groups.append(("%s (%s)" % (MACHINES.get(hw, hw), scope) if scope else MACHINES.get(hw, hw),
+            groups.append(("%s (%s)" % (machine_name(hw), scope) if scope else machine_name(hw),
                            rows))
         axis_max, tick = _fit_axis(groups, "W")
         lines += ["## Power at the mission rate", "",
@@ -1631,8 +1657,8 @@ def render_pipeline_energy(pipe, results):
                                         phases, groups, axis_max, tick,
                                         axis_label="power above idle, W", unit="W"), ""]
         lines += ["## Energy per stage", ""]
-        for hw in sorted(low, key=lambda h: MACHINES.get(h, h)):
-            lines += ["### %s" % MACHINES.get(hw, hw), "",
+        for hw in sorted(low, key=lambda h: machine_name(h)):
+            lines += ["### %s" % machine_name(hw), "",
                       "| Placement | Stage | Run | Energy per update | Rate | Power at the rate |",
                       "|---|---|---|---|---|---|"]
             for place, runs in low[hw]:
@@ -1705,6 +1731,13 @@ def schema_mismatches(pipe):
     return out
 
 
+def _shared(runs, key):
+    """The condition every stage's run records alike, else None: a record is at one
+    power mode or clock setting only when all its runs were."""
+    vals = {r["conditions"].get(key) for r in runs.values()}
+    return vals.pop() if len(vals) == 1 else None
+
+
 def pipeline_records(pipe, results):
     """The composed placements as validated embodied_schemas PipelineResult dicts, by
     machine, then placement, then pick (latency, energy)."""
@@ -1716,6 +1749,7 @@ def pipeline_records(pipe, results):
     by_pick = {by: _composed(pipe, results, by) for by in ("latency", "energy")}
     out = []
     for hw in sorted({hw for c in by_pick.values() for hw in c}):
+        hardware = _hardware(hw)
         for by in ("latency", "energy"):
             for place, runs in by_pick[by].get(hw, []):
                 rows = []
@@ -1732,9 +1766,12 @@ def pipeline_records(pipe, results):
                         "power_source": power.get("source") if _energy(r) is not None else None,
                         "power_scope": power.get("scope") if _energy(r) is not None else None,
                     })
+                shared = {k: _shared(runs, k) for k in ("power_mode", "clocks")}
                 rec = PipelineResult.model_validate({
-                    "id": "%s/%s/composed/%s/%s" % (pipe["schema_id"], hw, PLACEMENTS[place], by),
-                    "pipeline_id": pipe["schema_id"], "hardware_id": hw,
+                    "id": "%s/%s/composed/%s/%s" % (pipe["schema_id"], hw.replace("+", "/"),
+                                                     PLACEMENTS[place], by),
+                    "pipeline_id": pipe["schema_id"], "hardware_id": hardware,
+                    "power_mode": shared["power_mode"], "clocks": shared["clocks"],
                     "method": "composed", "placement": PLACEMENTS[place], "picked_by": by,
                     "stages": rows,
                     "not_measured": [s["key"] for s in pipe["stages"] if s["key"] not in measured],

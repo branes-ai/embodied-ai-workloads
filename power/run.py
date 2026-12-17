@@ -13,8 +13,8 @@ BenchmarkResult to stdout, and marks its timed updates on stderr with
    the two markers;
 3. adds the power: mean and peak over the timed window, the idle power, and
    the energy per update, (mean - idle) x window / updates;
-4. adds what only the machine knows: the OS, the CPU governor, the power mode
-   and this repository's commit;
+4. adds what only the machine knows: the OS, the CPU governor, the power mode,
+   whether the clocks were fixed (clocks) and this repository's commit;
 5. validates the result against embodied_schemas and writes it to
    results/<machine>/<session>/.
 
@@ -82,6 +82,38 @@ def os_version():
 
 def cpu_governor():
     return _read("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+
+
+CPUFREQ = "/sys/devices/system/cpu"
+DEVFREQ = "/sys/class/devfreq"
+
+
+def _pinned(folder, low, high):
+    """Whether a frequency domain's floor equals its ceiling, or None if unreadable."""
+    lo, hi = _read(os.path.join(folder, low)), _read(os.path.join(folder, high))
+    if lo is None or hi is None:
+        return None
+    return lo == hi
+
+
+def clocks(cpufreq=CPUFREQ, devfreq=DEVFREQ):
+    """"fixed" when every CPU's and every GPU's clock floor equals its ceiling (as
+    jetson_clocks leaves them), "dvfs" when a governor may scale any of them, None when
+    there is no cpufreq to read (macOS). Read from sysfs, so it needs no root; the memory
+    clock is readable only by root and is left out."""
+    domains = [_pinned(os.path.join(cpufreq, d, "cpufreq"), "scaling_min_freq", "scaling_max_freq")
+               for d in sorted(os.listdir(cpufreq)) if re.match(r"cpu\d+$", d)] \
+        if os.path.isdir(cpufreq) else []
+    domains = [d for d in domains if d is not None]
+    if not domains:
+        return None
+    if os.path.isdir(devfreq):
+        for d in sorted(os.listdir(devfreq)):
+            if d.endswith("gpu"):
+                g = _pinned(os.path.join(devfreq, d), "min_freq", "max_freq")
+                if g is not None:
+                    domains.append(g)
+    return "fixed" if all(domains) else "dvfs"
 
 
 def jetson_power_mode():
@@ -251,6 +283,9 @@ def main(argv=None):
     ap.add_argument("--idle", type=float, default=10.0, help="idle measurement, seconds")
     ap.add_argument("--rate", type=float, default=50.0, help="power sampling rate, Hz")
     ap.add_argument("--power-mode", help="power mode label (default: nvpmodel's, on a Jetson)")
+    ap.add_argument("--clocks", choices=("fixed", "dvfs"),
+                    help="clock setting (default: read from sysfs: fixed when every CPU and GPU "
+                         "clock's floor equals its ceiling, as jetson_clocks leaves them)")
     ap.add_argument("--results", default=os.path.join(ROOT, "results"), help="results folder")
     ap.add_argument("--no-validate", action="store_true",
                     help="skip validation (no embodied_schemas on this machine)")
@@ -291,6 +326,7 @@ def main(argv=None):
     cond["os_version"] = os_version()
     cond["cpu_governor"] = cpu_governor()
     cond["power_mode"] = args.power_mode or jetson_power_mode()
+    cond["clocks"] = args.clocks or clocks()
     rep = result.setdefault("reproducibility", {})
     rep["commit"] = repo_commit()
     rep["repository"] = REPOSITORY

@@ -114,6 +114,19 @@ Check it with `sudo -n -l /usr/bin/powermetrics --samplers cpu_power,gpu_power -
 
 It also records the OS, the CPU governor, the power mode (`nvpmodel` on a Jetson, or `--power-mode`) and this repository's commit, with `-dirty` when the tree has uncommitted changes. Publish only results from a clean tree.
 
+### The clock setting
+
+Each result also records `clocks`: `fixed` when every CPU's and the GPU's clock floor equals its ceiling, as `jetson_clocks` leaves a Jetson, and `dvfs` when a governor may scale any of them. It is read from sysfs (`scaling_min_freq` and `scaling_max_freq` of each CPU, `min_freq` and `max_freq` of the GPU's devfreq node), so it needs no root; the memory clock can be read only by root and is left out. On macOS there is no cpufreq, so nothing is recorded; `--clocks fixed|dvfs` sets it by hand.
+
+A run with fixed clocks is its own machine on the results pages and in the pipeline records: "Jetson Orin Nano (fixed clocks)", next to the Jetson under its governors, so it never replaces the governors' run as the newest. A run from before `clocks` was recorded counts as the governors'. To run a Jetson session at fixed clocks:
+
+```sh
+sudo jetson_clocks --store ~/jetson_clocks.conf   # the governors' setting, to put back
+sudo jetson_clocks                                 # pin CPU, GPU and memory at the power mode's maximum
+# ... the session ...
+sudo jetson_clocks --restore ~/jetson_clocks.conf
+```
+
 ## Utilization, for the XUE analysis
 
 Each result records what the results pages' XUE analysis needs (`utilization`, embodied-ai-schemas 0.45.0; the `matrix` server 0.49.0): the FMA work per update in flops, the server, the timed window and the server's busy time over it. The pages compute X = work × updates / window, U = busy / (window × units) and E = X / the server's peak in `scripts/peaks.py`.

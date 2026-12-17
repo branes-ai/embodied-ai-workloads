@@ -1236,6 +1236,7 @@
   "picked_by": "latency",
   "pipeline_id": "isr_quadrotor",
   "placement": "cpu",
+  "power_mode": "25W",
   "power_w": 0.19412741992819021,
   "reproducibility": {
    "repository": "https://github.com/branes-ai/embodied-ai-workloads",
@@ -1358,6 +1359,7 @@
   "picked_by": "latency",
   "pipeline_id": "isr_quadrotor",
   "placement": "device",
+  "power_mode": "25W",
   "power_w": 1.3576646325599897,
   "reproducibility": {
    "repository": "https://github.com/branes-ai/embodied-ai-workloads",
@@ -1480,6 +1482,7 @@
   "picked_by": "energy",
   "pipeline_id": "isr_quadrotor",
   "placement": "cpu",
+  "power_mode": "25W",
   "power_w": 0.12887751262602248,
   "reproducibility": {
    "repository": "https://github.com/branes-ai/embodied-ai-workloads",
@@ -1602,6 +1605,7 @@
   "picked_by": "energy",
   "pipeline_id": "isr_quadrotor",
   "placement": "device",
+  "power_mode": "25W",
   "power_w": 1.1599456205038807,
   "reproducibility": {
    "repository": "https://github.com/branes-ai/embodied-ai-workloads",

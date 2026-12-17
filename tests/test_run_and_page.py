@@ -1581,3 +1581,93 @@ def test_a_pipeline_record_no_view_writes_is_stale_and_removed(tmp_path, capsys)
     assert "pipelines/isr_quadrotor.json" in capsys.readouterr().err
     assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
     assert not old.exists()
+
+
+# --- the clock setting (conditions.clocks) -----------------------------------------
+
+def _freq(folder, low, high, lo, hi):
+    folder.mkdir(parents=True)
+    (folder / low).write_text("%d\n" % lo)
+    (folder / high).write_text("%d\n" % hi)
+
+
+def _sysfs(tmp_path, cpus, gpu=None):
+    cpu, dev = tmp_path / "cpu", tmp_path / "devfreq"
+    for i, (lo, hi) in enumerate(cpus):
+        _freq(cpu / ("cpu%d" % i) / "cpufreq", "scaling_min_freq", "scaling_max_freq", lo, hi)
+    (cpu / "cpufreq").mkdir(parents=True, exist_ok=True)     # sysfs's policy folder: not a CPU
+    dev.mkdir()
+    _freq(dev / "15340000.vic", "min_freq", "max_freq", 1, 2)   # not a GPU: never read
+    if gpu:
+        _freq(dev / "17000000.gpu", "min_freq", "max_freq", *gpu)
+    return str(cpu), str(dev)
+
+
+@pytest.mark.parametrize("cpus, gpu, want", [
+    ([(1344, 1344)] * 6, (918, 918), "fixed"),            # as jetson_clocks leaves an Orin Nano
+    ([(729, 1344)] * 6, (306, 918), "dvfs"),              # its governors
+    ([(1344, 1344)] * 5 + [(729, 1344)], (918, 918), "dvfs"),   # one CPU still scaled
+    ([(1344, 1344)] * 6, (306, 918), "dvfs"),             # the GPU still scaled
+    ([(800, 4900)] * 4, None, "dvfs"),                    # a machine without a GPU devfreq
+])
+def test_the_clocks_are_fixed_only_when_every_floor_is_its_ceiling(tmp_path, cpus, gpu, want):
+    assert run.clocks(*_sysfs(tmp_path, cpus, gpu)) == want
+
+
+def test_no_cpufreq_records_no_clocks(tmp_path):
+    assert run.clocks(str(tmp_path / "none"), str(tmp_path / "none")) is None
+
+
+def _fixed(r):
+    r = copy.deepcopy(r)
+    r["conditions"]["clocks"] = "fixed"
+    r["timestamp"] = "2026-12-17T12:00:00Z"
+    return r
+
+
+def test_a_fixed_clock_run_is_its_own_machine():
+    jet = "nvidia_jetson_orin_nano_8gb"
+    r = dict(RESULT, hardware_id=jet)
+    assert results_page._machine(r) == jet
+    assert results_page._machine(_fixed(r)) == jet + "+fixed-clocks"
+    assert results_page.machine_name(jet + "+fixed-clocks") == "Jetson Orin Nano (fixed clocks)"
+    assert results_page.machine_name(jet) == "Jetson Orin Nano"
+    assert results_page._hardware(jet + "+fixed-clocks") == jet
+
+
+def test_a_fixed_clock_run_never_replaces_the_governors_run(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    old = _imu(0.3)
+    _write(tmp_path, jet, "s1", old)
+    new = _fixed(old)
+    new["id"] = "imu/fixed"
+    _write(tmp_path, jet, "s2", new)
+    results = results_page.load(str(tmp_path))
+    picked = results_page._stage_runs(ISR["stages"][0], results)
+    assert sorted(results_page._machine(r) for r in picked) == [jet, jet + "+fixed-clocks"]
+
+
+def test_a_fixed_clock_record_names_its_clocks_and_keeps_the_catalog_id(tmp_path):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    for r in (_imu(0.3), _vio(3.0), _track(1.0)):
+        r["conditions"]["power_mode"] = "25W"
+        _write(tmp_path, jet, "s1", r)
+        f = _fixed(r)
+        f["id"] = r["id"] + "/fixed"
+        _write(tmp_path, jet, "s2", f)
+    recs = results_page.pipeline_records(ISR, results_page.load(str(tmp_path)))
+    cpu = {r["id"]: r for r in recs if r["placement"] == "cpu" and r["picked_by"] == "latency"}
+    base = "isr_quadrotor/%s/composed/cpu/latency" % jet
+    fixed = "isr_quadrotor/%s/fixed-clocks/composed/cpu/latency" % jet
+    assert set(cpu) == {base, fixed}
+    assert cpu[fixed]["hardware_id"] == cpu[base]["hardware_id"] == jet
+    assert cpu[fixed]["clocks"] == "fixed" and "clocks" not in cpu[base]   # not recorded
+    assert cpu[fixed]["power_mode"] == cpu[base]["power_mode"] == "25W"
+    assert all(s["result_ids"][0].endswith("/fixed") for s in cpu[fixed]["stages"])
+
+
+def test_a_record_of_runs_at_different_clocks_names_none(tmp_path):
+    runs = {"imu": {"conditions": {"clocks": "dvfs"}}, "vio": {"conditions": {"clocks": None}}}
+    assert results_page._shared(runs, "clocks") is None
+    runs["vio"]["conditions"]["clocks"] = "dvfs"
+    assert results_page._shared(runs, "clocks") == "dvfs"
