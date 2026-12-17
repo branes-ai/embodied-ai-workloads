@@ -1,0 +1,78 @@
+{
+  "id": "msckf/nvidia_jetson_orin_nano_8gb/cpu/host/f64/features=100/window=10/eliminate=schur/2026-12-17T15:49:23Z",
+  "model_id": "msckf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      75,
+      2000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 3187,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 10,
+      "eliminate": "schur"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 3.1376797580796914,
+    "std_ms": 0.5230928714941797,
+    "min_ms": 2.896235,
+    "max_ms": 23.619333,
+    "p50_ms": 2.970893,
+    "p90_ms": 3.6094635999999998,
+    "p95_ms": 3.708993,
+    "p99_ms": 4.06100484
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 2.612519923482681e-12,
+    "max_rel_error": 7.871387485978766e-11,
+    "norm": "after 60 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 31575000,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.000425666,
+    "busy_s": 58.79248,
+    "utilization": 0.9798329585090549,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/msckf/eaw-msckf --features 100 --window 10 --eliminate schur --format f64 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "08076a6a7552dc90c99ed89cb2d50745acaa0d20",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-17T15:49:23Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3187 updates in 10.000426 s; power: 500 samples of jetson (VDD_IN) over 10.000 s",
+  "power": {
+    "mean_watts": 8.005176831999952,
+    "peak_watts": 8.107008,
+    "idle_watts": 5.3238810059880235,
+    "energy_per_inference_mj": 8.413564724960683,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

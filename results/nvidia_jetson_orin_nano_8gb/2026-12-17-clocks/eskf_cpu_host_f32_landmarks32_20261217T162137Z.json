@@ -1,0 +1,76 @@
+{
+  "id": "eskf/nvidia_jetson_orin_nano_8gb/cpu/host/f32/landmarks=32/2026-12-17T16:21:37Z",
+  "model_id": "eskf",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      96
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 31879,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 32
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "fixed"
+  },
+  "latency": {
+    "mean_ms": 0.3135244697449888,
+    "std_ms": 0.002287555694577294,
+    "min_ms": 0.312229,
+    "max_ms": 0.345097,
+    "p50_ms": 0.312838,
+    "p90_ms": 0.313669,
+    "p95_ms": 0.320518,
+    "p99_ms": 0.321926
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.0685577439015788e-06,
+    "max_rel_error": 6.4849245052730815e-06,
+    "norm": "after 2000 steps: max |P - P_ref| / max |P_ref|; abs: max position difference over those steps, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1007352,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.000003719,
+    "busy_s": 10.235890999999999,
+    "utilization": 0.1705981198878925,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/eskf/eaw-eskf --landmarks 32 --format f32 --space host --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "08076a6a7552dc90c99ed89cb2d50745acaa0d20",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-17T16:21:37Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 31879 updates in 10.000004 s; power: 500 samples of jetson (VDD_IN) over 10.000 s",
+  "power": {
+    "mean_watts": 7.548942336000022,
+    "peak_watts": 7.58784,
+    "idle_watts": 7.158679121756465,
+    "energy_per_inference_mj": 0.12242015566471884,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

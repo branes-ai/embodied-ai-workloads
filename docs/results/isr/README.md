@@ -38,8 +38,10 @@ Per machine and placement: the compute time per second and the deadlines missed 
 |---|---|---|---|---|
 | IQ-8275 EVK | CPU | 116 ms | none | — |
 | IQ-8275 EVK | device | 9919 ms | IMU, VIO, Track | — |
-| Jetson Orin Nano | CPU | 126 ms | none | 0.129 W (module) |
-| Jetson Orin Nano | device | 2230 ms | IMU | 1.16 W (module), not reachable: IMU and VIO miss their deadlines; the stages need 3539 ms a second of the device |
+| Jetson Orin Nano | CPU | 127 ms | none | 0.125 W (module) |
+| Jetson Orin Nano | device | 2217 ms | IMU | 1.09 W (module), not reachable: IMU and VIO miss their deadlines; the stages need 3527 ms a second of the device |
+| Jetson Orin Nano (fixed clocks) | CPU | 122 ms | none | 0.119 W (module) |
+| Jetson Orin Nano (fixed clocks) | device | 1321 ms | none | 0.982 W (module), not reachable: the stages need 1321 ms a second of the device |
 | Mac mini M2 | CPU | 42.9 ms | none | 0.177 W (package) |
 | Mac mini M2 | device | 4553 ms | IMU | 7.88 W (package), not reachable: IMU misses its deadline; the stages need 4553 ms a second of the device |
 | Ventuno Q | CPU | 115 ms | none | 0.269 W (board) |
