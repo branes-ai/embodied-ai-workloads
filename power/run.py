@@ -13,8 +13,8 @@ BenchmarkResult to stdout, and marks its timed updates on stderr with
    the two markers;
 3. adds the power: mean and peak over the timed window, the idle power, and
    the energy per update, (mean - idle) x window / updates;
-4. adds what only the machine knows: the OS, the CPU governor, the power mode
-   and this repository's commit;
+4. adds what only the machine knows: the OS, the CPU governor, the power mode,
+   whether the clocks were fixed (clocks) and this repository's commit;
 5. validates the result against embodied_schemas and writes it to
    results/<machine>/<session>/.
 
@@ -82,6 +82,62 @@ def os_version():
 
 def cpu_governor():
     return _read("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor")
+
+
+CPUFREQ = "/sys/devices/system/cpu"
+DEVFREQ = "/sys/class/devfreq"
+
+
+def _pinned(folder, low, high):
+    """Whether a frequency domain's floor equals its ceiling, or None if unreadable. A
+    limit of 0 is unset (devfreq's "the user does not care"): the domain can still scale."""
+    lo, hi = _read(os.path.join(folder, low)), _read(os.path.join(folder, high))
+    if lo is None or hi is None:
+        return None
+    return lo == hi and lo != "0"
+
+
+# The GPU's devfreq node: "17000000.gpu" on JetPack 6, named for the GPU on earlier
+# releases (17000000.ga10b on Orin, 17000000.gv11b on Xavier); other GPUs' nodes end in gpu.
+JETSON_GPUS = ("ga10b", "gv11b", "gp10b", "gm20b")
+
+
+def _is_gpu(node):
+    return node.endswith("gpu") or node.rsplit(".", 1)[-1] in JETSON_GPUS
+
+
+def _list(folder):
+    """A folder's entries, sorted, or None when it is missing or can't be listed."""
+    try:
+        return sorted(os.listdir(folder))
+    except OSError:
+        return None
+
+
+def clocks(cpufreq=CPUFREQ, devfreq=DEVFREQ):
+    """"fixed" when every CPU's and every GPU's clock floor equals its ceiling (as
+    jetson_clocks leaves them), "dvfs" when a governor may scale any of them, None when
+    there is no cpufreq to read (macOS) or a folder can't be listed. Read from sysfs, so it
+    needs no root; the memory clock is readable only by root and is left out. It never
+    raises: the run's result is saved without it rather than lost."""
+    cpus, gpus = _list(cpufreq), _list(devfreq)
+    if cpus is None or (gpus is None and os.path.exists(devfreq)):
+        return None
+    domains = []
+    for d in cpus:
+        folder = os.path.join(cpufreq, d, "cpufreq")
+        # An offline CPU, or one cpufreq doesn't scale, has no clock to read: skip it.
+        if not re.match(r"cpu\d+$", d) or _read(os.path.join(cpufreq, d, "online")) == "0" \
+                or not os.path.isdir(folder):
+            continue
+        domains.append(_pinned(folder, "scaling_min_freq", "scaling_max_freq"))
+    for d in gpus or []:
+        if _is_gpu(d):
+            domains.append(_pinned(os.path.join(devfreq, d), "min_freq", "max_freq"))
+    # An active domain whose limits can't be read could be scaled: the setting is unknown.
+    if not domains or None in domains:
+        return None
+    return "fixed" if all(domains) else "dvfs"
 
 
 def jetson_power_mode():
@@ -251,6 +307,9 @@ def main(argv=None):
     ap.add_argument("--idle", type=float, default=10.0, help="idle measurement, seconds")
     ap.add_argument("--rate", type=float, default=50.0, help="power sampling rate, Hz")
     ap.add_argument("--power-mode", help="power mode label (default: nvpmodel's, on a Jetson)")
+    ap.add_argument("--clocks", choices=("fixed", "dvfs"),
+                    help="clock setting (default: read from sysfs: fixed when every CPU and GPU "
+                         "clock's floor equals its ceiling, as jetson_clocks leaves them)")
     ap.add_argument("--results", default=os.path.join(ROOT, "results"), help="results folder")
     ap.add_argument("--no-validate", action="store_true",
                     help="skip validation (no embodied_schemas on this machine)")
@@ -291,6 +350,7 @@ def main(argv=None):
     cond["os_version"] = os_version()
     cond["cpu_governor"] = cpu_governor()
     cond["power_mode"] = args.power_mode or jetson_power_mode()
+    cond["clocks"] = args.clocks or clocks()
     rep = result.setdefault("reproducibility", {})
     rep["commit"] = repo_commit()
     rep["repository"] = REPOSITORY

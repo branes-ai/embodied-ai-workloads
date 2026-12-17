@@ -1,5 +1,6 @@
-# The result format: embodied-ai-schemas 0.60.0 (BenchmarkResult with backend,
+# The result format: embodied-ai-schemas 0.64.0 (BenchmarkResult with backend,
 # memory space, precision, power source and the utilization an XUE analysis
-# needs, with the matrix server; the pipeline catalog and PipelineResult).
-# Pinned to its merge commit until the v0.60.0 tag is on PyPI.
-embodied-ai-schemas @ git+https://github.com/branes-ai/embodied-ai-schemas@a7c7ee579dabb3ebb7d2cd6615c0f09f329f06c1
+# needs, with the matrix server; the pipeline catalog and PipelineResult, with its runs'
+# power mode and clocks).
+# Pinned to its merge commit until the v0.64.0 tag is on PyPI.
+embodied-ai-schemas @ git+https://github.com/branes-ai/embodied-ai-schemas@46612af600e766fc3477f31b6555b508bdd40a3c
