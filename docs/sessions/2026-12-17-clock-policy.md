@@ -1,0 +1,77 @@
+# 2026-12-17: the Jetson clock setting, recorded and measured
+
+## What was done
+
+| PR | What |
+|---|---|
+| branes-ai/embodied-ai-schemas#180 | `PipelineResult.power_mode` and `PipelineResult.clocks`: the run conditions a record's stages share (0.64.0) |
+| #62 | Each run records its clock setting, read from sysfs; fixed-clock results count as their own machine; schema pin 0.64.0 |
+| #63 | The ISR stages on the Jetson under the default scaling and under `jetson_clocks`, 120 runs (`2026-12-17-clocks`) |
+| branes-ai/mission-capability#20 | Each Jetson board takes the stages measured at its clock setting |
+
+## The question
+
+- **The request:** what is the Jetson clock policy, and do we need to record it?
+- **The answer:** the policy is the nvpmodel mode (25 W) plus either the default DVFS scaling or
+  `jetson_clocks`, which pins the CPU, GPU and memory clocks at their maximum. This repository
+  recorded the mode and the CPU governor, not `jetson_clocks`. So mission-capability's max-clocks
+  Jetson card borrowed the default board's stages. The effect on the cards was expected to be
+  small, but the gap was a correctness problem.
+- **The decisions (the user's):** measure the stages again under both settings at one commit,
+  and show fixed clocks as a machine of its own, "Jetson Orin Nano (fixed clocks)".
+
+## The clock setting (#62, embodied-ai-schemas#180)
+
+- `power/run.py` `clocks()`: `fixed` when every online CPU's `scaling_min_freq` equals its
+  `scaling_max_freq` and the GPU devfreq node's `min_freq` equals its `max_freq`; else `dvfs`.
+  A 0 limit counts as unset. An unreadable active node, or a folder that can't be listed, gives
+  no value rather than a guess. GPU nodes are found by a name ending in `gpu`, or by the Jetson
+  names ga10b, gv11b, gp10b and gm20b. `--clocks` overrides the reading.
+- **On the pages,** a fixed-clocks result counts as the machine `<hardware_id>+fixed-clocks`.
+  Results that name no setting count as the default scaling's.
+- **The pipeline records** keep the catalog `hardware_id`. Their ids gain `/fixed-clocks/`, and
+  they carry the `power_mode` and `clocks` that all their stage runs share.
+- `docs/getting-started/running.md` gives the `jetson_clocks --store` / `--restore` recipe.
+- **Review:** four local CodeRabbit findings (the older GPU node names, 0 limits, the data page's
+  column, unlistable folders) and one on GitHub (an unreadable active node), all fixed. One
+  on-demand review, $0.50, found nothing more.
+
+## The measurements (#63)
+
+- **The session:** commit 08076a6, nvpmodel 25 W. The stored setting is saved, then two passes
+  run: the default scaling, then `jetson_clocks` after 30 s to settle. Each pass checks that sysfs
+  reads the setting it expects, and the stored setting is restored at the end (it read `dvfs`).
+- **The stages:** ESKF with 32 landmarks; MSCKF with 100 features, a window of 10, and
+  `--eliminate qr|schur`; tracking with 32 targets and `--batch loop|stacked`. Each in f32 and f64,
+  on simd x1, simd x6, blas x6, dev-host x1, and the CUDA device and shared spaces. 60 runs a pass,
+  no failures.
+- **The result:**
+
+  | Placement (energy pick) | Default scaling | Fixed clocks |
+  |---|---|---|
+  | CPU, power above idle | 0.125 W | 0.119 W |
+  | Device, power above idle | 1.09 W (misses the rates) | 0.98 W (misses the rates) |
+
+  The stage latencies are about the same (the ESKF's mean is 0.314 ms under both), so the
+  default governor seems to reach the top CPU clock under these loads. The power above idle is lower under fixed clocks, since pinned clocks raise
+  the idle itself.
+- The Jetson's default records now carry `clocks: "dvfs"`, since every run they pick is from this
+  session.
+
+## mission-capability (mission-capability#20)
+
+- `pipeline_records.stage_power(records, hardware_id, clocks)` takes only the records of the
+  board's setting. A record that names no setting counts as the default scaling's, as here. An
+  unknown setting is refused.
+- `boards.json`: `orin-nano-gpu` is `dvfs`, and `orin-nano-gpu-maxclk` is `fixed`. The placeholder
+  for the borrowed stages is gone. `compute.json`'s Jetson ISR option is `dvfs`.
+- The record copy is at b69dc92 (0.64.0). The measured stages are 0.12 W on both Jetson cards. The
+  shares don't move at the precision shown.
+- **Review:** the local CodeRabbit review found nothing. The GitHub review found one valid point: the
+  repository's rule is that a PR that replaces a placeholder updates mission-capability#8. With the
+  user's OK, #8's max-clocks item is now checked, with a note that #20 resolves it.
+
+## Still open
+
+- The board masses weighed, and one power scope on both boards.
+- The concurrent run, and the detection, mapping and control stages (#47).
