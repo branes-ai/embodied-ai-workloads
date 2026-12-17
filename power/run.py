@@ -96,6 +96,15 @@ def _pinned(folder, low, high):
     return lo == hi
 
 
+# The GPU's devfreq node: "17000000.gpu" on JetPack 6, named for the GPU on earlier
+# releases (17000000.ga10b on Orin, 17000000.gv11b on Xavier); other GPUs' nodes end in gpu.
+JETSON_GPUS = ("ga10b", "gv11b", "gp10b", "gm20b")
+
+
+def _is_gpu(node):
+    return node.endswith("gpu") or node.rsplit(".", 1)[-1] in JETSON_GPUS
+
+
 def clocks(cpufreq=CPUFREQ, devfreq=DEVFREQ):
     """"fixed" when every CPU's and every GPU's clock floor equals its ceiling (as
     jetson_clocks leaves them), "dvfs" when a governor may scale any of them, None when
@@ -109,7 +118,7 @@ def clocks(cpufreq=CPUFREQ, devfreq=DEVFREQ):
         return None
     if os.path.isdir(devfreq):
         for d in sorted(os.listdir(devfreq)):
-            if d.endswith("gpu"):
+            if _is_gpu(d):
                 g = _pinned(os.path.join(devfreq, d), "min_freq", "max_freq")
                 if g is not None:
                     domains.append(g)

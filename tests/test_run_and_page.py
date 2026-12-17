@@ -1591,7 +1591,7 @@ def _freq(folder, low, high, lo, hi):
     (folder / high).write_text("%d\n" % hi)
 
 
-def _sysfs(tmp_path, cpus, gpu=None):
+def _sysfs(tmp_path, cpus, gpu=None, gpu_node="17000000.gpu"):
     cpu, dev = tmp_path / "cpu", tmp_path / "devfreq"
     for i, (lo, hi) in enumerate(cpus):
         _freq(cpu / ("cpu%d" % i) / "cpufreq", "scaling_min_freq", "scaling_max_freq", lo, hi)
@@ -1599,7 +1599,7 @@ def _sysfs(tmp_path, cpus, gpu=None):
     dev.mkdir()
     _freq(dev / "15340000.vic", "min_freq", "max_freq", 1, 2)   # not a GPU: never read
     if gpu:
-        _freq(dev / "17000000.gpu", "min_freq", "max_freq", *gpu)
+        _freq(dev / gpu_node, "min_freq", "max_freq", *gpu)
     return str(cpu), str(dev)
 
 
@@ -1612,6 +1612,13 @@ def _sysfs(tmp_path, cpus, gpu=None):
 ])
 def test_the_clocks_are_fixed_only_when_every_floor_is_its_ceiling(tmp_path, cpus, gpu, want):
     assert run.clocks(*_sysfs(tmp_path, cpus, gpu)) == want
+
+
+@pytest.mark.parametrize("node", ["17000000.ga10b", "17000000.gv11b", "3d00000.gpu"])
+def test_a_scaled_gpu_under_its_older_names_is_dvfs(tmp_path, node):
+    # the CPUs pinned, the GPU still scaled: never "fixed" because its node was missed
+    assert run.clocks(*_sysfs(tmp_path, [(1344, 1344)] * 6, (306, 918), node)) == "dvfs"
+    assert run._is_gpu(node) and not run._is_gpu("15340000.vic")
 
 
 def test_no_cpufreq_records_no_clocks(tmp_path):
