@@ -11,6 +11,7 @@
 | branes-ai/mission-capability#16 | Capability cards: speed, endurance and distance per board on four reference airframes (mission-capability#15) |
 | branes-ai/mission-capability#17 | The capability cards run the ISR pipeline from this repository's pipeline record (mission-capability#15) |
 | branes-ai/mission-capability#18 | Board mass estimates from the boards' parts, published as a table (mission-capability#15) |
+| branes-ai/mission-capability#19 | The capability cards compute at each board's estimated mass, with the mass range as the band (mission-capability#15) |
 
 Issue #47 tracks the pipeline view; its checklist decided that the pipeline record goes in
 embodied-ai-schemas (plan decision 8).
@@ -125,7 +126,15 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
 - **Sources:** the Ventuno's board (160 × 100 mm), SoM (57.5 mm) and memory (2 × 8 GB LPDDR5) are from Arduino's ABX00181 datasheet; the QCS8275 package (25 × 25 × 2.76 mm) from Qualcomm. NVIDIA doesn't publish the Orin package or memory sizes, so those are assumed, as are the layer counts and the heat sinks.
 - **The cards** list the estimate beside each unweighed board's mass range; the bands are unchanged.
 - **Review:** the local CodeRabbit review found the Ventuno's SoC named QCS8300 (the datasheet says QCS8275; the device tree reports the qcs8300 family) and that a weighed board would still show the estimate. Both were fixed. The GitHub review found nothing.
-- **Still open:** the assumed sizes are not in mission-capability#8, waiting for the user's OK.
+- **Placeholders:** with the user's OK, the assumed sizes are now in mission-capability#8.
+
+## The cards compute at the estimated mass (mission-capability#19)
+
+- **The request:** make the cards compute at the nominal estimated mass.
+- **The change:** each card computes at the board's estimate (97 g Jetson, 129 g Ventuno), or at its weighing once its range is a point. A board with a range and no estimate is refused. The range stays as the band, and the figures mark the nominal with a dot.
+- **The result:** compute costs 53–61% of the endurance on the nano airframe at the estimated masses (46–71% over the bands), and 3–5% on the heavy one. At the estimated masses the Jetson at default clocks costs the least on every airframe. The bands are still wider than the spread between the boards on the nano airframe, so the page keeps "weigh before ranking".
+- **Review:** the local CodeRabbit review found that the Limits bullet named passives as missing, though the 15% allowance covers them, and that two tests would fail once a board is weighed. Both were fixed. The GitHub review found nothing.
+- **Still open:** the #8 item added for #18 says the shortfall is "mostly connectors and passives"; it should say connectors and mechanical parts. That edit waits for the user's OK.
 
 ## Findings
 
