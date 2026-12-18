@@ -450,8 +450,8 @@ private:
 
     // Row block i of W: Q^1/2 x_{i+1}'s rows of S_u, or L^T's at the last stage
     // (x_N^T Q_f x_N = |L^T x_N|^2).
-    template <typename Src>
-    void weigh_rows(std::size_t i, Src& su, M& Wm) {
+    template <typename Src, typename Dst>
+    void weigh_rows(std::size_t i, Src& su, Dst& Wm) {
         const std::size_t n = NU * N_;
         if (i + 1 < N_) {
             for (std::size_t r = 0; r < NX; ++r)
