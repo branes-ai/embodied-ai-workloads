@@ -1,0 +1,77 @@
+{
+  "id": "mpc/arduino_ventuno_q/cpu/host/f64/horizon=20/method=condensed/2026-12-18T02:51:47Z",
+  "model_id": "mpc",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      80,
+      240
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 21863,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 20,
+      "method": "condensed"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.4572452758084454,
+    "std_ms": 0.06586525313616721,
+    "min_ms": 0.408754,
+    "max_ms": 4.39103,
+    "p50_ms": 0.450786,
+    "p90_ms": 0.485629,
+    "p95_ms": 0.497817,
+    "p99_ms": 0.5980856600000002
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 5.637851296924623e-18,
+    "max_rel_error": 1.2864642480286851e-15,
+    "norm": "over 535 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 3731626.6666666665,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000050132,
+    "busy_s": 79.78689800000001,
+    "utilization": 0.997331225179102,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/mpc/eaw-mpc --horizon 20 --method condensed --format f64 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T02:51:47Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 21863 updates in 10.000050 s; power: 500 samples of ina232 (board input) over 10.000 s",
+  "power": {
+    "mean_watts": 13.579759999999998,
+    "peak_watts": 14.0,
+    "idle_watts": 8.389540918163672,
+    "energy_per_inference_mj": 2.3739976142465102,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

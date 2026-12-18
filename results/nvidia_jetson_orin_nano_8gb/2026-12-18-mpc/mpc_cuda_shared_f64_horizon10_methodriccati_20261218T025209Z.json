@@ -1,0 +1,76 @@
+{
+  "id": "mpc/nvidia_jetson_orin_nano_8gb/cuda/shared/f64/horizon=10/method=riccati/2026-12-18T02:52:09Z",
+  "model_id": "mpc",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      40,
+      120
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 128,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "shared",
+    "parameters": {
+      "horizon": 10,
+      "method": "riccati"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 78.24052554687499,
+    "std_ms": 0.9289351794368391,
+    "min_ms": 76.4104,
+    "max_ms": 81.542854,
+    "p50_ms": 78.037327,
+    "p90_ms": 79.6866279,
+    "p95_ms": 80.28034645,
+    "p99_ms": 81.22541248
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 6.938893903907228e-18,
+    "max_rel_error": 5.49191892250062e-16,
+    "norm": "over 766 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 103605.33333333333,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0149,
+    "busy_s": 2.928829825628136,
+    "utilization": 0.292447236180904,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/mpc/eaw-mpc --horizon 10 --method riccati --format f64 --space shared --warmup 10 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T02:52:09Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 128 updates in 10.014859 s; host CPU time 9.075 s over 6 cores; power: 500 samples of jetson (VDD_IN) over 10.015 s",
+  "power": {
+    "mean_watts": 5.895872640000028,
+    "peak_watts": 5.901056,
+    "idle_watts": 5.284158850299436,
+    "energy_per_inference_mj": 47.86134712869109,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

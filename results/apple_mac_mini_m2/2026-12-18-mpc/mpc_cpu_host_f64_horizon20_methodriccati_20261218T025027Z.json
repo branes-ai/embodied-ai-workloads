@@ -1,0 +1,77 @@
+{
+  "id": "mpc/apple_mac_mini_m2/cpu/host/f64/horizon=20/method=riccati/2026-12-18T02:50:27Z",
+  "model_id": "mpc",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      80,
+      240
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 199133,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 20,
+      "method": "riccati"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -mcpu=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 1,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 0.05017437896281474,
+    "std_ms": 0.002571374360766553,
+    "min_ms": 0.049166,
+    "max_ms": 0.143833,
+    "p50_ms": 0.04975,
+    "p90_ms": 0.050042,
+    "p95_ms": 0.052375,
+    "p99_ms": 0.058833
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f64",
+    "max_abs_error": 4.9873299934333204e-18,
+    "max_rel_error": 6.57983173265708e-16,
+    "norm": "over 2000 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 215178.66666666666,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000054459,
+    "busy_s": 10.000061,
+    "utilization": 0.12500008176205474,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/mpc/eaw-mpc --horizon 20 --method riccati --format f64 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T02:50:27Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 199133 updates in 10.000054 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 6.132136842105263,
+    "peak_watts": 6.361,
+    "idle_watts": 0.04879310344827583,
+    "energy_per_inference_mj": 0.3054945474679924,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

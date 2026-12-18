@@ -1,0 +1,67 @@
+{
+  "id": "mpc/qualcomm_iq8275_evk/cpu/host/f32/horizon=20/method=condensed/2026-12-18T02:49:50Z",
+  "model_id": "mpc",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      80,
+      240
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 12810,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 20,
+      "method": "condensed"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=armv8.2-a+dotprod+fp16+rcpc -mtune=cortex-a78c [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.7805656131147544,
+    "std_ms": 0.13352783645492725,
+    "min_ms": 0.462917,
+    "max_ms": 4.18995,
+    "p50_ms": 0.821823,
+    "p90_ms": 0.860626,
+    "p95_ms": 0.8766721999999999,
+    "p99_ms": 1.163594
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 2.277941682504725e-09,
+    "max_rel_error": 6.572711313723553e-07,
+    "norm": "over 535 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 3731626.6666666665,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000452895,
+    "busy_s": 76.049175,
+    "utilization": 0.9505716365858649,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/mpc/eaw-mpc --horizon 20 --method condensed --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T02:49:50Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 12810 updates in 10.000453 s"
+}

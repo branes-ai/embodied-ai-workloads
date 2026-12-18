@@ -1,0 +1,67 @@
+{
+  "id": "mpc/qualcomm_iq8275_evk/cpu/host/f32/horizon=200/method=riccati/2026-12-18T03:30:00Z",
+  "model_id": "mpc",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      800,
+      2400
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 17081,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 200,
+      "method": "riccati"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.5853173625665914,
+    "std_ms": 0.005801340505439087,
+    "min_ms": 0.579637,
+    "max_ms": 0.701356,
+    "p50_ms": 0.584429,
+    "p90_ms": 0.58896,
+    "p95_ms": 0.590522,
+    "p99_ms": 0.594429
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.7924201181455934e-09,
+    "max_rel_error": 2.280199722364365e-07,
+    "norm": "over 899 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2223498.6666666665,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000063865,
+    "busy_s": 10.519214999999999,
+    "utilization": 0.13148934774328064,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/mpc/eaw-mpc --horizon 200 --method riccati --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T03:30:00Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 17081 updates in 10.000064 s"
+}

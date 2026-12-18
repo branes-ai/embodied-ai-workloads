@@ -1,0 +1,66 @@
+{
+  "id": "mpc/qualcomm_iq8275_evk/vulkan/device/f32/horizon=10/method=riccati/2026-12-18T02:46:08Z",
+  "model_id": "mpc",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      40,
+      120
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 29,
+    "runtime_version": "Adreno (TM) 623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "horizon": 10,
+      "method": "riccati"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 352.3694958275862,
+    "std_ms": 10.366820548464979,
+    "min_ms": 326.982522,
+    "max_ms": 371.108126,
+    "p50_ms": 351.24634,
+    "p90_ms": 366.538549,
+    "p95_ms": 368.7413326,
+    "p99_ms": 370.56956308
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 7.480963175321431e-10,
+    "max_rel_error": 2.2658164604375886e-07,
+    "norm": "over 170 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 103605.33333333333,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.2188,
+    "busy_s": 0.13867690764602889,
+    "utilization": 0.013570762481507504,
+    "source": "kgsl_gpubusy"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-mpc --horizon 10 --method riccati --format f32 --space device --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T02:46:08Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 29 updates in 10.218757 s; host CPU time 6.877 s over 8 cores"
+}
