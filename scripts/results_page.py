@@ -125,8 +125,9 @@ PIPELINES = [
          {"key": "map", "name": "Mapping and loop closure", "rate": 1,
           "size": "a pose-graph Gauss-Newton step",
           "status": "not measured yet: phase 5 ([#8](%s/issues/8))" % REPO},
-         {"key": "control", "name": "Control", "rate": 100, "size": "MPC step, horizon 20",
-          "status": "not measured yet: phase 1 ([#4](%s/issues/4))" % REPO},
+         {"key": "control", "name": "Control", "short": "Control", "rate": 100,
+          "workload": "mpc", "params": {"horizon": 20}, "class": "mpc",
+          "size": "MPC step, 12 states and 4 inputs, horizon 20, condensed QP or Riccati recursion"},
      ]},
 ]
 RESERVED = {"readme", "data", "index"} | {p["name"] for p in PIPELINES}   # names other pages use
@@ -1530,8 +1531,8 @@ def _stage_table(pipe, results, link_depth):
 
 def _phases(pipe):
     stages = _measured(pipe)
-    if len(stages) > 3:   # the palette's validated set has three slots
-        raise ValueError("pipeline %s: more than three measured stages need more chart colors"
+    if len(stages) > 4:   # the palette's validated set has four slots (charts.py)
+        raise ValueError("pipeline %s: more than four measured stages need more chart colors"
                          % pipe["name"])
     return stages, [(s["key"], "%s (%s Hz)" % (s["short"], s["rate"]), i + 1)
                     for i, s in enumerate(stages)]

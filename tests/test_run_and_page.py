@@ -1235,6 +1235,10 @@ def _track(p50, batch="stacked", **kw):
     return _stage("mtt", {"targets": 32, "batch": batch}, p50, **kw)
 
 
+def _control(p50, method="riccati", **kw):
+    return _stage("mpc", {"horizon": 20, "method": method}, p50, **kw)
+
+
 def _isr_pages(tmp_path, pipe=ISR2):
     results = results_page.load(str(tmp_path))
     return results, results_page.render_pipeline(pipe, results)
@@ -1327,7 +1331,7 @@ def test_the_pipeline_pages_and_overview_entry_come_with_a_stages_results(tmp_pa
     assert "No machine has a run of every measured stage yet." in summary
     assert "no msckf result at this size yet" in summary and "../msckf/" not in summary
     assert "no mtt result at this size yet" in summary and "../mtt/" not in summary
-    assert "so it waits for VIO, Track." in summary
+    assert "so it waits for VIO, Track, Control." in summary
     assert "measured: [eskf](../eskf/README.md)" in summary
 
 
@@ -1384,12 +1388,12 @@ def test_the_summary_lists_a_placement_only_the_energy_view_composes(tmp_path):
     assert row == "| Jetson Orin Nano | best per stage | — | — | 0.14 W (board) |"
 
 
-def test_every_pipeline_has_at_most_three_measured_stages():
-    # The stacked charts give each measured stage one of the palette's three validated
-    # colors; a fourth needs more colors before it is added, or every page fails.
+def test_every_pipeline_has_at_most_four_measured_stages():
+    # The stacked charts give each measured stage one of the palette's four validated
+    # colors; a fifth needs more colors before it is added, or every page fails.
     for p in results_page.PIPELINES:
         stages = [s["key"] for s in p["stages"] if s.get("workload")]
-        assert len(stages) <= 3, "%s: %s" % (p["name"], stages)
+        assert len(stages) <= 4, "%s: %s" % (p["name"], stages)
         assert len(stages) == len(set(stages)) and all(s.get("rate") for s in p["stages"]), p["name"]
 
 
@@ -1452,25 +1456,32 @@ def test_a_reading_without_an_idle_baseline_is_not_called_a_missing_monitor(tmp_
                 "above idle") in pages[page], page
 
 
-def test_the_isr_pipeline_measures_tracking_as_its_third_stage(tmp_path):
+def test_the_isr_pipeline_measures_tracking_and_control(tmp_path):
     jet = "nvidia_jetson_orin_nano_8gb"
-    assert [s["key"] for s in ISR["stages"] if s.get("workload")] == ["imu", "vio", "track"]
+    assert [s["key"] for s in ISR["stages"] if s.get("workload")] == ["imu", "vio", "track", "control"]
     _write(tmp_path, jet, "s1", _imu(0.3, mean=0.4))                  # 0.4 ms x 200 Hz = 80 ms/s
     _write(tmp_path, jet, "s1", _vio(3.0))                            # 3 ms x 20 Hz = 60 ms/s
     _write(tmp_path, jet, "s1", _track(2.0, batch="loop"))
     _write(tmp_path, jet, "s1", _track(1.0, batch="stacked"))         # the faster batching: 20 ms/s
     _write(tmp_path, jet, "s1", _stage("mtt", {"targets": 64, "batch": "stacked"}, 0.1))  # not its size
+    _write(tmp_path, jet, "s1", _control(0.9, method="condensed"))
+    _write(tmp_path, jet, "s1", _control(0.5))                        # the faster method: 50 ms/s
+    _write(tmp_path, jet, "s1", _stage("mpc", {"horizon": 50, "method": "riccati"}, 0.1))  # not its size
     _, pages = _isr_pages(tmp_path, ISR)
     summary = pages["README.md"]
-    assert _glance(summary, "Jetson Orin Nano", "CPU").startswith("| Jetson Orin Nano | CPU | 160 ms | none |")
-    assert "measured stages only (IMU, VIO, Track)" in summary
+    assert _glance(summary, "Jetson Orin Nano", "CPU").startswith("| Jetson Orin Nano | CPU | 210 ms | none |")
+    assert "measured stages only (IMU, VIO, Track, Control)" in summary
     assert "| CPU | Track | cpu openblas ×6 · host, f32, stacked | 1 |" in pages["latency.md"]
-    # Without a tracking run, no placement composes.
-    other = tmp_path / "b"
-    _write(other, jet, "s1", _imu(0.3))
-    _write(other, jet, "s1", _vio(3.0))
-    _, pages = _isr_pages(other, ISR)
-    assert "No machine has a run of every measured stage yet." in pages["README.md"]
+    assert "| CPU | Control | cpu openblas ×6 · host, f32, riccati | 0.5 |" in pages["latency.md"]
+    # Without a tracking run, or without a control run, no placement composes.
+    for missing in ("track", "control"):
+        other = tmp_path / missing
+        for key, r in (("imu", _imu(0.3)), ("vio", _vio(3.0)), ("track", _track(1.0)),
+                       ("control", _control(0.5))):
+            if key != missing:
+                _write(other, jet, "s1", r)
+        _, pages = _isr_pages(other, ISR)
+        assert "No machine has a run of every measured stage yet." in pages["README.md"], missing
 
 
 # The pipeline views as embodied-ai-schemas records (PipelineResult, 0.60.0)
@@ -1496,8 +1507,9 @@ def test_a_view_that_drifts_from_the_catalog_is_named(change, want):
     change(p)
     bad = results_page.schema_mismatches(p)
     assert len(bad) == 1 and want in bad[0], bad
-    two = results_page.schema_mismatches(_two_stage(ISR))   # track measured in the catalog only
-    assert two == ["track: not measured here, measured in the catalog"]
+    two = results_page.schema_mismatches(_two_stage(ISR))   # track, control: the catalog only
+    assert two == ["track: not measured here, measured in the catalog",
+                   "control: not measured here, measured in the catalog"]
 
 
 def test_main_fails_when_a_view_drifts_from_the_catalog(tmp_path, monkeypatch, capsys):
@@ -1519,6 +1531,9 @@ def test_the_isr_records_carry_each_placement_and_agree_with_the_pages(tmp_path)
         ("vio", "device"): _vio(2.0, backend="cuda", space="device", mj=30.0),
         ("track", "cpu"): _track(1.0, mj=5.0),                               # 20 ms/s, 0.1 W
         ("track", "device"): _track(0.5, backend="cuda", space="device", mj=8.0),
+        ("control", "cpu"): _control(0.5, mj=2.0),                          # 50 ms/s, 0.2 W
+        ("control", "device"): _control(0.4, method="condensed", backend="cuda", space="device",
+                                        mj=3.0),
     }
     for (key, where), r in runs.items():
         r["id"] = "%s/%s" % (key, where)   # distinct, so each stage's run can be told apart
@@ -1529,18 +1544,20 @@ def test_the_isr_records_carry_each_placement_and_agree_with_the_pages(tmp_path)
                          for by in ("latency", "energy")}
     cpu = recs[("cpu", "latency")]
     assert cpu["id"] == "isr_quadrotor/%s/composed/cpu/latency" % jet
-    assert cpu["not_measured"] == ["detect", "map", "control"]
-    assert [s["key"] for s in cpu["stages"]] == ["imu", "vio", "track"]
+    assert cpu["not_measured"] == ["detect", "map"]
+    assert [s["key"] for s in cpu["stages"]] == ["imu", "vio", "track", "control"]
     assert cpu["stages"][1]["parameters"]["eliminate"] == "qr"      # the run's, beyond the size
-    assert [s["result_ids"] for s in cpu["stages"]] == [["imu/cpu"], ["vio/cpu"], ["track/cpu"]]
-    # Best per stage by latency: the IMU on the CPU, VIO and tracking on the device; by
-    # energy, the IMU and VIO on their least-energy runs (device IMU, CPU VIO).
+    assert [s["result_ids"] for s in cpu["stages"]] == [["imu/cpu"], ["vio/cpu"], ["track/cpu"],
+                                                        ["control/cpu"]]
+    assert cpu["stages"][3]["parameters"]["method"] == "riccati"
+    # Best per stage by latency: the IMU on the CPU, VIO, tracking and control on the
+    # device; by energy, each stage on its least-energy run (device IMU, the rest CPU).
     assert [s["result_ids"][0] for s in recs[("best_per_stage", "latency")]["stages"]] == [
-        "imu/cpu", "vio/device", "track/device"]
+        "imu/cpu", "vio/device", "track/device", "control/device"]
     assert [s["result_ids"][0] for s in recs[("best_per_stage", "energy")]["stages"]] == [
-        "imu/device", "vio/cpu", "track/cpu"]
-    assert cpu["compute_ms_per_s"] == {"cpu": pytest.approx(160.0)}
-    assert cpu["power_w"] == pytest.approx(0.7)
+        "imu/device", "vio/cpu", "track/cpu", "control/cpu"]
+    assert cpu["compute_ms_per_s"] == {"cpu": pytest.approx(210.0)}
+    assert cpu["power_w"] == pytest.approx(0.9)
     assert cpu["stages"][0]["power_scope"] == "board" and cpu["keeps_rates"] is True
     # The device placement misses the IMU's deadline: the pages call it not reachable.
     dev = recs[("device", "latency")]
@@ -1557,7 +1574,7 @@ def test_the_isr_records_carry_each_placement_and_agree_with_the_pages(tmp_path)
 def test_the_records_are_written_beside_the_index_and_checked(tmp_path):
     res, page = tmp_path / "results", tmp_path / "pages"
     jet = "nvidia_jetson_orin_nano_8gb"
-    for r in (_imu(0.3), _vio(3.0), _track(1.0)):
+    for r in (_imu(0.3), _vio(3.0), _track(1.0), _control(0.5)):
         _write(res, jet, "s1", r)
     assert results_page.main(["--results", str(res), "--pages-dir", str(page)]) == 0
     out = res / "pipelines" / "isr_quadrotor.json"
@@ -1685,7 +1702,7 @@ def test_a_fixed_clock_run_never_replaces_the_governors_run(tmp_path):
 
 def test_a_fixed_clock_record_names_its_clocks_and_keeps_the_catalog_id(tmp_path):
     jet = "nvidia_jetson_orin_nano_8gb"
-    for r in (_imu(0.3), _vio(3.0), _track(1.0)):
+    for r in (_imu(0.3), _vio(3.0), _track(1.0), _control(0.5)):
         r["conditions"]["power_mode"] = "25W"
         _write(tmp_path, jet, "s1", r)
         f = _fixed(r)
