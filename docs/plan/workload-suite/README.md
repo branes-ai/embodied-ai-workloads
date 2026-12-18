@@ -71,7 +71,7 @@ Every workload is run in each memory space the backend offers (host, device, sha
 | **Energy** | joules per update, and average power at the loop rate | see [Energy](#energy) |
 | **Memory** | working set (operands, workspace, KV cache), peak device allocation | from the allocator, not the OS; for the transformer, synapse's arena size, plus the weights in their scheme |
 | **On-chip occupancy and reuse** | only where the backend lets MTL5 control or observe it: MTL5's own Vulkan shaders, and the KPU | the vendor libraries (cuBLAS, MPS, rocBLAS) choose their own tiling and do not report it; for them, graphs' model is the estimate |
-| **Precision** | error of the result against a long-double or double-double reference, per number format; for the transformer, per quantization scheme against F32 | f64, f32, f16 and bf16 where the backend has them; posits and other formats on the CPU builds; synapse's schemes for the transformer |
+| **Precision** | error of the result against a long-double or double-double reference, per number format; for the transformer, per quantization scheme against F32 | f64 and f32; f16 and bf16 on the CPU builds whose compiler has them (no MTL5 device backend computes in them); posits and other formats on the CPU builds; synapse's schemes for the transformer; no integer formats for state estimation and control (decision 10) |
 
 Every result records the machine, backend, memory space, power mode, clocks and governor, compiler and flags, library and driver versions, number format, the MTL5 commit, this repo's commit, and the command that produced it.
 
@@ -168,3 +168,8 @@ Made on 2026-12-15, for the pipeline view ([#47](https://github.com/branes-ai/em
 6. **The ISR pipeline comes first,** since energy dominates its endurance and its stages are mostly this suite's workloads. Scout's first stages are not linear algebra, and already run in mission-capability.
 7. **This suite publishes each stage's latency and energy,** and mission-capability's energy and endurance model reads them; the stage names and rates match its pipeline definitions.
 8. **The record of a pipeline result** (its stages, rates, sizes and the results it is composed from) goes in embodied-ai-schemas. The composed view needs none: it is computed from the stage results when the pages are written.
+
+Made on 2026-12-18, with the half formats ([#4](https://github.com/branes-ai/embodied-ai-workloads/issues/4)):
+
+9. **f16 and bf16 run on the host only,** in builds whose compiler has C++23's `std::float16_t` and `std::bfloat16_t` (GCC 13 or later): no MTL5 device backend computes in them. A run that fails its check in a half format writes no result; what flies is in [Running the workloads](../../getting-started/running.md#number-formats). The covariance filters (ESKF, MSCKF, and tracking's stacked form) fail in both formats; the MPC step's Riccati recursion flies at every horizon.
+10. **State estimation and control get no integer format and no NPU placement.** The NPU runtimes here (Core ML on the Neural Engine, QNN on the Hexagon) run network graphs with a per-tensor scale fixed ahead of time, and have no Cholesky, triangular solve or QR; the filters already fail in 16-bit floating point. An int8 NPU could run only a control law with offline gains (a 4 × 12 product per step), and one invocation (213 to 350 µs) costs more than the product on the CPU. NPUs serve the perception stages.

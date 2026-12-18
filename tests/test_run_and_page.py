@@ -860,6 +860,16 @@ def test_the_index_carries_the_xue_columns(tmp_path):
     assert "gflops" in results_page.render_index_csv([row]).splitlines()[0]
 
 
+@pytest.mark.parametrize("fmt", ["f16", "bf16"])
+def test_a_half_format_run_has_no_peak_and_the_table_says_why(fmt):
+    # The i7's f32 peak would give a half run an E against the wrong pipes.
+    assert peaks.peak("intel_core_i7_12700k", "cpu", fmt) == (None, peaks.HALF_NO_PEAK)
+    v = results_page.xue(_xue_result(fmt=fmt))
+    assert v["e"] is None and v["peak"] is None and v["x"] > 0 and v["u"] is not None
+    assert peaks.peak("some_new_board", "cpu", fmt) == (None, None)     # not in the table
+    assert peaks.peak("intel_core_i7_12700k", "cpu", "f32")[0] > 0     # the others keep theirs
+
+
 def test_every_peak_has_a_derivation():
     for hw, servers in peaks.PEAKS.items():
         for server, fmts in servers.items():

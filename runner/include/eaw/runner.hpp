@@ -28,8 +28,12 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
+#if defined(EAW_HALF_FORMATS)
+#include <stdfloat>
+#endif
 
 #if defined(_WIN32)
 #  define NOMINMAX
@@ -239,6 +243,34 @@ struct precision {
     double max_rel_error = 0.0;
     std::string norm;
 };
+
+/// The number formats a workload computes in (--format): f64 and f32, and the half
+/// formats f16 and bf16 where the build has C++23's std::float16_t and std::bfloat16_t
+/// (EAW_HALF_FORMATS; CMakeLists.txt). The half formats run on the host only: no MTL5
+/// device backend computes in them.
+#if defined(EAW_HALF_FORMATS)
+inline constexpr const char* format_names = "f64, f32, f16 or bf16";
+#else
+inline constexpr const char* format_names = "f64 or f32 (f16 and bf16 need a C++23 compiler with <stdfloat>, "
+                                            "GCC 13 or later)";
+#endif
+
+/// Call run.template operator()<T>() with T the number format named by format.
+template <typename Run>
+int dispatch_format(const std::string& format, Run&& run) {
+    if (format == "f64") return run.template operator()<double>();
+    if (format == "f32") return run.template operator()<float>();
+#if defined(EAW_HALF_FORMATS)
+    if (format == "f16") return run.template operator()<std::float16_t>();
+    if (format == "bf16") return run.template operator()<std::bfloat16_t>();
+#endif
+    throw std::invalid_argument("--format: " + std::string(format_names) + ", not '" + format + "'");
+}
+
+/// The format of a workload's precision reference: double for f32 and the half
+/// formats, long double for f64.
+template <typename T>
+using reference_t = std::conditional_t<std::is_same_v<T, double>, long double, double>;
 
 /// The name of long double's format, for a reference computed in it.
 inline const char* long_double_format() {

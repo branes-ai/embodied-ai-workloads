@@ -73,7 +73,7 @@
 namespace {
 
 constexpr const char* usage =
-    "eaw-eskf --machine ID [--landmarks K] [--format f32|f64] [--space host|device|shared]\n"
+    "eaw-eskf --machine ID [--landmarks K] [--format f32|f64|f16|bf16] [--space host|device|shared]\n"
     "         [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 constexpr std::size_t NX = 15;       // error-state dimension
@@ -541,9 +541,8 @@ private:
     slot<S, V> b_, x_, y_, dx_;
 };
 
-// The reference's format: double for f32, long double for f64.
-template <typename T>
-using reference_t = std::conditional_t<std::is_same_v<T, float>, double, long double>;
+// The reference's format: double for f32 and the half formats, long double for f64.
+using eaw::reference_t;
 
 template <typename T>
 const char* reference_format() {
@@ -650,9 +649,7 @@ int main(int argc, char** argv) try {
     d.input_shape = {NX, 3 * uk};
     d.work_per_update = flops_per_update(3 * uk);
 
-    if (d.format == "f64") return dispatch_space<double>(o, d, uk, seed);
-    if (d.format == "f32") return dispatch_space<float>(o, d, uk, seed);
-    throw std::invalid_argument("--format: f32 or f64, not '" + d.format + "'");
+    return eaw::dispatch_format(d.format, [&]<typename T>() { return dispatch_space<T>(o, d, uk, seed); });
 } catch (const std::exception& e) {
     std::cerr << "eaw-eskf: " << e.what() << '\n' << usage;
     return 2;
