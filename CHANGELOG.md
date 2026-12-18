@@ -111,8 +111,8 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
   - Session `2026-12-18-half`: the MPC step at every horizon, tracking at 4 to 1024
     targets, and the ESKF and the MSCKF at their nominal sizes, in f16 and bf16 on
     every CPU build of the i7, the Ventuno Q, the IQ-8275 EVK and the Jetson (GCC
-    15.2 there); 227 results. The outcome is the same on all four: the ESKF and the
-    MSCKF fail at every size; tracking flies in f16 one filter per track to 64
+    15.2 there); 227 results. The boundaries are the same on all four, but for two
+    marginal runs: the ESKF and the MSCKF fail at every size; tracking flies in f16 one filter per track to 64
     targets; `riccati` flies at every horizon in both formats, and `condensed` to
     N = 50 (f16) or 20 (bf16). On the Cortex-A78s f16 runs as fast as f32 and bf16
     about 30 times slower; on the i7, 5 and 50 times slower.
