@@ -116,6 +116,14 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Changed
 
+- **The ISR pipeline composes its control stage** (schema 0.67.0 from
+  branes-ai/embodied-ai-schemas#186): the MPC step at horizon 20, 100 Hz, on each
+  placement's fastest or least-energy method, so a placement now needs a run of the
+  IMU, VIO, tracking and control stages. Every CPU placement still keeps the rates.
+  On the GPUs, control misses its 10 ms at p99 on the Mac and the two Adreno boards; on
+  the Jetson it holds. The stacked charts gain a fourth stage color (the sweeps'
+  amber, validated with the other three in both modes). Only detection and mapping
+  are not measured now.
 - **XUE as size sweeps** (#40): U and E on a linear 0 to 100% right axis, X on a
   logarithmic left one. The summary draws a panel per run configuration against the
   size, with the nominal size marked, then the table at the nominal size; the

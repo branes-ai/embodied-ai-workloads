@@ -11,7 +11,9 @@ hover, and the page's raw-data tables hold every value.
 Colors are the dataviz reference palette's first three categorical slots,
 validated as a set in both modes (scripts/validate_palette.js: CVD worst
 adjacent dE 12.6 light; the light-mode contrast warning is relieved by the
-legend, the tooltips and the raw-data tables). The dark steps apply under
+legend, the tooltips and the raw-data tables). A fourth slot (--c4, amber)
+serves the sweeps' fourth memory space and a pipeline's fourth stage; the four
+pass as a set too (CVD worst adjacent dE 11.8 light, 11.1 dark). The dark steps apply under
 Starlight's data-theme="dark".
 """
 
@@ -453,7 +455,7 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
                    unit="µs"):
     """A phase timeline chart.
 
-    phases: [(key, legend name, slot)]: slot 1 to 3 of the palette, fixed per
+    phases: [(key, legend name, slot)]: slot 1 to 4 of the palette, fixed per
     phase so that a phase keeps its color from chart to chart.
     groups: [(group name or None, [row])]; a row is (label, [(phase key,
     microseconds, segment label)], note) where the note, if any, follows the
