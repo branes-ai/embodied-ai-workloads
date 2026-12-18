@@ -98,6 +98,10 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
     every horizon (0.21 to 0.74 ms p99 at N = 200; 1.04 ms on the Jetson), and
     `condensed` only to N = 20 to 100. On the GPUs neither does: `condensed` takes
     1.9 ms or more and `riccati`, about 20 small device calls a stage, 27 ms to 7 s.
+  - Session `2026-12-18-mpc-clocks`: the control stage (horizon 20, both methods)
+    on the Jetson under `jetson_clocks`, 24 runs, so the ISR pipeline's fixed-clock
+    Jetson records compose again. #69 had made control a measured stage, and with no
+    fixed-clock control run, those 4 of the 20 records had dropped out (#70).
 
 ### Fixed
 
