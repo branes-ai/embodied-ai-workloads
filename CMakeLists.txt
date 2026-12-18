@@ -4,6 +4,35 @@ project(embodied_ai_workloads VERSION 0.1.0 LANGUAGES CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
+
+# The half formats (--format f16|bf16) need C++23's std::float16_t and std::bfloat16_t
+# (<stdfloat>: GCC 13 or later; not libc++ yet). Where the compiler has them, the build
+# is C++23 and the workloads offer f16 and bf16; elsewhere it stays C++20 without them.
+if(NOT DEFINED EAW_HALF_FORMATS)
+    include(CheckCXXSourceCompiles)
+    set(CMAKE_CXX_STANDARD 23)
+    check_cxx_source_compiles([=[
+        #include <stdfloat>
+        #include <cmath>
+        #include <limits>
+        int main() {
+            std::float16_t a = 1.5f16; std::bfloat16_t b = 1.5bf16;
+            a = std::sqrt(a * a + a); b = std::sqrt(b * b + b);
+            return int(std::numeric_limits<std::float16_t>::epsilon() > 0) + int(a > 0) + int(b > 0);
+        }]=] EAW_HAS_STDFLOAT)
+    if(EAW_HAS_STDFLOAT)
+        set(_half ON)
+    else()
+        set(_half OFF)
+    endif()
+    set(EAW_HALF_FORMATS ${_half} CACHE BOOL "Offer --format f16|bf16 (needs C++23 <stdfloat>)")
+endif()
+if(EAW_HALF_FORMATS)
+    set(CMAKE_CXX_STANDARD 23)
+else()
+    set(CMAKE_CXX_STANDARD 20)
+endif()
+message(STATUS "embodied-ai-workloads: C++${CMAKE_CXX_STANDARD}, half formats ${EAW_HALF_FORMATS}")
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "Build type" FORCE)
 endif()
@@ -31,6 +60,9 @@ FetchContent_MakeAvailable(mtl5)
 add_library(eaw_runner INTERFACE)
 target_include_directories(eaw_runner INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/runner/include)
 target_link_libraries(eaw_runner INTERFACE MTL5::mtl5)
+if(EAW_HALF_FORMATS)
+    target_compile_definitions(eaw_runner INTERFACE EAW_HALF_FORMATS=1)
+endif()
 foreach(_backend metal cuda hip vulkan)
     if(TARGET mtl5_${_backend})
         target_link_libraries(eaw_runner INTERFACE MTL5::${_backend})

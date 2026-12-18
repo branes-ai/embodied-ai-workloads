@@ -1,0 +1,77 @@
+{
+  "id": "mpc/intel_core_i7_12700k/cpu/host/f16/horizon=10/method=riccati/2026-12-18T15:07:56Z",
+  "model_id": "mpc",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f16",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      40,
+      120
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 180927,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 10,
+      "method": "riccati"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 1,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.05523669122905895,
+    "std_ms": 0.0012773936110567071,
+    "min_ms": 0.054418,
+    "max_ms": 0.192338,
+    "p50_ms": 0.054777,
+    "p90_ms": 0.056067,
+    "p95_ms": 0.056571,
+    "p99_ms": 0.05806273999999999
+  },
+  "precision": {
+    "number_format": "f16",
+    "reference_format": "f64",
+    "max_abs_error": 3.0498808052139257e-05,
+    "max_rel_error": 0.0024518249042417514,
+    "norm": "over 2000 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 103605.33333333333,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.000007687,
+    "busy_s": 9.999286,
+    "utilization": 0.083327319279623,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/mpc/eaw-mpc --horizon 10 --method riccati --format f16 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "97daf779d493fe175b5ba3400e259ab9f7f3c5ec",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T15:07:56Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 180927 updates in 10.000008 s; power: 500 samples of rapl (package-0) over 10.000 s",
+  "power": {
+    "mean_watts": 35.42609705317519,
+    "peak_watts": 52.71363819411585,
+    "idle_watts": 5.916342828202038,
+    "energy_per_inference_mj": 1.6310309807255496,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

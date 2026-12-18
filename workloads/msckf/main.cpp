@@ -87,7 +87,7 @@ namespace {
 
 constexpr const char* usage =
     "eaw-msckf --machine ID [--features L] [--window W] [--eliminate qr|schur]\n"
-    "          [--format f32|f64] [--space host|device|shared]\n"
+    "          [--format f32|f64|f16|bf16] [--space host|device|shared]\n"
     "          [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 constexpr std::size_t NI = 15;            // IMU error-state dimension
@@ -1037,8 +1037,8 @@ snapshot converged(const world& Wd) {
     return f.state(fr);
 }
 
-template <typename T>
-using reference_t = std::conditional_t<std::is_same_v<T, float>, double, long double>;
+// The reference's format: double for f32 and the half formats, long double for f64.
+using eaw::reference_t;
 
 template <typename T>
 const char* reference_format() {
@@ -1123,7 +1123,7 @@ int dispatch_space(eaw::options& o, const eaw::description& d, std::size_t W, st
         throw std::invalid_argument("msckf has no copy space: device space already copies every operand "
                                     "the host side touches");
 #if defined(MTL5_HAS_DEVICE_BACKEND)
-    if constexpr (eaw::rt::template supports<T>) {
+    if constexpr (eaw::device_computes<T>) {
         switch (d.where) {
         case eaw::space::device: return run_msckf<T, eaw::space::device>(o, d, W, L, e, seed);
         case eaw::space::shared: return run_msckf<T, eaw::space::shared>(o, d, W, L, e, seed);
@@ -1167,9 +1167,7 @@ int main(int argc, char** argv) try {
     d.input_shape = {states(uw), 2 * uw * ul};
     d.work_per_update = flops_per_step(uw, ul, e);
 
-    if (d.format == "f64") return dispatch_space<double>(o, d, uw, ul, e, seed);
-    if (d.format == "f32") return dispatch_space<float>(o, d, uw, ul, e, seed);
-    throw std::invalid_argument("--format: f32 or f64, not '" + d.format + "'");
+    return eaw::dispatch_format(d.format, [&]<typename T>() { return dispatch_space<T>(o, d, uw, ul, e, seed); });
 } catch (const std::exception& e) {
     std::cerr << "eaw-msckf: " << e.what() << '\n' << usage;
     return 2;

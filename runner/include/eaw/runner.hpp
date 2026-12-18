@@ -28,8 +28,12 @@
 #include <stdexcept>
 #include <string>
 #include <thread>
+#include <type_traits>
 #include <utility>
 #include <vector>
+#if defined(EAW_HALF_FORMATS)
+#include <stdfloat>
+#endif
 
 #if defined(_WIN32)
 #  define NOMINMAX
@@ -239,6 +243,63 @@ struct precision {
     double max_rel_error = 0.0;
     std::string norm;
 };
+
+/// The number formats a workload computes in (--format): f64 and f32, and the half
+/// formats f16 and bf16 where the build has C++23's std::float16_t and std::bfloat16_t
+/// (EAW_HALF_FORMATS; CMakeLists.txt). The half formats run on the host only: no MTL5
+/// device backend computes in them.
+#if defined(EAW_HALF_FORMATS)
+inline constexpr const char* format_names = "f64, f32, f16 or bf16";
+#else
+inline constexpr const char* format_names = "f64 or f32 (f16 and bf16 need a C++23 compiler with <stdfloat>, "
+                                            "GCC 13 or later)";
+#endif
+
+#if defined(EAW_HALF_FORMATS)
+namespace detail {
+/// y = a y in bf16, kept out of line so it is compiled as a workload's loops are.
+[[gnu::noinline]] inline void bf16_scale(std::bfloat16_t a, std::bfloat16_t* y, int n) {
+    for (int i = 0; i < n; ++i) y[i] = a * y[i];
+}
+}  // namespace detail
+
+/// Whether this build loads bf16 constants correctly. GCC 13 on AArch64 with +fp16 in
+/// -march (13.3 and 13.4; GCC 15 is right) loads a bf16 constant that fits FMOV's
+/// immediate with the f16 encoding: bf16 1.5 arrives as 0.125, the bf16 value of f16
+/// 1.5's bits. A workload's T(1.5) or T(2) is then wrong, and its failure would pass for
+/// the format's own. 1.5 (1 + i/16) has 7 significant bits, so bf16 holds every product
+/// exactly.
+inline bool bf16_arithmetic_ok() {
+    std::bfloat16_t y[16];
+    for (int i = 0; i < 16; ++i) y[i] = std::bfloat16_t(1.0f + 0.0625f * static_cast<float>(i));
+    detail::bf16_scale(std::bfloat16_t(1.5f), y, 16);  // a constant, as in the workloads
+    for (int i = 0; i < 16; ++i)
+        if (static_cast<float>(y[i]) != 1.5f * (1.0f + 0.0625f * static_cast<float>(i))) return false;
+    return true;
+}
+#endif
+
+/// Call run.template operator()<T>() with T the number format named by format.
+template <typename Run>
+int dispatch_format(const std::string& format, Run&& run) {
+    if (format == "f64") return run.template operator()<double>();
+    if (format == "f32") return run.template operator()<float>();
+#if defined(EAW_HALF_FORMATS)
+    if (format == "f16") return run.template operator()<std::float16_t>();
+    if (format == "bf16") {
+        if (!bf16_arithmetic_ok())
+            throw std::runtime_error("--format bf16: this build loads bf16 constants wrongly, as GCC 13 "
+                                     "does on AArch64 with +fp16 in -march; build without +fp16, or with GCC 15");
+        return run.template operator()<std::bfloat16_t>();
+    }
+#endif
+    throw std::invalid_argument("--format: " + std::string(format_names) + ", not '" + format + "'");
+}
+
+/// The format of a workload's precision reference: double for f32 and the half
+/// formats, long double for f64.
+template <typename T>
+using reference_t = std::conditional_t<std::is_same_v<T, double>, long double, double>;
 
 /// The name of long double's format, for a reference computed in it.
 inline const char* long_double_format() {

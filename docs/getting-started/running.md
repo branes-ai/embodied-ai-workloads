@@ -4,7 +4,7 @@ How to build the workloads, run one, measure its energy, and publish a session o
 
 ## Build
 
-The workloads are C++20, built with CMake 3.22 or newer. MTL5 comes in through `FetchContent` at the commit `CMakeLists.txt` pins (`EAW_MTL5_COMMIT`), so every result names the MTL5 it measured.
+The workloads are C++20, built with CMake 3.22 or newer. Where the compiler has C++23's `<stdfloat>` (GCC 13 or later; not Apple clang or Clang's libc++ yet), the build is C++23 and the workloads also compute in `f16` and `bf16` ([Number formats](#number-formats)); the configure step prints which (`EAW_HALF_FORMATS`). MTL5 comes in through `FetchContent` at the commit `CMakeLists.txt` pins (`EAW_MTL5_COMMIT`), so every result names the MTL5 it measured.
 
 ```bash
 cmake --preset gcc            # or clang; Release, in build/gcc
@@ -40,7 +40,7 @@ build/gcc/workloads/gemm/eaw-gemm --machine intel_core_i7_12700k --n 256 --forma
 | Option | Meaning |
 |---|---|
 | `--machine ID` | the hardware id: the embodied-ai-schemas catalog id where the machine has one, such as `intel_core_i7_12700k` or `nvidia_jetson_orin_nano_8gb` |
-| `--format` | the number format: `f32` or `f64` for now |
+| `--format` | the number format: `f64`, `f32`, and `f16` or `bf16` where the build has them ([Number formats](#number-formats)) |
 | `--space` | `host`, `device`, `shared` or `copy` (see below) |
 | `--warmup W` | untimed updates first (100) |
 | `--updates U` | timed updates (1000) |
@@ -88,6 +88,30 @@ The memory spaces are those of MTL5's `mtl5_bench`. Each one says what the time 
 | `device` | device memory | the device operation only |
 | `shared` | shared (managed) memory | the device operation, with any page migration |
 | `copy` | host memory | copy to the device, the operation, and copy back |
+
+### Number formats
+
+`--format` takes `f64` and `f32` everywhere, and `f16` (IEEE binary16) and `bf16` (bfloat16) in a build with C++23's `std::float16_t` and `std::bfloat16_t`: GCC 13 or later, which the i7, the Ventuno Q and the IQ-8275 EVK have, and the Mac's Apple clang does not. The Jetson's own GCC 11 lacks them; its half builds use `g++-13` from the ubuntu-toolchain-r PPA (`-DCMAKE_CXX_COMPILER=g++-13`, in build directories of their own). The half formats run in the `host` space only: no MTL5 device backend computes in them, so a device run says so and stops. On the `blas` build a half run calls no BLAS (the BLAS has no half routines for MTL5 to dispatch to), so it is MTL5's generic code under that build's label; the sessions run half formats on the generic and SIMD builds. Their reference is double, as for `f32`. A half run has no peak in the XUE analysis, so no E: whether the build's half arithmetic runs on native half-precision pipes (the Cortex-A78 has them) or through f32 (the i7) has not been established.
+
+**GCC 13 on AArch64 gets bf16 constants wrong with `+fp16`.** With FP16 in `-march` (the SIMD builds' `-march=armv8.2-a+fp16…`, or `-march=native` on a Cortex-A78), GCC 13.3 and 13.4 load a bf16 constant that fits FMOV's immediate with the f16 encoding: `bf16(1.5)` arrives as 0.125, the bf16 value of f16 1.5's bits. Every `T(1.5)` or `T(2)` in a workload is then wrong, and the run fails by orders of magnitude where the generic build flies. GCC 15 is right, and f16 is unaffected. A bf16 run checks for this first and stops with the reason (`eaw::bf16_arithmetic_ok`), so on the Arm boards bf16 is measured on the generic builds only.
+
+**What flies in 16 bits.** A run that fails its check writes no result, so the results pages show only the runs that fly. Measured on the i7, the Ventuno Q, the IQ-8275 EVK and the Jetson (session 2026-12-18-half, every CPU build), with the same boundaries on all four but two marginal runs: tracking in `f16` (`loop`) flew at 1024 targets on the i7's generic build, and in `bf16` (`stacked`) at 4 targets on the Jetson's SIMD builds. The errors are from the i7's generic build:
+
+| Workload | `f16` | `bf16` |
+|---|---|---|
+| `eaw-eskf` | fails at every size from 1 landmark: S is not positive definite | fails likewise |
+| `eaw-msckf` | fails at every size from a window of 2 and 10 features: S (`qr`) or a feature's HᵀH (`schur`) is not positive definite | fails likewise |
+| `eaw-mtt` | `--batch loop` flies at 1 to 64 targets (within 0.2% to 5%), and fails from 128, where the targets are up to about 800 m out and f16's spacing there is 0.5 m; `stacked` flies at 4 and fails from 8 targets: its gate forms products of absolute coordinates (z zᵀ), and a coordinate past 256 m squares past f16's largest value, 65504 | flies at 1 or 2 targets, within 6.5%; fails from 4 (the stacked form at 4 is marginal: it lost one track late in some runs) |
+| `eaw-mpc` | `riccati` flies at every horizon to 200, within 0.4%; `condensed` to N = 50 (2.6%), and fails from 100: the Hessian is not positive definite | `riccati` flies at every horizon, within 3%; `condensed` to N = 20 (9%), and fails from 50 |
+
+The covariance filters fail in 16 bits because a covariance spans many orders of magnitude and each update subtracts nearly equal numbers (P − KHP, and S = HPHᵀ + R from it), which leaves P or S indefinite after a few steps; a 6-state filter per track holds in `f16`. The stacked tracker fails in `f16` for range, not precision: its gate expands (z − h)ᵀA(z − h) into terms in z zᵀ to make it one product over all tracks, and the scenario's coordinates grow with the number of targets (about 310 m at 8), past what squares within f16's range; the loop form subtracts first. The MPC step has no covariance: `riccati` works on well-scaled 12 × 12 and 4 × 4 matrices and holds; the condensed Hessian's conditioning grows with the horizon, as it does in `f32` (0.1% to 0.5% at N = 200).
+
+**Integer formats and NPUs.** The workloads have no integer format, and the NPUs on these machines (the Apple Neural Engine through Core ML, the Hexagon through QNN) cannot run them:
+- The NPU runtimes execute neural-network graphs (convolutions, products, activations), in FP16 (the bench's detector runs on the Hexagon in FP16) or in int8 with a quantization scale fixed per tensor ahead of time. Their operator sets have no Cholesky, triangular solve or QR, which the filters and the Riccati recursion need every step, in either format.
+- In int8, a fixed scale gives about two significant digits over one range, against the orders of magnitude a covariance spans; the covariance filters already fail in `f16` and `bf16`, with 11 and 8 significant bits and a floating exponent.
+- What an int8 NPU could run is a control law with its gains computed offline (an LQR, or an explicit MPC): a 4 × 12 product per step, 48 multiply-adds. One NPU invocation costs 213 µs on the Neural Engine and 330 to 350 µs on the Hexagon ([micro-benchmarks](../micro-benchmarks/README.md), `dispatch-latency`), so that product is faster on the CPU. It is also another controller: the MPC step here linearizes along the trajectory and solves for its gains every step.
+
+So the state-estimation and control stages are placed on the CPU or the GPU, and an NPU serves the perception stages (detection) that are made of network graphs.
 
 ## Measure energy and save the result
 

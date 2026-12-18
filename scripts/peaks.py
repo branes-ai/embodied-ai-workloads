@@ -117,10 +117,20 @@ PEAKS = {
 POWER_MODES = {"nvidia_jetson_orin_nano_8gb": "25W"}
 
 
+# The half formats run on the host only, and how a build executes their arithmetic
+# (native FP16 pipes, as the Cortex-A78 has, or conversion through f32, as on the i7)
+# has not been established, so they have no peak: E is not shown for them.
+HALF_FORMATS = ("f16", "bf16")
+HALF_NO_PEAK = ("no peak: whether the build's f16/bf16 arithmetic runs on native half-precision "
+                "pipes or through f32 is not established")
+
+
 def peak(hardware_id, server, fmt, power_mode=None):
     """(GFLOP/s or None, derivation) of a server, or (None, None) if the machine or
     server is not in the table, or the run's power mode is not the table's."""
     mode = POWER_MODES.get(hardware_id)
     if mode is not None and power_mode != mode:
         return None, None
+    if fmt in HALF_FORMATS and server in PEAKS.get(hardware_id, {}):
+        return None, HALF_NO_PEAK
     return PEAKS.get(hardware_id, {}).get(server, {}).get(fmt, (None, None))

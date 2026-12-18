@@ -1283,7 +1283,7 @@ sidebar:
 
 PIPELINE_METHOD = """## How the view is composed
 
-- **The stages run stand-alone.** Each measured stage comes from its own workload's results at the stage's size: the newest run of each configuration (backend, CPU build, memory space, number format). A run of the whole pipeline at once, with the stages contending for memory bandwidth, caches and clocks, is not measured yet ([#47]({repo}/issues/47)).
+- **The stages run stand-alone.** Each measured stage comes from its own workload's results at the stage's size: the newest run of each configuration (backend, CPU build, memory space, number format), in f64 or f32. The half formats are left out: the estimators fail in them, and whether control may run in f16 while the rest runs in f32 is a design choice not yet made. A run of the whole pipeline at once, with the stages contending for memory bandwidth, caches and clocks, is not measured yet ([#47]({repo}/issues/47)).
 - **Placements.** `CPU`: each stage on its best CPU run. `device`: each stage on its best device run (a GPU backend; the host glue of a hybrid run is in its time). `best per stage`: each stage where it does best, shown only where it differs from both. The latency pages pick each stage's run of least median latency, the energy page its run of least energy, so the two can pick different runs.
 - **The deadline** of a stage is its period, 1 / rate. A stage meets it when its p99 latency is within it.
 - **Compute time per second** is each stage's mean latency times its rate: the time its executor is busy each second. Stages on one executor add up, so a total above 1000 ms per second cannot keep up on it.
@@ -1310,9 +1310,11 @@ def _measured(pipe):
 
 
 def _stage_runs(stage, results):
-    """The newest run of each configuration at the stage's parameters that it admits."""
+    """The newest run of each configuration at the stage's parameters that it admits, in
+    f64 or f32: a pipeline that mixes in the half formats is not composed."""
     want, ok = stage["params"], stage.get("admissible") or (lambda r: True)
     rows = [(rel, r) for rel, r in results if r["model_id"] == stage["workload"]
+            and r["variant"] not in peaks.HALF_FORMATS
             and all((r["conditions"].get("parameters") or {}).get(k) == v for k, v in want.items())
             and ok(r)]
     return _selected({"": rows})

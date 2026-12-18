@@ -70,6 +70,20 @@ jobs:
                    --format $fmt --method $m
             done
           done
+          # The half formats, where the compiler has <stdfloat> (GCC 13; not Clang's libc++
+          # or libstdc++ under Clang 18 here): the runs that fly in them (docs: running.md).
+          if [ "${{ matrix.compiler }}" = gcc ]; then
+            for fmt in f16 bf16; do
+              for m in condensed riccati; do
+                python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+                  --results "$RUNNER_TEMP/results" \
+                  -- build/gcc/workloads/mpc/eaw-mpc --horizon 10 --updates 50 --format $fmt --method $m
+              done
+            done
+            python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+              --results "$RUNNER_TEMP/results" \
+              -- build/gcc/workloads/mtt/eaw-mtt --targets 16 --updates 50 --format f16 --batch loop
+          fi
           python scripts/results_page.py --results "$RUNNER_TEMP/results" --pages-dir "$RUNNER_TEMP/pages"
           cat "$RUNNER_TEMP/pages/README.md"
 

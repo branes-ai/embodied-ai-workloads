@@ -24,7 +24,7 @@
 namespace {
 
 constexpr const char* usage =
-    "eaw-gemm --machine ID --n N [--format f32|f64] [--space host|device|shared|copy]\n"
+    "eaw-gemm --machine ID --n N [--format f32|f64|f16|bf16] [--space host|device|shared|copy]\n"
     "         [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 template <typename T>
@@ -100,7 +100,7 @@ int dispatch_space(eaw::options& o, const eaw::description& d, std::size_t n, st
     if (d.where == eaw::space::host) return run_gemm<T, eaw::space::host>(o, d, n, seed);
 #if defined(MTL5_HAS_DEVICE_BACKEND)
     // Only the types the runtime computes in (no f64 on Metal or Vulkan).
-    if constexpr (eaw::rt::template supports<T>) {
+    if constexpr (eaw::device_computes<T>) {
         switch (d.where) {
         case eaw::space::device: return run_gemm<T, eaw::space::device>(o, d, n, seed);
         case eaw::space::shared: return run_gemm<T, eaw::space::shared>(o, d, n, seed);
@@ -138,9 +138,7 @@ int main(int argc, char** argv) try {
     d.input_shape = {un, un};
     d.work_per_update = 2.0 * static_cast<double>(un) * static_cast<double>(un) * static_cast<double>(un);
 
-    if (d.format == "f64") return dispatch_space<double>(o, d, un, seed);
-    if (d.format == "f32") return dispatch_space<float>(o, d, un, seed);
-    throw std::invalid_argument("--format: f32 or f64, not '" + d.format + "'");
+    return eaw::dispatch_format(d.format, [&]<typename T>() { return dispatch_space<T>(o, d, un, seed); });
 } catch (const std::exception& e) {
     std::cerr << "eaw-gemm: " << e.what() << '\n' << usage;
     return 2;

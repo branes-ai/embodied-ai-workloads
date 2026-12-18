@@ -860,6 +860,16 @@ def test_the_index_carries_the_xue_columns(tmp_path):
     assert "gflops" in results_page.render_index_csv([row]).splitlines()[0]
 
 
+@pytest.mark.parametrize("fmt", ["f16", "bf16"])
+def test_a_half_format_run_has_no_peak_and_the_table_says_why(fmt):
+    # The i7's f32 peak would give a half run an E against the wrong pipes.
+    assert peaks.peak("intel_core_i7_12700k", "cpu", fmt) == (None, peaks.HALF_NO_PEAK)
+    v = results_page.xue(_xue_result(fmt=fmt))
+    assert v["e"] is None and v["peak"] is None and v["x"] > 0 and v["u"] is not None
+    assert peaks.peak("some_new_board", "cpu", fmt) == (None, None)     # not in the table
+    assert peaks.peak("intel_core_i7_12700k", "cpu", "f32")[0] > 0     # the others keep theirs
+
+
 def test_every_peak_has_a_derivation():
     for hw, servers in peaks.PEAKS.items():
         for server, fmts in servers.items():
@@ -1282,6 +1292,17 @@ def test_the_vio_stage_never_flies_schur_in_f32(tmp_path):
     _, pages = _isr_pages(tmp_path)
     assert "| CPU | VIO | cpu openblas ×6 · host, f64, schur | 2.5 |" in pages["latency.md"]
     assert "f32, schur" not in pages["latency.md"]
+
+
+@pytest.mark.parametrize("fmt", ["f16", "bf16"])
+def test_the_pipeline_composes_no_half_format_run(tmp_path, fmt):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    _write(tmp_path, jet, "s1", _imu(0.3))
+    _write(tmp_path, jet, "s1", _vio(3.0))
+    _write(tmp_path, jet, "s1", _imu(0.1, fmt=fmt, units=1))   # faster, but in a half format
+    _, pages = _isr_pages(tmp_path)
+    assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.3 |" in pages["latency.md"]
+    assert ", %s" % fmt not in pages["latency.md"]
 
 
 def test_the_isr_power_is_each_stages_least_energy_times_its_rate(tmp_path):

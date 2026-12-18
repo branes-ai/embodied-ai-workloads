@@ -91,7 +91,7 @@
 namespace {
 
 constexpr const char* usage =
-    "eaw-mtt --machine ID [--targets N] [--batch loop|stacked] [--format f32|f64]\n"
+    "eaw-mtt --machine ID [--targets N] [--batch loop|stacked] [--format f32|f64|f16|bf16]\n"
     "        [--space host|device|shared] [--warmup W] [--updates U | --duration S] [--rate HZ]\n"
     "        [--seed K] [--out FILE]\n";
 
@@ -663,9 +663,8 @@ private:
     bool pulled_ = false;   // stacked: the host mirror of the covariance stack is current
 };
 
-// The reference's format: double for f32, long double for f64.
-template <typename T>
-using reference_t = std::conditional_t<std::is_same_v<T, float>, double, long double>;
+// The reference's format: double for f32 and the half formats, long double for f64.
+using eaw::reference_t;
 
 template <typename T>
 const char* reference_format() {
@@ -761,7 +760,7 @@ int dispatch_space(eaw::options& o, const eaw::description& d, std::size_t n, ba
         throw std::invalid_argument("mtt has no copy space: device space already copies every operand "
                                     "the host side touches");
 #if defined(MTL5_HAS_DEVICE_BACKEND)
-    if constexpr (eaw::rt::template supports<T>) {
+    if constexpr (eaw::device_computes<T>) {
         switch (d.where) {
         case eaw::space::device: return run_mtt<T, eaw::space::device>(o, d, n, b, seed);
         case eaw::space::shared: return run_mtt<T, eaw::space::shared>(o, d, n, b, seed);
@@ -802,9 +801,7 @@ int main(int argc, char** argv) try {
     d.parameters = {{"targets", n}, {"batch", how}};
     d.input_shape = {NX * un, detections(un)};
 
-    if (d.format == "f64") return dispatch_space<double>(o, d, un, b, seed);
-    if (d.format == "f32") return dispatch_space<float>(o, d, un, b, seed);
-    throw std::invalid_argument("--format: f32 or f64, not '" + d.format + "'");
+    return eaw::dispatch_format(d.format, [&]<typename T>() { return dispatch_space<T>(o, d, un, b, seed); });
 } catch (const std::exception& e) {
     std::cerr << "eaw-mtt: " << e.what() << '\n' << usage;
     return 2;
