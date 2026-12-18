@@ -1294,6 +1294,17 @@ def test_the_vio_stage_never_flies_schur_in_f32(tmp_path):
     assert "f32, schur" not in pages["latency.md"]
 
 
+@pytest.mark.parametrize("fmt", ["f16", "bf16"])
+def test_the_pipeline_composes_no_half_format_run(tmp_path, fmt):
+    jet = "nvidia_jetson_orin_nano_8gb"
+    _write(tmp_path, jet, "s1", _imu(0.3))
+    _write(tmp_path, jet, "s1", _vio(3.0))
+    _write(tmp_path, jet, "s1", _imu(0.1, fmt=fmt, units=1))   # faster, but in a half format
+    _, pages = _isr_pages(tmp_path)
+    assert "| CPU | IMU | cpu openblas ×6 · host, f32 | 0.3 |" in pages["latency.md"]
+    assert ", %s" % fmt not in pages["latency.md"]
+
+
 def test_the_isr_power_is_each_stages_least_energy_times_its_rate(tmp_path):
     jet, evk = "nvidia_jetson_orin_nano_8gb", "qualcomm_iq8275_evk"
     _write(tmp_path, jet, "s1", _imu(0.3, mj=0.5))                         # 0.5 mJ x 200 Hz = 0.1 W
