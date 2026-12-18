@@ -46,7 +46,8 @@
 // f64), from the same start: the largest difference of the applied inputs
 // relative to the reference's largest input, and the largest position
 // difference. It runs reference_steps(), one period (2000 steps) while the
-// reference's work stays under 2 GFLOP, fewer above it, never under 5. The other
+// reference's work stays under 2 GFLOP, fewer above it, never under 5, and at
+// most replay_cap(), about a minute of the timed run's steps. The other
 // method also flies the first of those steps (as many as its own work allows), on
 // the host in double, and a run fails if its
 // inputs differ from the reference's by more than 1e-8 of the largest: that
@@ -138,6 +139,16 @@ constexpr std::size_t reference_steps(double work) {
 }
 static_assert(reference_steps(1e5) == PERIOD && reference_steps(1e9) == 5 &&
               reference_steps(2e6) == 1000);
+
+// The measured replay's own cap, from the timed run's mean step: about a minute,
+// never under 5 steps. A device riccati step is dispatch-bound (150 ms at N = 50 on
+// a Jetson Orin Nano), so a 2000-step replay would take longer than the run.
+constexpr std::size_t replay_cap(double step_ms) {
+    const double f = 60e3 / step_ms;
+    if (!(f < static_cast<double>(PERIOD))) return PERIOD;
+    return f < 5 ? 5 : static_cast<std::size_t>(f);
+}
+static_assert(replay_cap(0.01) == PERIOD && replay_cap(150.0) == 400 && replay_cap(1e5) == 5);
 
 // ----------------------------------------------------------------------------
 // The world, in double: the stage models along the reference, the disturbances,
@@ -679,10 +690,11 @@ closed_loop fly(const world& Wd, method m, std::size_t N, std::size_t steps) {
 }
 
 template <typename T, eaw::space S>
-eaw::precision error_of(const world& Wd, method m, std::size_t N, const std::string& format) {
+eaw::precision error_of(const world& Wd, method m, std::size_t N, const std::string& format,
+                        double step_ms) {
     using R = reference_t<T>;
     const method other = m == method::condensed ? method::riccati : method::condensed;
-    const std::size_t steps = reference_steps(flops_per_step(N, m));
+    const std::size_t steps = std::min(reference_steps(flops_per_step(N, m)), replay_cap(step_ms));
     const closed_loop run = fly<T, S>(Wd, m, N, steps);
     double sq = 0;
     for (const auto& x : run.x) {
@@ -731,7 +743,9 @@ int run_mpc(eaw::options& o, eaw::description d, std::size_t N, method m, std::u
             ++k;
         });
     }();
-    const auto p = error_of<T, S>(Wd, m, N, d.format);
+    double sum = 0;
+    for (double v : t.ms) sum += v;
+    const auto p = error_of<T, S>(Wd, m, N, d.format, sum / static_cast<double>(t.ms.size()));
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
 }
