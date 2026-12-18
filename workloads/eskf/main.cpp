@@ -612,7 +612,7 @@ int dispatch_space(eaw::options& o, const eaw::description& d, std::size_t k, st
         throw std::invalid_argument("eskf has no copy space: device space already copies every operand "
                                     "the host side touches");
 #if defined(MTL5_HAS_DEVICE_BACKEND)
-    if constexpr (eaw::rt::template supports<T>) {
+    if constexpr (eaw::device_computes<T>) {
         switch (d.where) {
         case eaw::space::device: return run_eskf<T, eaw::space::device>(o, d, k, seed);
         case eaw::space::shared: return run_eskf<T, eaw::space::shared>(o, d, k, seed);

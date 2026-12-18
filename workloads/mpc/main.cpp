@@ -826,7 +826,7 @@ int dispatch_space(eaw::options& o, const eaw::description& d, std::size_t N, me
         throw std::invalid_argument("mpc has no copy space: device space already copies every operand "
                                     "the host side touches");
 #if defined(MTL5_HAS_DEVICE_BACKEND)
-    if constexpr (eaw::rt::template supports<T>) {
+    if constexpr (eaw::device_computes<T>) {
         switch (d.where) {
         case eaw::space::device: return run_mpc<T, eaw::space::device>(o, d, N, m, seed);
         case eaw::space::shared: return run_mpc<T, eaw::space::shared>(o, d, N, m, seed);

@@ -9,6 +9,7 @@
 
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include <mtl/mtl.hpp>
@@ -45,6 +46,13 @@ inline constexpr bool has_device = true;
 using rt = mtl::runtime::preferred;
 using dev_space = mtl::memory_space::device<rt>;
 using shr_space = mtl::memory_space::shared<rt>;
+/// Whether the device backend computes in T. Only f32 and f64 reach a device: CUDA's and
+/// HIP's runtimes admit any arithmetic type, and libstdc++ counts std::float16_t and
+/// std::bfloat16_t as arithmetic, but the workloads' device paths are for the BLAS
+/// formats, so the half formats stay on the host.
+template <typename T>
+inline constexpr bool device_computes =
+    (std::is_same_v<T, float> || std::is_same_v<T, double>) && rt::template supports<T>;
 #else
 inline constexpr bool has_device = false;
 #endif
