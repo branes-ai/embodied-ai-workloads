@@ -102,6 +102,25 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
     on the Jetson under `jetson_clocks`, 24 runs, so the ISR pipeline's fixed-clock
     Jetson records compose again. #69 had made control a measured stage, and with no
     fixed-clock control run, those 4 of the 20 records had dropped out (#70).
+- **Half formats** (#71): every workload takes `--format f16|bf16` where the compiler
+  has C++23's `std::float16_t` and `std::bfloat16_t` (GCC 13 or later; the build is
+  then C++23), on the host only. A half run's reference is double, and it gets no
+  XUE peak. The run guide says what flies in 16 bits, and why the state-estimation
+  and control stages get no integer format and no NPU placement (plan decisions 9
+  and 10).
+  - Session `2026-12-18-half`: the MPC step at every horizon, tracking at 4 to 1024
+    targets, and the ESKF and the MSCKF at their nominal sizes, in f16 and bf16 on
+    every CPU build of the i7, the Ventuno Q, the IQ-8275 EVK and the Jetson (GCC
+    15.2 there); 227 results. The outcome is the same on all four: the ESKF and the
+    MSCKF fail at every size; tracking flies in f16 one filter per track to 64
+    targets; `riccati` flies at every horizon in both formats, and `condensed` to
+    N = 50 (f16) or 20 (bf16). On the Cortex-A78s f16 runs as fast as f32 and bf16
+    about 30 times slower; on the i7, 5 and 50 times slower.
+  - A bf16 run first checks that its build loads a bf16 constant right, and stops
+    with the reason if not: GCC 13 on AArch64 with `+fp16` in `-march` loads bf16 1.5
+    as 0.125, which failed every bf16 SIMD run on the Arm boards by orders of
+    magnitude.
+  - The ISR pipeline composes f64 and f32 runs only.
 
 ### Fixed
 
