@@ -9,8 +9,10 @@
 // The model is a quadrotor's 12 states (position, velocity, roll, pitch and yaw,
 // body rates) and 4 inputs (the collective thrust and three torques), linearized
 // about a reference along the figure-eight of eaw-eskf: at each 10 ms stage the
-// thrust and attitude that fly it (by differential flatness) give the stage's
-// A_k (12 x 12) and B_k (12 x 4), discretized exactly (A is nilpotent). The
+// thrust, attitude and body rates that fly it (by differential flatness) give the
+// stage's A_k (12 x 12) and B_k (12 x 4): the translational dynamics, the ZYX
+// Euler-rate kinematics and the rigid body's gyroscopic term, linearized there,
+// and discretized by the series of exp(A dt) to convergence. The
 // controller steers the deviation from the reference, x, over a horizon of N
 // stages, with no constraints:
 //
@@ -43,7 +45,8 @@
 //
 // The precision is the closed loop in this format and space against the same
 // closed loop on the host in a wider format (double for f32, long double for
-// f64), from the same start: the largest difference of the applied inputs
+// f64; on Apple silicon and MSVC long double is double, and the result's
+// reference format says f64), from the same start: the largest difference of the applied inputs
 // relative to the reference's largest input, and the largest position
 // difference. It runs reference_steps(), one period (2000 steps) while the
 // reference's work stays under 2 GFLOP, fewer above it, never under 5, and at
@@ -175,31 +178,103 @@ struct world {
     mx Qf{};               // the terminal cost
 };
 
-// The continuous model at thrust T and attitude (phi, theta, psi), discretized
-// over DT: A^4 = 0, so the series stops at A^3.
-void stage_model(double T, double phi, double theta, double psi, mx& Ad, bx& Bd) {
+// The reference at one instant: the thrust and the ZYX Euler attitude that fly
+// the figure-eight there, by differential flatness (the body z axis along
+// f = a + g e3, and the yaw).
+struct flat {
+    double thrust, phi, theta, psi;
+};
+
+flat flat_at(double t, double w) {
+    const double a[3] = {-8 * w * w * std::sin(w * t), -16 * w * w * std::sin(2 * w * t),
+                         -0.5 * w * w * std::sin(w * t)};
+    const double yaw = 0.8 * std::sin(w * t);
+    const double f[3] = {a[0], a[1], a[2] + GRAVITY};
+    const double fn = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
+    const double zb[3] = {f[0] / fn, f[1] / fn, f[2] / fn};
+    const double xc[3] = {std::cos(yaw), std::sin(yaw), 0.0};
+    double yb[3] = {zb[1] * xc[2] - zb[2] * xc[1], zb[2] * xc[0] - zb[0] * xc[2], zb[0] * xc[1] - zb[1] * xc[0]};
+    const double yn = std::sqrt(yb[0] * yb[0] + yb[1] * yb[1] + yb[2] * yb[2]);
+    for (double& c : yb) c /= yn;
+    const double xb[3] = {yb[1] * zb[2] - yb[2] * zb[1], yb[2] * zb[0] - yb[0] * zb[2], yb[0] * zb[1] - yb[1] * zb[0]};
+    // R = [xb yb zb].
+    return {MASS * fn, std::atan2(yb[2], zb[2]), -std::asin(xb[2]), std::atan2(xb[1], xb[0])};
+}
+
+// The continuous model linearized at thrust T, attitude (phi, theta, psi) and body
+// rates om, discretized over DT by the series of exp(A DT) and its integral:
+//   p' = v
+//   v' = (T / m) R(phi, theta, psi) e3 - g e3
+//   (phi, theta, psi)' = E(phi, theta) om        (ZYX Euler-rate kinematics)
+//   om' = I^-1 (tau - om x I om)
+// The deviation inputs are the thrust and the torques; the reference torque
+// keeps the reference rates.
+void stage_model(double T, double phi, double theta, double psi, const std::array<double, 3>& om,
+                 mx& Ad, bx& Bd) {
     const double cf = std::cos(phi), sf = std::sin(phi), ct = std::cos(theta), st = std::sin(theta),
-                 cp = std::cos(psi), sp = std::sin(psi);
+                 cp = std::cos(psi), sp = std::sin(psi), tt = st / ct;
     // The body z axis R e3, and its derivatives by phi, theta and psi.
     const double z[3] = {cp * st * cf + sp * sf, sp * st * cf - cp * sf, ct * cf};
     const double dz[3][3] = {{-cp * st * sf + sp * cf, -sp * st * sf - cp * cf, -ct * sf},
                              {cp * ct * cf, sp * ct * cf, -st * cf},
                              {-sp * st * cf + cp * sf, cp * st * cf + sp * sf, 0.0}};
+    // E(phi, theta), and the derivatives of E om by phi and theta.
+    const double q = om[1], r = om[2];
+    const double E[3][3] = {{1, sf * tt, cf * tt}, {0, cf, -sf}, {0, sf / ct, cf / ct}};
+    const double dE_phi[3] = {(q * cf - r * sf) * tt, -q * sf - r * cf, (q * cf - r * sf) / ct};
+    const double dE_theta[3] = {(q * sf + r * cf) / (ct * ct), 0.0, (q * sf + r * cf) * st / (ct * ct)};
+    const double Iw[3] = {INERTIA[0] * om[0], INERTIA[1] * om[1], INERTIA[2] * om[2]};
     mx A{};
     double Bc[NX][NU] = {};
     for (std::size_t i = 0; i < 3; ++i) {
         A[i * NX + 3 + i] = 1.0;                                    // p' = v
         for (std::size_t j = 0; j < 3; ++j) A[(3 + i) * NX + 6 + j] = T / MASS * dz[j][i];   // v' by attitude
-        A[(6 + i) * NX + 9 + i] = 1.0;                              // attitude' = rates
+        A[(6 + i) * NX + 6] = dE_phi[i];                            // attitude' by attitude
+        A[(6 + i) * NX + 7] = dE_theta[i];
+        for (std::size_t j = 0; j < 3; ++j) A[(6 + i) * NX + 9 + j] = E[i][j];   // attitude' by rates
         Bc[3 + i][0] = z[i] / MASS;                                 // v' by thrust
-        Bc[9 + i][1 + i] = 1.0 / INERTIA[i];                        // rates' = torque / I
+        Bc[9 + i][1 + i] = 1.0 / INERTIA[i];                        // rates' by torque
     }
-    const mx A2 = mat_mult(A, A), A3 = mat_mult(A2, A);
-    mx G{};   // dt I + A dt^2/2 + A^2 dt^3/6 + A^3 dt^4/24
-    for (std::size_t i = 0; i < NX * NX; ++i) {
-        const double I = (i % (NX + 1) == 0) ? 1.0 : 0.0;
-        Ad[i] = I + A[i] * DT + A2[i] * DT * DT / 2 + A3[i] * DT * DT * DT / 6;
-        G[i] = I * DT + A[i] * DT * DT / 2 + A2[i] * DT * DT * DT / 6 + A3[i] * DT * DT * DT * DT / 24;
+    // om' by om: -I^-1 ([om]x I - [I om]x), from d(om x I om) = om x I dom - I om x dom.
+    for (std::size_t i = 0; i < 3; ++i)
+        for (std::size_t j = 0; j < 3; ++j) {
+            const std::size_t i1 = (i + 1) % 3, i2 = (i + 2) % 3;
+            // (om x (I dom))_i = om_i1 (I dom)_i2 - om_i2 (I dom)_i1, and the same for I om x dom.
+            double d = 0;
+            if (j == i2) d += om[i1] * INERTIA[i2] - Iw[i1];
+            if (j == i1) d -= om[i2] * INERTIA[i1] - Iw[i2];
+            A[(9 + i) * NX + 9 + j] = -d / INERTIA[i];
+        }
+    // Ad = sum (A DT)^k / k!, G = sum A^k DT^(k+1) / (k+1)!, to convergence.
+    mx term{}, Ak{};
+    for (std::size_t i = 0; i < NX; ++i) Ak[i * NX + i] = 1.0;
+    mx G{};
+    Ad = Ak;
+    double scale = 1.0;   // DT^k / k!
+    for (int k = 1; k <= 30; ++k) {
+        Ak = mat_mult(Ak, A);
+        scale *= DT / k;
+        double big = 0;
+        for (std::size_t i = 0; i < NX * NX; ++i) {
+            term[i] = Ak[i] * scale;
+            Ad[i] += term[i];
+            big = std::max(big, std::fabs(term[i]));
+        }
+        if (big < 1e-20) break;
+    }
+    Ak = {};
+    for (std::size_t i = 0; i < NX; ++i) Ak[i * NX + i] = 1.0;
+    scale = DT;   // DT^(k+1) / (k+1)!
+    for (std::size_t i = 0; i < NX * NX; ++i) G[i] = Ak[i] * scale;
+    for (int k = 1; k <= 30; ++k) {
+        Ak = mat_mult(Ak, A);
+        scale *= DT / (k + 1);
+        double big = 0;
+        for (std::size_t i = 0; i < NX * NX; ++i) {
+            G[i] += Ak[i] * scale;
+            big = std::max(big, std::fabs(Ak[i] * scale));
+        }
+        if (big < 1e-22) break;
     }
     for (std::size_t i = 0; i < NX; ++i)
         for (std::size_t j = 0; j < NU; ++j) {
@@ -214,7 +289,7 @@ void stage_model(double T, double phi, double theta, double psi, mx& Ad, bx& Bd)
 mx terminal_cost() {
     mx A;
     bx B;
-    stage_model(MASS * GRAVITY, 0, 0, 0, A, B);
+    stage_model(MASS * GRAVITY, 0, 0, 0, {0.0, 0.0, 0.0}, A, B);
     mx P{};
     for (std::size_t i = 0; i < NX; ++i) P[i * NX + i] = q_of(i);
     for (int it = 0; it < 200000; ++it) {
@@ -280,24 +355,18 @@ world make_world(std::uint64_t seed) {
         const double t = static_cast<double>(k) * DT;
         const double p[3] = {8 * std::sin(w * t), 4 * std::sin(2 * w * t), 1.5 + 0.5 * std::sin(w * t)};
         const double v[3] = {8 * w * std::cos(w * t), 8 * w * std::cos(2 * w * t), 0.5 * w * std::cos(w * t)};
-        const double a[3] = {-8 * w * w * std::sin(w * t), -16 * w * w * std::sin(2 * w * t),
-                             -0.5 * w * w * std::sin(w * t)};
-        const double yaw = 0.8 * std::sin(w * t);
-        // Differential flatness: the thrust along f = a + g e3, the body z axis
-        // along f, and the yaw.
-        const double f[3] = {a[0], a[1], a[2] + GRAVITY};
-        const double fn = std::sqrt(f[0] * f[0] + f[1] * f[1] + f[2] * f[2]);
-        const double zb[3] = {f[0] / fn, f[1] / fn, f[2] / fn};
-        const double xc[3] = {std::cos(yaw), std::sin(yaw), 0.0};
-        double yb[3] = {zb[1] * xc[2] - zb[2] * xc[1], zb[2] * xc[0] - zb[0] * xc[2], zb[0] * xc[1] - zb[1] * xc[0]};
-        const double yn = std::sqrt(yb[0] * yb[0] + yb[1] * yb[1] + yb[2] * yb[2]);
-        for (double& c : yb) c /= yn;
-        const double xb[3] = {yb[1] * zb[2] - yb[2] * zb[1], yb[2] * zb[0] - yb[0] * zb[2], yb[0] * zb[1] - yb[1] * zb[0]};
-        // R = [xb yb zb]; ZYX Euler angles.
-        const double phi = std::atan2(yb[2], zb[2]), theta = -std::asin(xb[2]), psi = std::atan2(xb[1], xb[0]);
+        const flat f = flat_at(t, w);
+        // The reference body rates, from the Euler rates by central differences.
+        const double h = 1e-4;
+        const flat fa = flat_at(t - h, w), fb = flat_at(t + h, w);
+        const double dphi = (fb.phi - fa.phi) / (2 * h), dtheta = (fb.theta - fa.theta) / (2 * h),
+                     dpsi = (fb.psi - fa.psi) / (2 * h);
+        const double cf = std::cos(f.phi), sf = std::sin(f.phi), ct = std::cos(f.theta), st = std::sin(f.theta);
+        const std::array<double, 3> om{dphi - dpsi * st, dtheta * cf + dpsi * ct * sf, -dtheta * sf + dpsi * ct * cf};
+        const double phi = f.phi, theta = f.theta, psi = f.psi;
         mx Ad;
         bx Bd;
-        stage_model(MASS * fn, phi, theta, psi, Ad, Bd);
+        stage_model(f.thrust, phi, theta, psi, om, Ad, Bd);
         Wd.A.push_back(Ad);
         Wd.B.push_back(Bd);
         sx r{};

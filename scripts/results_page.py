@@ -631,7 +631,7 @@ def render_xue_sweeps(workload, groups):
 # Loop budgets, for the sweep charts' reference line: (ms, label).
 BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop"),
            "msckf": (50.0, "the 50 ms budget of a 20 Hz camera frame"),
-           "mpc": (1.0, "the 1 ms budget of a 1 kHz control loop")}
+           "mpc": (1.0, "the 1 ms budget of the plan's fastest control loop, 1 kHz (the simulated loop moves 10 ms a step)")}
 
 # For a swept workload, the sizes that get bar charts: the sweep chart covers the
 # rest, and the data page every number. A workload not listed gets them all.
