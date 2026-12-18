@@ -63,6 +63,12 @@ jobs:
                 -- build/${{ matrix.compiler }}/workloads/mtt/eaw-mtt --targets 16 --updates 50 \
                    --format $fmt --batch $b
             done
+            for m in condensed riccati; do
+              python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+                --results "$RUNNER_TEMP/results" \
+                -- build/${{ matrix.compiler }}/workloads/mpc/eaw-mpc --horizon 10 --updates 50 \
+                   --format $fmt --method $m
+            done
           done
           python scripts/results_page.py --results "$RUNNER_TEMP/results" --pages-dir "$RUNNER_TEMP/pages"
           cat "$RUNNER_TEMP/pages/README.md"

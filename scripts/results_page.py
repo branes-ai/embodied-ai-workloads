@@ -79,6 +79,14 @@ CLASSES = [
      "the gating as a few products over all tracks (mtt, stacked is its sweep over N). On a GPU "
      "the products, and in loop the factorizations and solves, go to the device backend; the "
      "association and the rest run on the host."),
+    ("mpc", "Control: MPC step", "Control: MPC step", ("mpc",),
+     "One step of a linear time-varying model predictive controller for a quadrotor (12 states, "
+     "4 inputs, 10 ms stages) along a figure-eight, with no constraints, swept over the horizon "
+     "N. Each solve is a slice: condensed eliminates the states and factors the 4N × 4N Hessian "
+     "by Cholesky (work as N³), riccati runs the backward recursion over N stages of 12 × 12 and "
+     "4 × 4 products, factorizations and solves (work as N); both give the same input (mpc, "
+     "riccati is its sweep over N). On a GPU the products, the factorizations and the solves go "
+     "to the device backend; the transposes, the additions and the plant run on the host."),
 ]
 
 # The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
@@ -370,7 +378,8 @@ NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
 # point lies in every slice. A result outside every slice is on the data page only.
 SLICES = {"msckf": {"split": "eliminate",
                     "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]},
-          "mtt": {"split": "batch", "sweeps": [("targets", {}, 32)]}}
+          "mtt": {"split": "batch", "sweeps": [("targets", {}, 32)]},
+          "mpc": {"split": "method", "sweeps": [("horizon", {}, 20)]}}
 
 
 def _slice_name(workload, split, fixed):
@@ -621,12 +630,14 @@ def render_xue_sweeps(workload, groups):
 
 # Loop budgets, for the sweep charts' reference line: (ms, label).
 BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop"),
-           "msckf": (50.0, "the 50 ms budget of a 20 Hz camera frame")}
+           "msckf": (50.0, "the 50 ms budget of a 20 Hz camera frame"),
+           "mpc": (1.0, "the 1 ms budget of a 1 kHz control loop")}
 
 # For a swept workload, the sizes that get bar charts: the sweep chart covers the
 # rest, and the data page every number. A workload not listed gets them all.
 BAR_SIZES = {"eskf": (8, 64, 256), "gemm": (64, 256, 1024),
-             "msckf": {"features": (25, 100, 800), "window": (5, 40)}}   # by swept parameter
+             "msckf": {"features": (25, 100, 800), "window": (5, 40)},   # by swept parameter
+             "mpc": (10, 50, 200)}
 
 
 def _bar_groups(workload, groups):
