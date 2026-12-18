@@ -1,0 +1,67 @@
+{
+  "id": "mpc/qualcomm_iq8275_evk/cpu/host/f32/horizon=50/method=riccati/2026-12-18T03:02:06Z",
+  "model_id": "mpc",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      200,
+      600
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 68542,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 50,
+      "method": "riccati"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.1457815379475538,
+    "std_ms": 0.004035379340031309,
+    "min_ms": 0.143802,
+    "max_ms": 0.904636,
+    "p50_ms": 0.145416,
+    "p90_ms": 0.146198,
+    "p95_ms": 0.147083,
+    "p99_ms": 0.15229159
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.362175894650819e-09,
+    "max_rel_error": 2.767375978137465e-07,
+    "norm": "over 2000 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 549898.6666666666,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000143361,
+    "busy_s": 9.989232,
+    "utilization": 0.1248636099428015,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-mpc --horizon 50 --method riccati --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T03:02:06Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 68542 updates in 10.000143 s"
+}

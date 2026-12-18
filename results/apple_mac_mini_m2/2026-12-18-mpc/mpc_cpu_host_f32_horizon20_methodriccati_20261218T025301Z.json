@@ -1,0 +1,77 @@
+{
+  "id": "mpc/apple_mac_mini_m2/cpu/host/f32/horizon=20/method=riccati/2026-12-18T02:53:01Z",
+  "model_id": "mpc",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      80,
+      240
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 302769,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 20,
+      "method": "riccati"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 0.03298217153012408,
+    "std_ms": 0.0017440444639880142,
+    "min_ms": 0.032375,
+    "max_ms": 0.12175,
+    "p50_ms": 0.032708,
+    "p90_ms": 0.033,
+    "p95_ms": 0.034458,
+    "p99_ms": 0.038167
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.5149770409526864e-09,
+    "max_rel_error": 3.0928132348882563e-07,
+    "norm": "over 2000 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 215178.66666666666,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.000041208,
+    "busy_s": 9.999978,
+    "utilization": 0.12499920990325583,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/mpc/eaw-mpc --horizon 20 --method riccati --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T02:53:01Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 302769 updates in 10.000041 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.000 s",
+  "power": {
+    "mean_watts": 5.92545263157895,
+    "peak_watts": 8.67,
+    "idle_watts": 0.02578409090909087,
+    "energy_per_inference_mj": 0.19485708710831884,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

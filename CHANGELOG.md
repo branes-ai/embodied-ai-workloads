@@ -84,6 +84,20 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
   at the nominal size, then against the size, with each machine labelled by its
   monitor's scope (package, module, board) and machines without a monitor named
   (#38).
+- **The MPC step** (`workloads/mpc`, #67): one step of a linear time-varying model
+  predictive controller for a quadrotor (12 states, 4 inputs) along the
+  figure-eight, with no constraints. Each 10 ms stage's model is linearized at the
+  flat thrust, attitude and body rates (Euler-rate kinematics and the gyroscopic
+  term included). `--method condensed` factors the 4N × 4N Hessian (work as N³);
+  `--method riccati` runs the backward recursion (work as N). Every run also flies
+  the other method in double and fails if the two disagree by more than 1e-8. Its
+  class pages draw the methods as slices over the horizon (nominal 20), with the
+  1 ms line of the plan's fastest control loop.
+  - Session `2026-12-18-mpc`: horizons 10 to 200, both methods, on all five
+    machines; 500 results, none failed (#68). On the CPUs `riccati` holds 1 kHz at
+    every horizon (0.21 to 0.74 ms p99 at N = 200; 1.04 ms on the Jetson), and
+    `condensed` only to N = 20 to 100. On the GPUs neither does: `condensed` takes
+    1.9 ms or more and `riccati`, about 20 small device calls a stage, 27 ms to 7 s.
 
 ### Fixed
 

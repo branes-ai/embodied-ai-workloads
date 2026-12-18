@@ -1,0 +1,67 @@
+{
+  "id": "mpc/qualcomm_iq8275_evk/cpu/host/f32/horizon=200/method=condensed/2026-12-18T03:24:19Z",
+  "model_id": "mpc",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      800,
+      2400
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 137,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 200,
+      "method": "condensed"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 73.13929905109485,
+    "std_ms": 0.1645349419122824,
+    "min_ms": 72.903381,
+    "max_ms": 74.074271,
+    "p50_ms": 73.117498,
+    "p90_ms": 73.3095398,
+    "p95_ms": 73.34765399999999,
+    "p99_ms": 73.82469096
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.6892502094942134e-09,
+    "max_rel_error": 0.0006266029180861314,
+    "norm": "over 5 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 3293636266.6666665,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.020130423,
+    "busy_s": 79.629131,
+    "utilization": 0.9933644528371226,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/mpc/eaw-mpc --horizon 200 --method condensed --format f32 --space host --warmup 10 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T03:24:19Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 137 updates in 10.020130 s"
+}

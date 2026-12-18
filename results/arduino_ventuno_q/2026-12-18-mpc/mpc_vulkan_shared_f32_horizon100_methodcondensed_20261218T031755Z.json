@@ -1,0 +1,76 @@
+{
+  "id": "mpc/arduino_ventuno_q/vulkan/shared/f32/horizon=100/method=condensed/2026-12-18T03:17:55Z",
+  "model_id": "mpc",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      400,
+      1200
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 71,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "shared",
+    "parameters": {
+      "horizon": 100,
+      "method": "condensed"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 144.2939376056338,
+    "std_ms": 64.35835456290437,
+    "min_ms": 78.44162,
+    "max_ms": 328.622118,
+    "p50_ms": 143.731522,
+    "p90_ms": 172.553037,
+    "p95_ms": 313.5006835,
+    "p99_ms": 325.23349709999997
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.1540446856060822e-10,
+    "max_rel_error": 2.1176086295970402e-05,
+    "norm": "over 5 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 418018133.3333333,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.2449,
+    "busy_s": 1.041514269,
+    "utilization": 0.10166173110523287,
+    "source": "drm_fdinfo"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/mpc/eaw-mpc --horizon 100 --method condensed --format f32 --space shared --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "247262204dc6fc0e6a2f0e2cb2ba067081285b45",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T03:17:55Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 71 updates in 10.244926 s; host CPU time 4.424 s over 8 cores; power: 512 samples of ina232 (board input) over 10.245 s",
+  "power": {
+    "mean_watts": 9.36671875,
+    "peak_watts": 10.479999999999999,
+    "idle_watts": 8.377085828343313,
+    "energy_per_inference_mj": 142.79845519831824,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
