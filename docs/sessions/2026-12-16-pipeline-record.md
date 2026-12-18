@@ -147,8 +147,10 @@ The placeholders are listed in mission-capability#14. They are not yet in that r
 
 ## Still open (#47)
 
-- mission-capability: the board masses weighed (they decide the capability cards' ranking),
-  and one power scope on both boards.
+- mission-capability: the board masses from datasheets (they decide the capability cards'
+  ranking), and one power scope on both boards. Followed up in
+  [2026-12-17-clock-policy.md](2026-12-17-clock-policy.md): the boards won't be weighed, and
+  both boards are at board scope (mission-capability#21).
 - The concurrent run: a pipeline driver in `runner/`, written as `concurrent` records.
 - The detection, mapping and control stages.
 - A batched gemm in MTL5.

@@ -9,6 +9,7 @@
 | #63 | The ISR stages on the Jetson under the default scaling and under `jetson_clocks`, 120 runs (`2026-12-17-clocks`) |
 | branes-ai/mission-capability#20 | Each Jetson board takes the stages measured at its clock setting |
 | branes-ai/mission-capability#21 | Every board at board scope: the Jetson's module reading through an estimate of its carrier |
+| branes-ai/mission-capability#22 | Board masses come from datasheets, not a scale: the cards, the docs and the bench's mass record |
 
 ## The question
 
@@ -123,6 +124,7 @@
 
 ## Still open
 
-- The board masses weighed, and a meter on the Jetson's board input to replace the carrier
-  estimate.
+- The board masses from datasheets (mission-capability#22). The boards are built into their
+  computers and won't be weighed, since that would mean taking the computers apart.
+- A meter on the Jetson's board input to replace the carrier estimate.
 - The concurrent run, and the detection, mapping and control stages (#47).
