@@ -1778,3 +1778,30 @@ def test_the_encoder_is_drawn_as_one_sweep_over_seq_per_model_shape(tmp_path):
     text = _charts(results)
     for name in names:
         assert name + ", f32: latency against seq" in text
+
+
+def _decoder(d, heads, ffn, context, p50=1.0, kv_heads=None, vocab=1024):
+    r = copy.deepcopy(RESULT)
+    r["model_id"] = "decoder"
+    r["variant"] = "f32"
+    r["conditions"]["parameters"] = {"d_model": d, "heads": heads, "kv_heads": kv_heads or heads, "ffn": ffn,
+                                     "layers": 1, "vocab": vocab, "context": context}
+    r["latency"] = {"mean_ms": p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.2}
+    r["timestamp"] = "2026-12-19T11:%02d:%02dZ" % (d % 60, context % 60)
+    return r
+
+
+def test_the_decoder_is_drawn_as_one_sweep_over_context_per_model_shape(tmp_path):
+    for n in (64, 256, 512):
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _decoder(384, 6, 1024, n, p50=n / 100))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _decoder(384, 6, 1024, n, kv_heads=2))  # GQA: no sweep
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _decoder(384, 6, 1024, n, vocab=32000))  # nor this
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    assert cls["title"] == "Transformer: decoder step"
+    by = results_page._by_workload(cls, results)
+    name = "decoder, d_model = 384, ffn = 1024, heads = 6, kv_heads = 6, layers = 1, vocab = 1024"
+    assert list(by) == [name]
+    assert results_page._sweep_param(by[name]) == "context"
+    assert results_page._nominal(name) == ("context", 256)
+    assert name + ", f32: latency against context" in _charts(results)

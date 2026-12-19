@@ -245,6 +245,9 @@ struct precision {
     /// Of the output with the reference's, for a workload whose output is an embedding
     /// (the transformer); NaN, and left out of the result, otherwise.
     double cosine_similarity = std::numeric_limits<double>::quiet_NaN();
+    /// KL(reference || this) of the next-token distributions, in nats, for a workload
+    /// whose output is logits (the decoder step); NaN, and left out, otherwise.
+    double kl_divergence = std::numeric_limits<double>::quiet_NaN();
 };
 
 /// The number formats a workload computes in (--format): f64 and f32, and the half
@@ -466,6 +469,7 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"norm", p.norm},
     };
     if (std::isfinite(p.cosine_similarity)) prec.emplace_back("cosine_similarity", p.cosine_similarity);
+    if (std::isfinite(p.kl_divergence)) prec.emplace_back("kl_divergence", p.kl_divergence);
 
     json::object deps{{"mtl5", EAW_MTL5_COMMIT}};
     for (const auto& kv : d.dependencies) deps.push_back(kv);

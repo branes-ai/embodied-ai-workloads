@@ -98,6 +98,13 @@ CLASSES = [
      "shapes are ViT's: d_model 256, 384 and 768 (heads 4, 6, 12; FFN 4 d_model), and N from "
      "64 to 197 (a 224 × 224 image in 16 × 16 patches, plus the class token), on synthetic "
      "weights. The memory is synapse's arena and states, plus the weights in their scheme."),
+    ("decoder", "Transformer: decoder step", "Transformer: decoder step", ("decoder",),
+     "The transformer stage's decoder on synapse, on the CPU: one token through a Llama "
+     "block (RMSNorm, RoPE, attention over a KV cache of P tokens, a SwiGLU FFN) and the "
+     "logits, with P from 64 to 512, in f32 activations, an F16 KV cache and the weights' "
+     "scheme. The shapes are the encoder's widths, d_model 256, 384 and 768 (heads 4, 6, 12, "
+     "as many KV heads; FFN 768, 1024, 2048), with a vocabulary of 1024, on synthetic "
+     "weights. The memory is synapse's arena and states (the KV cache), plus the weights."),
 ]
 
 # The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
@@ -397,7 +404,13 @@ SLICES = {"msckf": {"split": "eliminate",
           # is ViT's (a 224 x 224 image in 16 x 16 patches, plus the class token).
           "encoder": {"split": None,
                       "sweeps": [("seq", {"d_model": d, "heads": h, "ffn": 4 * d, "layers": 1}, 197)
-                                 for d, h in ((256, 4), (384, 6), (768, 12))]}}
+                                 for d, h in ((256, 4), (384, 6), (768, 12))]},
+          # Likewise per decoder shape (models/synthetic.py's), swept over the KV cache's
+          # length; 256 is the middle of the plan's 64 to 512.
+          "decoder": {"split": None,
+                      "sweeps": [("context", {"d_model": d, "heads": h, "kv_heads": h, "ffn": f, "layers": 1,
+                                              "vocab": 1024}, 256)
+                                 for d, h, f in ((256, 4, 768), (384, 6, 1024), (768, 12, 2048))]}}
 
 
 def _slice_name(workload, split, fixed):

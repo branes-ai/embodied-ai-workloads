@@ -1,0 +1,201 @@
+#pragma once
+// What the transformer workloads share: a GGUF model file read through synapse, its
+// tensors checked and decoded, and the parts of a result synapse knows (its commit, the
+// memory, the model's provenance, the precision of an output against a double reference).
+// Only the workloads linked to eaw_synapse include it.
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <utility>
+#include <limits>
+#include <span>
+#include <stdexcept>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include <branes/synapse/gguf/mapped_file.hpp>
+#include <branes/synapse/gguf/reader.hpp>
+#include <branes/synapse/gguf/tensor_type.hpp>
+#include <branes/synapse/gguf/tensor_view.hpp>
+
+#include <eaw/runner.hpp>
+
+#ifndef EAW_SYNAPSE_COMMIT
+#define EAW_SYNAPSE_COMMIT "unknown"
+#endif
+
+namespace eaw::synapse {
+
+namespace syn = branes::synapse;
+
+/// A GGUF file mapped and parsed. The parsed file holds views into the mapping, so the
+/// two live together, and neither moves.
+class model_file {
+public:
+    explicit model_file(const std::string& path) : path_(path) {
+        auto m = syn::gguf::mapped_file::open(path);
+        if (!m) throw std::runtime_error("cannot read " + path + ": " + std::string(to_string(m.error().code)));
+        map_ = std::move(*m);
+        auto f = syn::gguf::parse(map_.bytes());
+        if (!f)
+            throw std::runtime_error(path + " is not a GGUF file synapse reads: " +
+                                     std::string(to_string(f.error().code)));
+        file_.emplace(std::move(*f));
+    }
+    model_file(const model_file&) = delete;
+    model_file& operator=(const model_file&) = delete;
+
+    const syn::gguf::gguf_file& gguf() const { return *file_; }
+    const std::string& path() const { return path_; }
+
+    /// The bytes of every tensor: the weights in their schemes.
+    std::uint64_t weight_bytes() const {
+        std::uint64_t n = 0;
+        for (const auto& t : file_->tensors()) n += t.nbytes;
+        return n;
+    }
+
+    /// "model encoder-d256.gguf: synthetic, seed 1, written by gguf-py 0.19.0".
+    std::string provenance() const {
+        std::string s = "model " + std::filesystem::path(path_).filename().string();
+        if (const auto seed = file_->get<std::uint32_t>("eaw.synthetic.seed")) {
+            s += ": synthetic, seed " + std::to_string(*seed);
+            if (const auto writer = file_->get<std::string_view>("eaw.synthetic.writer"))
+                s += ", written by " + std::string(*writer);
+        }
+        return s;
+    }
+
+private:
+    std::string path_;
+    syn::gguf::mapped_file map_;
+    std::optional<syn::gguf::gguf_file> file_;
+};
+
+/// A positive uint32 metadata value, or an error that names the key.
+inline std::size_t count(const syn::gguf::gguf_file& f, const std::string& key) {
+    const auto v = f.get<std::uint32_t>(key);
+    if (!v || *v == 0) throw std::runtime_error("the model has no positive uint32 " + key);
+    return *v;
+}
+
+/// Tensor `name`, checked to be rows x cols (GGUF's ne[0] is the columns).
+inline const syn::gguf::tensor_info& tensor(const syn::gguf::gguf_file& f, const std::string& name,
+                                            std::size_t rows, std::size_t cols) {
+    const syn::gguf::tensor_info* t = f.find_tensor(name);
+    if (t == nullptr) throw std::runtime_error("the model has no tensor " + name);
+    if (t->ne[0] != cols || t->ne[1] * t->ne[2] * t->ne[3] != rows)
+        throw std::runtime_error(name + " is not " + std::to_string(rows) + " x " + std::to_string(cols));
+    return *t;
+}
+
+/// Tensor `name`, rows x cols, decoded to double, row by row.
+inline std::vector<double> decode(const syn::gguf::gguf_file& f, const std::string& name, std::size_t rows,
+                                  std::size_t cols) {
+    std::vector<double> out(rows * cols);
+    std::vector<float> row(cols);
+    if (!syn::gguf::visit_matrix(f, tensor(f, name, rows, cols), [&](const auto& view) {
+            for (std::size_t r = 0; r < rows; ++r) {
+                view.decode_row(r, row.data());
+                std::copy(row.begin(), row.end(), out.begin() + static_cast<std::ptrdiff_t>(r * cols));
+            }
+        }))
+        throw std::runtime_error(name + " is in a format synapse cannot decode");
+    return out;
+}
+
+/// A tensor's scheme, as the result's variant names it: "f32", "q4_k".
+inline std::string scheme_name(const syn::gguf::tensor_info& t) {
+    const auto info = syn::gguf::tensor_type_traits(t.type);
+    std::string s = info ? std::string(info->name) : "type" + std::to_string(static_cast<int>(t.type));
+    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    return s;
+}
+
+/// The variant of a model whose product weights are in these schemes: the one scheme, or
+/// "mixed".
+inline std::string variant_of(const std::vector<std::string>& schemes) {
+    for (const auto& s : schemes)
+        if (s != schemes.front()) return "mixed";
+    return schemes.empty() ? "none" : schemes.front();
+}
+
+/// What a result records about synapse: its commit, the memory (the weights in their
+/// schemes and the session's arena plus its states, in MB of 10^6 bytes), the model.
+inline void describe(description& d, const model_file& m, std::size_t arena_bytes, std::size_t state_bytes) {
+    d.dependencies = {{"synapse", EAW_SYNAPSE_COMMIT}};
+    d.memory = json::object{
+        {"model_mb", static_cast<double>(m.weight_bytes()) / 1e6},
+        {"allocated_mb", static_cast<double>(arena_bytes + state_bytes) / 1e6},
+    };
+    d.notes = m.provenance();
+}
+
+/// Throws unless every value is finite: a NaN would pass every comparison below (std::max
+/// keeps the other operand) and read as no error at all.
+template <typename T>
+void check_finite(std::span<const T> v, const char* what) {
+    for (std::size_t i = 0; i < v.size(); ++i)
+        if (!std::isfinite(static_cast<double>(v[i])))
+            throw std::runtime_error(std::string(what) + " is not finite at element " + std::to_string(i));
+}
+
+/// The error of y against ref: normwise (Frobenius) in max_rel_error, elementwise in
+/// max_abs_error, and the cosine similarity of the two. Throws if either is not finite.
+inline precision compare(std::span<const float> y, std::span<const double> ref, const std::string& format,
+                         const std::string& norm) {
+    if (y.size() != ref.size()) throw std::logic_error("output and reference differ in size");
+    check_finite(y, "the output");
+    check_finite(ref, "the double reference");
+    precision p{format, "f64", 0.0, 0.0, norm};
+    double err2 = 0, ref2 = 0, dot = 0, y2 = 0;
+    for (std::size_t i = 0; i < ref.size(); ++i) {
+        const double e = static_cast<double>(y[i]) - ref[i];
+        p.max_abs_error = std::max(p.max_abs_error, std::fabs(e));
+        err2 += e * e;
+        ref2 += ref[i] * ref[i];
+        dot += static_cast<double>(y[i]) * ref[i];
+        y2 += static_cast<double>(y[i]) * static_cast<double>(y[i]);
+    }
+    if (ref2 == 0) {
+        // A relative error against zero is undefined unless the output is zero too.
+        if (err2 > 0) throw std::runtime_error("the double reference is all zero and the output is not");
+        p.max_rel_error = 0.0;
+        p.cosine_similarity = 1.0;
+        return p;
+    }
+    p.max_rel_error = std::sqrt(err2 / ref2);
+    p.cosine_similarity = y2 > 0 ? dot / std::sqrt(y2 * ref2) : 0.0;
+    return p;
+}
+
+/// KL(P_ref || P_y) of the softmax distributions of two logit vectors, in nats. Throws if
+/// either, or the divergence, is not finite.
+inline double kl_divergence(std::span<const float> y, std::span<const double> ref) {
+    if (y.size() != ref.size() || y.empty()) throw std::logic_error("logits differ in size");
+    check_finite(y, "the logits");
+    check_finite(ref, "the reference's logits");
+    const auto log_softmax = [](auto&& at, std::size_t n) {
+        double top = -std::numeric_limits<double>::infinity();
+        for (std::size_t i = 0; i < n; ++i) top = std::max(top, at(i));
+        double sum = 0;
+        for (std::size_t i = 0; i < n; ++i) sum += std::exp(at(i) - top);
+        std::vector<double> out(n);
+        for (std::size_t i = 0; i < n; ++i) out[i] = at(i) - top - std::log(sum);
+        return out;
+    };
+    const auto lp = log_softmax([&](std::size_t i) { return ref[i]; }, ref.size());
+    const auto lq = log_softmax([&](std::size_t i) { return static_cast<double>(y[i]); }, y.size());
+    double kl = 0;
+    for (std::size_t i = 0; i < lp.size(); ++i) kl += std::exp(lp[i]) * (lp[i] - lq[i]);
+    if (!std::isfinite(kl)) throw std::runtime_error("the KL divergence is not finite");
+    return std::max(kl, 0.0);
+}
+
+}  // namespace eaw::synapse

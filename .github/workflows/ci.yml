@@ -90,17 +90,65 @@ jobs:
             --results "$RUNNER_TEMP/results" \
             -- build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder \
                --model "$RUNNER_TEMP/models/encoder-d64.gguf" --seq 16 --updates 20 --threads 2
-          # synapse's graph and the workload's double reference compute the same block.
+          python models/synthetic.py decoder --d-model 64 --heads 4 --kv-heads 2 --vocab 256 \
+            --out "$RUNNER_TEMP/models/decoder-d64.gguf"
+          python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+            --results "$RUNNER_TEMP/results" \
+            -- build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder \
+               --model "$RUNNER_TEMP/models/decoder-d64.gguf" --context 32 --updates 20 --threads 2
+          # synapse's graphs and the workloads' double references compute the same model.
           python - "$RUNNER_TEMP/results" <<'EOF'
           import json, pathlib, sys
-          runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob("encoder_*.json")]
-          assert runs, "no encoder result"
+          for kind in ("encoder", "decoder"):
+              runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob(kind + "_*.json")]
+              assert runs, "no %s result" % kind
+          runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob("*coder_*.json")]
           for r in runs:
               p = r["precision"]
               assert p["cosine_similarity"] > 0.99999 and p["max_rel_error"] < 1e-3, p
+              if r["model_id"] == "decoder":
+                  assert 0 <= p["kl_divergence"] < 1e-6, p
               assert r["memory"]["model_mb"] > 0 and r["memory"]["allocated_mb"] > 0, r["memory"]
               assert r["reproducibility"]["dependencies"]["synapse"], r["reproducibility"]
           EOF
+          # The decoder refuses a model its double reference does not compute (YaRN RoPE
+          # here), and names the logits' scheme in its variant (an F16 embedding: mixed).
+          python - "$RUNNER_TEMP/models" <<'EOF'
+          import sys
+          sys.path.insert(0, "models")
+          import numpy as np, gguf, synthetic
+          d = sys.argv[1]
+          synthetic.write_decoder(d + "/yarn.gguf", 64, 4, vocab=256, extra_keys=[
+              ("add_string", "llama.rope.scaling.type", "yarn"), ("add_float32", "llama.rope.scaling.factor", 4.0)])
+          add = gguf.GGUFWriter.add_tensor
+          gguf.GGUFWriter.add_tensor = lambda w, name, t, *a, **k: add(
+              w, name, t.astype(np.float16) if name == "token_embd.weight" else t, *a, **k)
+          synthetic.write_decoder(d + "/embd-f16.gguf", 64, 4, vocab=256)
+          gguf.GGUFWriter.add_tensor = lambda w, name, t, *a, **k: add(
+              w, name, np.full_like(t, np.nan) if name == "blk.0.ffn_down.weight" else t, *a, **k)
+          synthetic.write_decoder(d + "/nan.gguf", 64, 4, vocab=256)
+          EOF
+          set +e
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/yarn.gguf" --context 8 --updates 2 2> "$RUNNER_TEMP/yarn.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/yarn.err"
+          test "$rc" -eq 2
+          grep -q "plain Llama only, and this model has RoPE scaling" "$RUNNER_TEMP/yarn.err"
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/embd-f16.gguf" --context 8 --updates 2 --out "$RUNNER_TEMP/embd-f16.json"
+          python -c "import json, sys; v = json.load(open(sys.argv[1]))['variant']; assert v == 'mixed', v" \
+            "$RUNNER_TEMP/embd-f16.json"
+          # A step that computes NaN writes no result, rather than one with no error.
+          set +e
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/nan.gguf" --context 8 --updates 2 > "$RUNNER_TEMP/nan.json" 2> "$RUNNER_TEMP/nan.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/nan.err"
+          test "$rc" -eq 2
+          grep -q "is not finite" "$RUNNER_TEMP/nan.err"
           # A model without one of its weights is refused with the reason, not a crash.
           python - "$RUNNER_TEMP/models/no-q.gguf" <<'EOF'
           import sys
