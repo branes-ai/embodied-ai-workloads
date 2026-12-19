@@ -148,6 +148,23 @@ jobs:
               rel = dict(pin, kind=kind, slug=slug, file=src)
               for s in ("f32", "q4_k"):
                   released.write_scheme(rel, data + "/" + src, "%s/%s-%s.gguf" % (out, slug, s), s)
+          # Two bad references of the tiny CLIP's: F32 attention weights its keys call q8_0, and
+          # a LayerNorm bias that differs (a tensor no scheme changes).
+          rel = dict(pin, kind="encoder", slug="clip-tiny", file="clip_tiny.gguf")
+          W = released.gguf.GGUFWriter
+          add_string, add_tensor = W.add_string, W.add_tensor
+          W.add_string = lambda w, k, v: add_string(w, k, "q8_0" if k == "eaw.quant.attn" else v)
+          released.write_scheme(rel, data + "/clip_tiny.gguf", out + "/clip-tiny-mislabelled.gguf", "f32")
+          W.add_string = add_string
+          W.add_tensor = lambda w, name, t, *a, **k: add_tensor(
+              w, name, t + 1 if name == "v.blk.0.ln1.bias" else t, *a, **k)
+          released.write_scheme(rel, data + "/clip_tiny.gguf", out + "/clip-tiny-bias.gguf", "f32")
+          # And the decoder's: an RMSNorm weight that differs, from the same seed.
+          import synthetic
+          W.add_tensor = lambda w, name, t, *a, **k: add_tensor(
+              w, name, t * 2 if name == "blk.0.ffn_norm.weight" else t, *a, **k)
+          synthetic.write_decoder(out + "/decoder-d64-norm.gguf", 64, 4, kv_heads=2, vocab=256)
+          W.add_tensor = add_tensor
           EOF
           mkdir -p "$RUNNER_TEMP/ref"
           build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder --machine ci --updates 3 \
@@ -196,25 +213,30 @@ jobs:
           # the timed run: well inside the 10 minutes asked for.
           python models/synthetic.py decoder --d-model 64 --heads 4 --kv-heads 2 --vocab 256 --seed 2 \
             --out "$RUNNER_TEMP/models/decoder-d64-seed2.gguf"
-          for ref in missing.gguf decoder-d64-seed2.gguf; do
+          for ref in missing:"cannot read" decoder-d64-seed2:"is not written from the same model" \
+                     decoder-d64-norm:"in blk.0.ffn_norm.weight, which no scheme changes"; do
             set +e
             timeout 60 build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci --duration 600 \
               --context 16 --model "$RUNNER_TEMP/models/decoder-d64-q4_k.gguf" \
-              --reference "$RUNNER_TEMP/models/$ref" 2> "$RUNNER_TEMP/ref.err"
+              --reference "$RUNNER_TEMP/models/${ref%%:*}.gguf" 2> "$RUNNER_TEMP/ref.err"
             rc=$?
             set -e
             cat "$RUNNER_TEMP/ref.err"
             test "$rc" -eq 2
+            grep -q "${ref#*:}" "$RUNNER_TEMP/ref.err"
           done
-          grep -q "is not written from the same model" "$RUNNER_TEMP/ref.err"
-          set +e
-          timeout 60 build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder --machine ci --duration 600 \
-            --model "$RUNNER_TEMP/models/clip-tiny-q4_k.gguf" --reference "$RUNNER_TEMP/models/missing.gguf" \
-            2> "$RUNNER_TEMP/ref.err"
-          rc=$?
-          set -e
-          cat "$RUNNER_TEMP/ref.err"
-          test "$rc" -eq 2
+          for ref in missing:"cannot read" clip-tiny-mislabelled:"the file asks q8_0 for its attn weights" \
+                     clip-tiny-bias:"in v.blk.0.ln1.bias, which no scheme changes"; do
+            set +e
+            timeout 60 build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder --machine ci --duration 600 \
+              --model "$RUNNER_TEMP/models/clip-tiny-q4_k.gguf" --reference "$RUNNER_TEMP/models/${ref%%:*}.gguf" \
+              2> "$RUNNER_TEMP/ref.err"
+            rc=$?
+            set -e
+            cat "$RUNNER_TEMP/ref.err"
+            test "$rc" -eq 2
+            grep -q "${ref#*:}" "$RUNNER_TEMP/ref.err"
+          done
           # The decoder refuses a model its double reference does not compute (YaRN RoPE
           # here), and names the logits' scheme in its variant: an F16 embedding in a file
           # without eaw.quant.* keys (as a released model is) is mixed. A file whose keys

@@ -336,6 +336,9 @@ int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const st
         rc.n_ff != c.n_ff || rc.n_layer != c.n_layer || rc.n_head != c.n_head || rc.eps != c.eps ||
         rc.scale_factor != c.scale_factor || rc.n_embd_text != c.n_embd_text)
         throw std::runtime_error("--reference " + reference + " is not the same shape of encoder");
+    const std::string rformat =
+        eaw::synapse::variant_by_class(rfile.gguf(), clip_products(rfile.gguf(), rc), {"attn", "ffn", "proj"});
+    eaw::synapse::check_same_rest(file, rfile, products);
 
     const auto t = eaw::run(sched, update);
 
@@ -347,8 +350,7 @@ int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const st
                                          "normwise (Frobenius) over the tokens x d_text image embeddings, against "
                                          "the --reference encoder in synapse on the same image; max_abs_error "
                                          "elementwise; cosine_similarity of the two",
-                                         eaw::synapse::variant_by_class(rfile.gguf(), clip_products(rfile.gguf(), rc),
-                                                                        {"attn", "ffn", "proj"}));
+                                         rformat);
     d.notes += "; reference " + std::filesystem::path(reference).filename().string();
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
@@ -419,6 +421,7 @@ int main(int argc, char** argv) try {
     // The --reference file, opened and checked before the run, so a bad one fails at once.
     std::optional<eaw::synapse::model_file> rfile;
     std::optional<blocks> rb;
+    std::string rformat;
     if (!reference.empty()) {
         rfile.emplace(reference);
         file.check_same_origin(*rfile);
@@ -426,6 +429,8 @@ int main(int argc, char** argv) try {
         if (rs.d != s.d || rs.heads != s.heads || rs.ffn != s.ffn || rs.layers != s.layers || rs.eps != s.eps)
             throw std::runtime_error("--reference " + reference + " is not the same shape of model");
         rb.emplace(build_blocks(rfile->gguf(), rs, n));
+        rformat = eaw::synapse::variant_by_class(rfile->gguf(), rb->products, {"attn", "ffn"});
+        eaw::synapse::check_same_rest(file, *rfile, bl.products);
     }
 
     const auto t = eaw::run(sched, update);
@@ -450,7 +455,7 @@ int main(int argc, char** argv) try {
                                   "normwise (Frobenius) over the seq x d_model output, against the same "
                                   "blocks of the --reference model in synapse on the same tokens; "
                                   "max_abs_error elementwise",
-                                  eaw::synapse::variant_by_class(rfile->gguf(), rb->products, {"attn", "ffn"}));
+                                  rformat);
         d.notes += "; reference " + std::filesystem::path(reference).filename().string();
     }
     eaw::emit(eaw::result(d, sched, t, p), out);

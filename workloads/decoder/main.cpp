@@ -246,6 +246,7 @@ struct reference_model {
             throw std::runtime_error("--reference " + path + " is not the same model: its shape or its forward "
                                      "pass (RoPE, norm) differs");
         format = eaw::synapse::variant_by_class(file.gguf(), decoder_products(file.gguf(), r), {"attn", "ffn", "embd"});
+        eaw::synapse::check_same_rest(primary, file, decoder_products(primary.gguf(), c));
     }
 
     static syn::models::llama_model load(const eaw::synapse::model_file& f, std::size_t context) {
