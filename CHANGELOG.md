@@ -7,6 +7,21 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The transformer's quantization schemes** (issue #5): the encoder and decoder run in
+  every scheme synapse has, F32, F16, BF16, Q4_0, Q5_0, Q8_0, Q4_K and Q6_K, a scheme per
+  weight class (attention, FFN, embeddings).
+  - **Quantizers:** gguf-py writes F16 to Q8_0; `models/kquants.py`, a numpy port of
+    ggml's `quantize_row_q4_K_ref` and `quantize_row_q6_K_ref`, writes Q4_K and Q6_K with
+    ggml's bytes, bit for bit (checked against ggml's own output in the tests). A
+    K-quant falls back where rows are not whole 256-value blocks, as llama-quantize does
+    (Q4_K to Q5_0, Q6_K to Q8_0).
+  - **Synthetic models:** `models/synthetic.py` takes `--scheme` and one scheme per class
+    (`--attn`, `--ffn-scheme`, `--embd`), and records each class's in `eaw.quant.<class>`.
+    The sweep writes every shape in every scheme, and each class alone at d_model 256.
+  - **Variants:** `q4_k`, `q4_k (q5_0 fallback)`, or `attn q4_k, ffn f32, embd f32`; a
+    weight that does not match its file's keys is refused.
+  - **KV cache:** the decoder records its format, `kv_cache`, F16 (synapse's only one),
+    and the results page draws each format apart.
 - **The transformer's decoder step, on synapse** (`eaw-decoder`, issue #5): one token
   through a Llama model (synapse's `load_llama`, as llama.cpp's `llm_build_llama`) with P
   tokens in its F16 KV cache, P from 64 to 512, on the CPU.

@@ -126,6 +126,63 @@ inline std::string variant_of(const std::vector<std::string>& schemes) {
     return schemes.empty() ? "none" : schemes.front();
 }
 
+/// A product weight and its class ("attn", "ffn", "embd"), whose scheme a synthetic file
+/// records in eaw.quant.<class>.
+struct product {
+    const syn::gguf::tensor_info* tensor;
+    std::string cls;
+};
+
+/// The scheme llama-quantize falls a K-quant back to when a weight's rows are not whole
+/// 256-value blocks (models/synthetic.py's FALLBACK), or "" for any other scheme.
+inline std::string k_fallback(const std::string& scheme) {
+    return scheme == "q4_k" ? "q5_0" : scheme == "q6_k" ? "q8_0" : "";
+}
+
+/// The variant of a model's product weights. A file that records the scheme asked for each
+/// class (eaw.quant.<class>, as models/synthetic.py writes) gets that scheme, "q4_k", or
+/// "attn q4_k, ffn f32" when the classes differ, and "(q5_0 fallback)" after a K-quant
+/// some of whose weights fell back. Each weight must be in its class's scheme, or in the
+/// fallback with rows that are not whole blocks: anything else throws. A file without the
+/// keys (a released model) gets variant_of its weights' schemes.
+inline std::string variant_by_class(const syn::gguf::gguf_file& f, const std::vector<product>& products,
+                                    const std::vector<std::string>& classes) {
+    std::vector<std::string> asked;
+    for (const auto& c : classes)
+        if (const auto s = f.get<std::string_view>("eaw.quant." + c)) asked.emplace_back(*s);
+    if (asked.empty()) {
+        std::vector<std::string> schemes;
+        for (const auto& p : products) schemes.push_back(scheme_name(*p.tensor));
+        return variant_of(schemes);
+    }
+    if (asked.size() != classes.size()) throw std::runtime_error("the file records the schemes of some weight classes only");
+    std::vector<std::string> labels;
+    for (std::size_t i = 0; i < classes.size(); ++i) {
+        bool fell = false;
+        for (const auto& p : products) {
+            if (p.cls != classes[i]) continue;
+            const std::string s = scheme_name(*p.tensor);
+            if (s == asked[i]) continue;
+            if (s == k_fallback(asked[i]) && p.tensor->ne[0] % 256 != 0) {
+                fell = true;
+                continue;
+            }
+            throw std::runtime_error(std::string(p.tensor->name) + " is " + s + ", and the file asks " + asked[i] +
+                                     " for its " + classes[i] + " weights");
+        }
+        labels.push_back(asked[i] + (fell ? " (" + k_fallback(asked[i]) + " fallback)" : ""));
+    }
+    bool one = true, fell = false;
+    for (std::size_t i = 0; i < classes.size(); ++i) {
+        one = one && asked[i] == asked.front();
+        fell = fell || labels[i] != asked[i];
+    }
+    if (one) return fell ? asked.front() + " (" + k_fallback(asked.front()) + " fallback)" : asked.front();
+    std::string out;
+    for (std::size_t i = 0; i < classes.size(); ++i) out += (i ? ", " : "") + classes[i] + " " + labels[i];
+    return out;
+}
+
 /// What a result records about synapse: its commit, the memory (the weights in their
 /// schemes and the session's arena plus its states, in MB of 10^6 bytes), the model.
 inline void describe(description& d, const model_file& m, std::size_t arena_bytes, std::size_t state_bytes) {
