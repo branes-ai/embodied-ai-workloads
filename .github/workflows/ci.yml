@@ -164,6 +164,12 @@ jobs:
           W.add_tensor = lambda w, name, t, *a, **k: add_tensor(
               w, name, t * 2 if name == "blk.0.ffn_norm.weight" else t, *a, **k)
           synthetic.write_decoder(out + "/decoder-d64-norm.gguf", 64, 4, kv_heads=2, vocab=256)
+          # And one with its own logits projection (twice the embeddings), against the tied
+          # decoder-d64.gguf, which has none.
+          W.add_tensor = lambda w, name, t, *a, **k: (
+              add_tensor(w, "output.weight", t * 2, *a, **k), add_tensor(w, name, t, *a, **k))[1] \
+              if name == "token_embd.weight" else add_tensor(w, name, t, *a, **k)
+          synthetic.write_decoder(out + "/decoder-d64-untied.gguf", 64, 4, kv_heads=2, vocab=256)
           W.add_tensor = add_tensor
           EOF
           mkdir -p "$RUNNER_TEMP/ref"
@@ -225,6 +231,15 @@ jobs:
             test "$rc" -eq 2
             grep -q "${ref#*:}" "$RUNNER_TEMP/ref.err"
           done
+          set +e
+          timeout 60 build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci --duration 600 \
+            --context 16 --model "$RUNNER_TEMP/models/decoder-d64-untied.gguf" \
+            --reference "$RUNNER_TEMP/models/decoder-d64.gguf" 2> "$RUNNER_TEMP/ref.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/ref.err"
+          test "$rc" -eq 2
+          grep -q "differ in their weight output.weight" "$RUNNER_TEMP/ref.err"
           for ref in missing:"cannot read" clip-tiny-mislabelled:"the file asks q8_0 for its attn weights" \
                      clip-tiny-bias:"in v.blk.0.ln1.bias, which no scheme changes"; do
             set +e
