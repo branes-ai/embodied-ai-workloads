@@ -163,8 +163,15 @@ inline precision compare(std::span<const float> y, std::span<const double> ref, 
         dot += static_cast<double>(y[i]) * ref[i];
         y2 += static_cast<double>(y[i]) * static_cast<double>(y[i]);
     }
-    p.max_rel_error = ref2 > 0 ? std::sqrt(err2 / ref2) : 0.0;
-    p.cosine_similarity = y2 > 0 && ref2 > 0 ? dot / std::sqrt(y2 * ref2) : 0.0;
+    if (ref2 == 0) {
+        // A relative error against zero is undefined unless the output is zero too.
+        if (err2 > 0) throw std::runtime_error("the double reference is all zero and the output is not");
+        p.max_rel_error = 0.0;
+        p.cosine_similarity = 1.0;
+        return p;
+    }
+    p.max_rel_error = std::sqrt(err2 / ref2);
+    p.cosine_similarity = y2 > 0 ? dot / std::sqrt(y2 * ref2) : 0.0;
     return p;
 }
 
