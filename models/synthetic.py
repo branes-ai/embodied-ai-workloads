@@ -104,11 +104,11 @@ def _suffix(heads, default_heads, ffn, default_ffn, layers, extra=()):
     return name
 
 
-def schemes_of(classes, scheme=None, **per_class):
-    """{class: scheme} for every class: `scheme` (f32 if None) unless per_class names one.
-    Raises ValueError for an unknown class or scheme."""
+def schemes_of(classes, scheme=None, per_class=None):
+    """{class: scheme} for every class: `scheme` (f32 if None) unless the mapping per_class
+    names one (None: no change). Raises ValueError for an unknown class or scheme."""
     out = {c: scheme or "f32" for c in classes}
-    for c, s in per_class.items():
+    for c, s in (per_class or {}).items():
         if c not in classes:
             raise ValueError("no weight class %s here; the classes are %s" % (c, ", ".join(classes)))
         if s is not None:
@@ -212,7 +212,7 @@ def write_encoder(path, d_model, heads, ffn=None, layers=1, seed=1, schemes=None
     `schemes` ({class: scheme}; f32 where it names none). Returns path."""
     ffn = 4 * d_model if ffn is None else ffn
     _check(d_model, heads, ffn, layers, seed)
-    schemes = schemes_of(ENCODER_CLASSES, **(schemes or {}))
+    schemes = schemes_of(ENCODER_CLASSES, per_class=schemes)
     r = _Random(seed)
     tensors = []
     for layer in range(layers):
@@ -243,7 +243,7 @@ def write_decoder(path, d_model, heads, kv_heads=None, ffn=None, layers=1, vocab
     kv_heads = heads if kv_heads is None else kv_heads
     ffn = decoder_ffn(d_model) if ffn is None else ffn
     _check(d_model, heads, ffn, layers, seed)
-    schemes = schemes_of(DECODER_CLASSES, **(schemes or {}))
+    schemes = schemes_of(DECODER_CLASSES, per_class=schemes)
     if kv_heads < 1 or heads % kv_heads:
         raise ValueError("heads %d is not a multiple of kv_heads %d" % (heads, kv_heads))
     if vocab < 1:
@@ -288,7 +288,7 @@ def sweep_files():
         for d, h in SWEEP:
             out += [(kind, d, h, schemes_of(classes, s)) for s in SCHEMES]
             if d == PER_CLASS_D_MODEL:
-                out += [(kind, d, h, schemes_of(classes, **{c: s})) for c in classes for s in SCHEMES[1:]]
+                out += [(kind, d, h, schemes_of(classes, per_class={c: s})) for c in classes for s in SCHEMES[1:]]
     return out
 
 
@@ -327,10 +327,10 @@ def main(argv=None):
     a = ap.parse_args(argv)
     try:
         if a.what == "encoder":
-            schemes = schemes_of(ENCODER_CLASSES, a.scheme, attn=a.attn, ffn=a.ffn_scheme)
+            schemes = schemes_of(ENCODER_CLASSES, a.scheme, {"attn": a.attn, "ffn": a.ffn_scheme})
             print(write_encoder(a.out, a.d_model, a.heads, a.ffn, a.layers, a.seed, schemes))
         elif a.what == "decoder":
-            schemes = schemes_of(DECODER_CLASSES, a.scheme, attn=a.attn, ffn=a.ffn_scheme, embd=a.embd)
+            schemes = schemes_of(DECODER_CLASSES, a.scheme, {"attn": a.attn, "ffn": a.ffn_scheme, "embd": a.embd})
             print(write_decoder(a.out, a.d_model, a.heads, a.kv_heads, a.ffn, a.layers, a.vocab, a.seed,
                                 schemes=schemes))
         else:

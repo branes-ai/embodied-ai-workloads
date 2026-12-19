@@ -261,10 +261,12 @@ int main(int argc, char** argv) try {
                        {"ffn_down.weight", c.n_embd, c.n_ff, "ffn"}};
         for (const auto& w : weights) products.push_back({&tensor(f, layer_tensor(l, w.name), w.rows, w.cols), w.cls});
     }
-    // The logits' projection too, in the embeddings' class: output.weight if the model has
-    // one, else the embeddings it is tied to.
-    const bool untied = f.find_tensor("output.weight") != nullptr;
-    products.push_back({&tensor(f, untied ? "output.weight" : "token_embd.weight", c.n_vocab, c.n_embd), "embd"});
+    // The embeddings' class: the token embeddings, which every step looks its token up in,
+    // and the logits' projection, output.weight if the model has one (else the embeddings,
+    // which it is tied to).
+    products.push_back({&tensor(f, "token_embd.weight", c.n_vocab, c.n_embd), "embd"});
+    if (f.find_tensor("output.weight") != nullptr)
+        products.push_back({&tensor(f, "output.weight", c.n_vocab, c.n_embd), "embd"});
     d.format = eaw::synapse::variant_by_class(f, products, {"attn", "ffn", "embd"});
     // The KV cache's format: synapse's cache holds F16 (kernels::kv_layer), its only one.
     d.parameters = {{"d_model", c.n_embd}, {"heads", c.n_head}, {"kv_heads", c.n_head_kv}, {"ffn", c.n_ff},

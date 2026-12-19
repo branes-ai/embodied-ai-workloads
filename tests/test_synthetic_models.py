@@ -148,6 +148,7 @@ def test_scheme_file_names_mark_the_classes_not_in_f32():
 
 
 @pytest.mark.parametrize("schemes,match", [({"embd": "q8_0"}, "no weight class embd"),
+                                           ({"scheme": "q8_0"}, "no weight class scheme"),
                                            ({"attn": "q3_k"}, "not one of synapse's schemes")])
 def test_a_class_or_scheme_synapse_has_not_is_refused(tmp_path, schemes, match):
     with pytest.raises(ValueError, match=match):
