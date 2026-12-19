@@ -140,11 +140,16 @@ def _pct(f):
     return "%g%%" % (f * 100)
 
 
-def configurations(workload, results, rp, fixed=None, split=None, size_key=None):
-    """{(machine name, configuration): {size: newest f32 result}}."""
+def configurations(workload, results, rp, fixed=None, split=None, size_key=None,
+                   admissible=None):
+    """{(machine name, configuration): {size: newest f32 result}}, of the runs `admissible`
+    accepts (all, if None). A power mode is part of the configuration, so a sweep never
+    mixes modes."""
     by = {}
     for _, r in results:
         if r["model_id"] != workload or r.get("variant") != FORMAT:
+            continue
+        if admissible is not None and not admissible(r):
             continue
         p = r["conditions"].get("parameters") or {}
         if any(p.get(k) != v for k, v in (fixed or {}).items()) or p.get(size_key) is None:
@@ -159,6 +164,8 @@ def configurations(workload, results, rp, fixed=None, split=None, size_key=None)
             cfg += ", " + mode.rstrip(")")
         if split:
             cfg += ", " + str(p.get(split))
+        if c.get("power_mode"):
+            cfg += ", " + str(c["power_mode"])
         k = (name, cfg, p[size_key])
         if k not in by or (r["_session"], r["timestamp"]) > (by[k]["_session"], by[k]["timestamp"]):
             by[k] = r
@@ -180,14 +187,26 @@ def held(runs, budget_ms):
     return best
 
 
+def admissible(workload, rp):
+    """The ISR pipeline's rule for which of a stage's runs it could fly (results_page's
+    PIPELINES), or None: the figure ranks only configurations the pipeline would use."""
+    key = STAGES[workload]["stage"]
+    for pipe in rp.PIPELINES:
+        for stage in pipe["stages"]:
+            if stage["key"] == key:
+                return stage.get("admissible")
+    return None
+
+
 def stage_points(workload, results, rp, rate_hz, share):
-    """One point per configuration swept at MIN_SIZES or more: its largest size held
-    within share x period, and its power at the rate (or a stand-in)."""
+    """One point per admissible configuration swept at MIN_SIZES or more: its largest
+    size held within share x period, and its power at the rate (or a stand-in)."""
     st = STAGES[workload]
     budget = share * 1000.0 / rate_hz
     pts = []
     for (name, cfg), runs in sorted(configurations(workload, results, rp, st["fixed"],
-                                                   st["split"], st["size"]).items()):
+                                                   st["split"], st["size"],
+                                                   admissible(workload, rp)).items()):
         if len(runs) < MIN_SIZES:
             continue
         best = held(runs, budget)
@@ -322,8 +341,9 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
                                      " (not limited by the budget: the largest size that ran)"
                                      if p.get("top") else "", power)
         cls = ("front" if p["front"] else "dom") + (" standin" if p.get("standin") else "")
-        cap = ('<path class="capmark" d="M%.1f %.1f l4 -6 l4 6"/>' % (x - 4, y - 10)
-               if p.get("top") and p["front"] else "")
+        k = 1.0 if p["front"] else 0.7   # every point the budget did not limit, smaller off the front
+        cap = ('<path class="capmark" d="M%.1f %.1f l%.1f %.1f l%.1f %.1f"/>'
+               % (x - 4 * k, y - 10 * k, 4 * k, -6 * k, 4 * k, 6 * k) if p.get("top") else "")
         o.append('<g class="pt %s">%s%s<circle class="hit" cx="%.1f" cy="%.1f" r="10"/>'
                  '<title>%s</title></g>' % (slot, _marker(shape, x, y, 5.5 if p["front"] else 3.5, cls),
                                             cap, x, y, escape(tip)))
@@ -425,7 +445,16 @@ def gemm_figure(results, rp, pipeline):
     return _selector("share-gemm", variants)
 
 
-def notes(workload, pipeline):
+def _admissible_note(workload, rp):
+    for pipe in rp.PIPELINES:
+        for stage in pipe["stages"]:
+            if stage["key"] == STAGES[workload]["stage"] and stage.get("admissible_text"):
+                return "Only configurations the pipeline could fly are drawn: %s. " % (
+                    stage["admissible_text"])
+    return ""
+
+
+def notes(workload, pipeline, rp):
     """The Markdown under the figure: what it shows and how to read it."""
     if workload == "gemm":
         share = pipeline.stage(DNN_STAGE).share
@@ -468,10 +497,11 @@ def notes(workload, pipeline):
         "a concurrent run of the pipeline measures." % (_pct(stage.share), period,
                                                         stage.share * period),
         "",
+        "%s"
         "A caret (^) marks a point the budget did not limit: the next size was not run, "
         "because it is above the workload's limit, failed in f32, or was not in the sweep. "
         "Configurations swept at fewer than %d sizes are left out. Power scopes differ by "
-        "machine (package, module, board)." % MIN_SIZES,
+        "machine (package, module, board)." % (_admissible_note(workload, rp), MIN_SIZES),
         "",
         _standin_note(), ""]
 

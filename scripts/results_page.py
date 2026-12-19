@@ -1020,7 +1020,7 @@ def _summary_figure(cls, results, pipeline=None):
     out = ["<style>%s%s</style>" % (charts.style_block()[len("<style>"):-len("</style>")],
                                     summary_figure.STYLE), ""]
     for w, b in blocks:
-        out += [b, ""] + summary_figure.notes(w, pipeline)
+        out += [b, ""] + summary_figure.notes(w, pipeline, sys.modules[__name__])
     return "\n".join(out) + "\n"
 
 

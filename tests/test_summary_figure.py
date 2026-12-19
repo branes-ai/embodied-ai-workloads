@@ -126,3 +126,37 @@ def test_the_figure_opens_the_summary_before_the_xue_section(tmp_path):
     page = results_page.render_summary(cls, results)
     about = page.index(cls["about"][:40])
     assert about < page.index('<div class="eaw-figure') < page.index("## Throughput, utilization")
+
+
+def test_the_figure_ranks_only_what_the_pipeline_could_fly(tmp_path):
+    """MSCKF schur in f32 can lose positive definiteness: the ISR pipeline does not fly it."""
+    runs = [_run("msckf", "features", n, 1.0, extra={"window": 10, "eliminate": e}, energy=1.0)
+            for e in ("qr", "schur") for n in (50, 100, 200)]
+    results = _load(tmp_path, [("intel_core_i7_12700k", r) for r in runs])
+    pts = sf.stage_points("msckf", results, results_page, 20, 1.0)
+    assert [p["cfg"].rsplit(", ", 1)[1] for p in pts] == ["qr"]
+    assert "schur in f64 only" in "\n".join(sf.notes("msckf", _pipeline(vio=(20, 0.15, {})),
+                                                     results_page))
+
+
+def test_a_sweep_never_mixes_power_modes(tmp_path):
+    runs = []
+    for mode, p99 in (("15W", 0.8), ("25W", 0.2)):
+        for n in (10, 20, 50):
+            r = _run("mpc", "horizon", n, p99, machine="nvidia_jetson_orin_nano_8gb",
+                     extra={"method": "riccati"}, energy=0.1,
+                     stamp="2026-12-18T1%d:00:00Z" % (1 if mode == "15W" else 2))
+            r["conditions"]["power_mode"] = mode
+            runs.append(r)
+    results = _load(tmp_path, [("nvidia_jetson_orin_nano_8gb", r) for r in runs])
+    pts = sf.stage_points("mpc", results, results_page, 100, 0.5)   # a 5 ms budget
+    assert sorted(p["cfg"].rsplit(", ", 1)[1] for p in pts) == ["15W", "25W"]
+
+
+def test_every_point_the_budget_did_not_limit_has_a_caret():
+    pts = [{"machine": "i7-12700K", "cfg": "a", "size": 100, "w": 1.0, "top": True, "p99": 1},
+           {"machine": "i7-12700K", "cfg": "b", "size": 100, "w": 2.0, "top": True, "p99": 1}]
+    sf.front(pts, viable=10)
+    assert [p["front"] for p in pts] == [True, False]
+    svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (0.1, 10))
+    assert svg.count('class="capmark"') == 2
