@@ -242,6 +242,9 @@ struct precision {
     double max_abs_error = 0.0;
     double max_rel_error = 0.0;
     std::string norm;
+    /// Of the output with the reference's, for a workload whose output is an embedding
+    /// (the transformer); NaN, and left out of the result, otherwise.
+    double cosine_similarity = std::numeric_limits<double>::quiet_NaN();
 };
 
 /// The number formats a workload computes in (--format): f64 and f32, and the half
@@ -337,6 +340,15 @@ struct description {
     /// The bottleneck operator's work in one update, in flops (an FMA counts two);
     /// 0 when the workload does not count it. The operator is the FMA.
     double work_per_update = 0.0;
+    /// The threads a run used, where the workload knows it better than MTL5's pool
+    /// size (synapse's session takes a team of the pool); 0: the pool's size.
+    int threads = 0;
+    /// Libraries measured besides MTL5, each with its commit: {"synapse": "53a81d3..."}.
+    json::object dependencies;
+    /// BenchmarkResult.memory (model_mb, allocated_mb), or null for none.
+    json::value memory;
+    /// Appended to the result's notes: what the timing alone does not say.
+    std::string notes;
 };
 
 /// The CPU's matrix units: on Apple silicon one AMX unit per CPU cluster, the cores
@@ -443,7 +455,8 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"compiler", EAW_COMPILER},
         {"compiler_flags", EAW_CXX_FLAGS},
     };
-    if (const int n = threads_of(d.where); n > 0) conditions.emplace_back("threads", n);
+    if (const int n = d.threads > 0 ? d.threads : threads_of(d.where); n > 0)
+        conditions.emplace_back("threads", n);
 
     json::object prec{
         {"number_format", p.number_format},
@@ -452,6 +465,11 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"max_rel_error", p.max_rel_error},
         {"norm", p.norm},
     };
+    if (std::isfinite(p.cosine_similarity)) prec.emplace_back("cosine_similarity", p.cosine_similarity);
+
+    json::object deps{{"mtl5", EAW_MTL5_COMMIT}};
+    for (const auto& kv : d.dependencies) deps.push_back(kv);
+    if (!d.notes.empty()) notes += "; " + d.notes;
 
     return json::object{
         {"id", id},
@@ -461,10 +479,11 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"conditions", conditions},
         {"latency", latency_of(t)},
         {"precision", prec},
+        {"memory", d.memory},
         {"utilization", utilization_of(d, t)},
         {"reproducibility", json::object{
             {"script", d.command},
-            {"dependencies", json::object{{"mtl5", EAW_MTL5_COMMIT}}},
+            {"dependencies", deps},
         }},
         {"timestamp", ts},
         {"benchmark_version", EAW_VERSION},

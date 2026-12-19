@@ -84,6 +84,23 @@ jobs:
               --results "$RUNNER_TEMP/results" \
               -- build/gcc/workloads/mtt/eaw-mtt --targets 16 --updates 50 --format f16 --batch loop
           fi
+          # The transformer's encoder block on synapse, on a synthetic model.
+          python models/synthetic.py encoder --d-model 64 --heads 4 --out "$RUNNER_TEMP/models/encoder-d64.gguf"
+          python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+            --results "$RUNNER_TEMP/results" \
+            -- build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder \
+               --model "$RUNNER_TEMP/models/encoder-d64.gguf" --seq 16 --updates 20 --threads 2
+          # synapse's graph and the workload's double reference compute the same block.
+          python - "$RUNNER_TEMP/results" <<'EOF'
+          import json, pathlib, sys
+          runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob("encoder_*.json")]
+          assert runs, "no encoder result"
+          for r in runs:
+              p = r["precision"]
+              assert p["cosine_similarity"] > 0.99999 and p["max_rel_error"] < 1e-3, p
+              assert r["memory"]["model_mb"] > 0 and r["memory"]["allocated_mb"] > 0, r["memory"]
+              assert r["reproducibility"]["dependencies"]["synapse"], r["reproducibility"]
+          EOF
           python scripts/results_page.py --results "$RUNNER_TEMP/results" --pages-dir "$RUNNER_TEMP/pages"
           cat "$RUNNER_TEMP/pages/README.md"
 

@@ -91,6 +91,13 @@ CLASSES = [
      "4 × 4 products, factorizations and solves (work as N); both give the same input (mpc, "
      "riccati is its sweep over N). On a GPU the products, the factorizations and the solves go "
      "to the device backend; the transposes, the additions and the plant run on the host."),
+    ("encoder", "Transformer: ViT encoder block", "Transformer: encoder block", ("encoder",),
+     "The transformer stage's encoder on synapse, on the CPU: one run of a ViT encoder block "
+     "(SigLIP's, as llama.cpp's clip.cpp runs it) over N tokens of d_model floats, with "
+     "bidirectional attention over all N, in f32 activations and the weights' scheme. The "
+     "shapes are ViT's: d_model 256, 384 and 768 (heads 4, 6, 12; FFN 4 d_model), and N from "
+     "64 to 197 (a 224 × 224 image in 16 × 16 patches, plus the class token), on synthetic "
+     "weights. The memory is synapse's arena and states, plus the weights in their scheme."),
 ]
 
 # The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
