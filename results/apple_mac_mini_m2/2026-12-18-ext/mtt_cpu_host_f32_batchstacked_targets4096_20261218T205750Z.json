@@ -1,0 +1,77 @@
+{
+  "id": "mtt/apple_mac_mini_m2/cpu/host/f32/targets=4096/batch=stacked/2026-12-18T20:57:50Z",
+  "model_id": "mtt",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      24576,
+      4710
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 407,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 4096,
+      "batch": "stacked"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -mcpu=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 24.599660515970506,
+    "std_ms": 0.6854522785014372,
+    "min_ms": 21.850083,
+    "max_ms": 26.224666,
+    "p50_ms": 24.663333,
+    "p90_ms": 25.4358836,
+    "p95_ms": 25.516141700000002,
+    "p99_ms": 25.88045854
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.0502216140517593,
+    "max_rel_error": 0.009722441894119568,
+    "norm": "after 20 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (1 of 81920 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 473169212.22604424,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.012085542,
+    "busy_s": 35.851451,
+    "utilization": 0.4476021859981827,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/mtt/eaw-mtt --targets 4096 --batch stacked --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0732eccbe5a76c74cef53ffc8a5962f72f4f206e",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T20:57:50Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 407 updates in 10.012086 s; power: 94 samples of powermetrics (CPU + GPU + ANE) over 10.012 s",
+  "power": {
+    "mean_watts": 8.530000000000003,
+    "peak_watts": 8.851,
+    "idle_watts": 0.32549425287356326,
+    "energy_per_inference_mj": 201.8288255302325,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

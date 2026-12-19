@@ -1,0 +1,77 @@
+{
+  "id": "mtt/arduino_ventuno_q/cpu/host/f32/targets=4096/batch=loop/2026-12-18T20:53:43Z",
+  "model_id": "mtt",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      24576,
+      4710
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 102,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 4096,
+      "batch": "loop"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 98.22462682352936,
+    "std_ms": 0.32004491377928307,
+    "min_ms": 97.480279,
+    "max_ms": 99.139345,
+    "p50_ms": 98.1679895,
+    "p90_ms": 98.6793337,
+    "p95_ms": 98.738899,
+    "p99_ms": 98.94895684
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0009669092778494814,
+    "max_rel_error": 4.794708271574855e-07,
+    "norm": "after 20 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 81920 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 357678745.4117647,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.018950214,
+    "busy_s": 9.963932,
+    "utilization": 0.12431357311862973,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/mtt/eaw-mtt --targets 4096 --batch loop --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0732eccbe5a76c74cef53ffc8a5962f72f4f206e",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T20:53:43Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 102 updates in 10.018950 s; power: 501 samples of ina232 (board input) over 10.019 s",
+  "power": {
+    "mean_watts": 10.988343313373253,
+    "peak_watts": 11.76,
+    "idle_watts": 8.396487025948105,
+    "energy_per_inference_mj": 254.58635435012317,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
