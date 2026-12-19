@@ -41,12 +41,14 @@
 #include <span>
 #include <stdexcept>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include <branes/synapse/graph/graph.hpp>
 #include <branes/synapse/graph/session.hpp>
+#include <branes/synapse/models/clip.hpp>
 
 #include <mtl/parallel/thread_pool.hpp>
 
@@ -63,7 +65,7 @@ using syn::graph::matrix_ref;
 using syn::graph::tensor_id;
 
 constexpr const char* usage =
-    "eaw-encoder --machine ID --model FILE.gguf --seq N [--threads T]\n"
+    "eaw-encoder --machine ID --model FILE.gguf --seq N [--threads T] [--reference FILE.gguf]\n"
     "            [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 constexpr const char* arch = "eaw.encoder";
@@ -186,7 +188,7 @@ void add_into(dense& x, const dense& y) {
     for (std::size_t i = 0; i < x.v.size(); ++i) x.v[i] += y.v[i];
 }
 
-dense reference(const syn::gguf::gguf_file& f, const shape& s, const std::vector<float>& input, std::size_t n) {
+dense reference_blocks(const syn::gguf::gguf_file& f, const shape& s, const std::vector<float>& input, std::size_t n) {
     dense x = make(n, s.d);
     std::copy(input.begin(), input.end(), x.v.begin());
     for (std::size_t l = 0; l < s.layers; ++l) {
@@ -206,43 +208,22 @@ dense reference(const syn::gguf::gguf_file& f, const shape& s, const std::vector
     return x;
 }
 
-}  // namespace
+/// The blocks' graph, as synapse's load_clip builds each: its input, its output and the
+/// product weights by class.
+struct blocks {
+    syn::graph::compute_graph graph;
+    tensor_id input = syn::graph::invalid_tensor, output = syn::graph::invalid_tensor;
+    std::vector<eaw::synapse::product> products;
+};
 
-int main(int argc, char** argv) try {
-    eaw::options o(argc, argv);
-    if (o.help()) {
-        std::cout << usage;
-        return 0;
-    }
-    eaw::description d;
-    d.workload = "encoder";
-    d.command = o.command();
-    d.machine = o.str("machine", "");
-    if (d.machine.empty()) throw std::invalid_argument("--machine is required (the hardware id)");
-    const std::string model = o.str("model", "");
-    if (model.empty()) throw std::invalid_argument("--model is required (a GGUF file: models/synthetic.py)");
-    const long long seq = o.integer("seq", 197);
-    if (seq < 1 || seq > 1 << 16) throw std::invalid_argument("--seq: 1 to 65536 tokens");
-    const long long threads = o.integer("threads", std::max(eaw::physical_cores(), 1));
-    if (threads < 1 || threads > 4096) throw std::invalid_argument("--threads: 1 to 4096");
-    const auto seed = static_cast<std::uint64_t>(o.integer("seed", 1));
-    const auto sched = eaw::schedule::from(o);
-    const std::string out = o.str("out", "");
-    o.check_all_used();
-
-    const eaw::synapse::model_file file(model);
-    const syn::gguf::gguf_file& f = file.gguf();
-    const shape s = read_shape(f);
-    const auto n = static_cast<std::size_t>(seq);
-
-    // The graph: clip.cpp's SigLIP block, as synapse's load_clip builds it.
+blocks build_blocks(const syn::gguf::gguf_file& f, const shape& s, std::size_t n) {
     syn::graph::graph_builder b(n);
     const auto linear_op = [&](const matrix_ref& w, const matrix_ref& bias, tensor_id h) {
         return b.add_bias(b.matmul(w, h), bias);
     };
+    std::vector<eaw::synapse::product> products;
     const tensor_id input = b.input(s.d);
     tensor_id x = input;
-    std::vector<eaw::synapse::product> products;
     const float scale = 1.0f / std::sqrt(static_cast<float>(s.d / s.heads));
     for (std::size_t l = 0; l < s.layers; ++l) {
         const auto w = [&](const char* suffix, std::size_t rows, std::size_t cols) {
@@ -262,10 +243,158 @@ int main(int argc, char** argv) try {
     b.output(x);
     auto g = std::move(b).finalize();
     if (!g) throw std::runtime_error("synapse rejected the graph: " + std::string(to_string(g.error().code)));
+    return {std::move(*g), input, x, std::move(products)};
+}
+
+/// An mmproj file's encoder, synapse's load_clip: the product weights by class (attn, ffn
+/// and the projector, proj), each checked for its shape. Some files swap the FFN's names
+/// (SmolVLM's ffn_down is the d_model -> FFN product), which clip.cpp and load_clip
+/// detect by ffn_down's input width; so does this.
+std::vector<eaw::synapse::product> clip_products(const syn::gguf::gguf_file& f, const syn::models::clip_config& c) {
+    std::vector<eaw::synapse::product> out;
+    for (std::size_t l = 0; l < c.n_layer; ++l) {
+        const syn::gguf::tensor_info* down = f.find_tensor(layer_tensor(l, "ffn_down.weight"));
+        const bool swapped = down != nullptr && down->ne[0] == c.n_embd;
+        const std::size_t up_rows = swapped ? c.n_embd : c.n_ff, up_cols = swapped ? c.n_ff : c.n_embd;
+        const struct {
+            const char* name;
+            std::size_t rows, cols;
+            const char* cls;
+        } weights[] = {{"attn_q.weight", c.n_embd, c.n_embd, "attn"},  {"attn_k.weight", c.n_embd, c.n_embd, "attn"},
+                       {"attn_v.weight", c.n_embd, c.n_embd, "attn"},  {"attn_out.weight", c.n_embd, c.n_embd, "attn"},
+                       {"ffn_up.weight", up_rows, up_cols, "ffn"},     {"ffn_down.weight", up_cols, up_rows, "ffn"}};
+        for (const auto& w : weights) out.push_back({&tensor(f, layer_tensor(l, w.name), w.rows, w.cols), w.cls});
+    }
+    out.push_back({&tensor(f, "mm.model.fc.weight", c.n_embd_text, c.n_embd * c.scale_factor * c.scale_factor),
+                   "proj"});
+    return out;
+}
+
+syn::models::clip_model load_clip_or_throw(const eaw::synapse::model_file& m) {
+    auto r = syn::models::load_clip(m.gguf());
+    if (!r)
+        throw std::runtime_error("synapse cannot build " + m.path() + ": " + std::string(to_string(r.error().code)) +
+                                 (r.error().name.empty() ? "" : " (" + r.error().name + ")"));
+    return std::move(*r);
+}
+
+/// An mmproj file (a released model's image encoder, models/released.py): one update
+/// encodes one image tile, the patch embedding, the ViT and the projector, as clip.cpp
+/// does. It has no double reference: its precision is against --reference, the same
+/// encoder in another scheme (F32), in synapse, on the same image.
+/// seq: the --seq given, or 0; an image encoder's sequence is its image's patches.
+int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const std::string& reference,
+             std::size_t seq, unsigned threads, std::uint64_t seed, const eaw::schedule& sched,
+             const std::string& out) {
+    if (reference.empty())
+        throw std::invalid_argument("an mmproj file has no double reference: give --reference, the same "
+                                    "encoder in F32 (models/released.py)");
+    const syn::gguf::gguf_file& f = file.gguf();
+    const syn::models::clip_model m = load_clip_or_throw(file);
+    const syn::models::clip_config& c = m.config;
+    syn::graph::session sess(m.graph, threads);
+
+    // An image already normalized (clip.cpp's clip_image_f32): N(0, 1) per channel value.
+    std::mt19937_64 gen(seed);
+    std::normal_distribution<float> normal(0.0f, 1.0f);
+    std::vector<float> image(3 * c.image_size * c.image_size);
+    for (float& v : image) v = normal(gen);
+    const std::size_t grid = c.grid(), patches = grid * grid, s2 = c.scale_factor * c.scale_factor,
+                      tokens = patches / s2;
+    if (seq != 0 && seq != patches)
+        throw std::invalid_argument("--seq " + std::to_string(seq) + ": this image encoder's sequence is its " +
+                                    std::to_string(patches) + " patches");
+    std::vector<float> emb(tokens * c.n_embd_text);
+    auto update = [&] {
+        if (!syn::models::encode(sess, m, image, emb)) throw std::logic_error("synapse refused the image");
+    };
+
+    const auto products = clip_products(f, c);
+    d.format = eaw::synapse::variant_by_class(f, products, {"attn", "ffn", "proj"});
+    d.parameters = {{"d_model", c.n_embd}, {"heads", c.n_head}, {"ffn", c.n_ff},        {"layers", c.n_layer},
+                    {"seq", patches},      {"image_size", c.image_size}, {"patch_size", c.patch_size},
+                    {"tokens", tokens},    {"d_text", c.n_embd_text}};
+    if (!file.slug().empty()) d.parameters.emplace_back("model", file.slug());
+    d.input_shape = {3, c.image_size, c.image_size};
+    // The products' FMAs: the patch embedding (3 p^2 inputs per patch), the blocks as the
+    // synthetic encoder's over seq = the patches, and the projector (d_model s^2 inputs
+    // per output token).
+    const auto dn = static_cast<double>(patches), dd = static_cast<double>(c.n_embd), df = static_cast<double>(c.n_ff);
+    d.work_per_update =
+        2.0 * dn * 3.0 * static_cast<double>(c.patch_size * c.patch_size) * dd +
+        static_cast<double>(c.n_layer) * (2.0 * dn * (4.0 * dd * dd + 2.0 * dd * df) + 4.0 * dn * dn * dd) +
+        2.0 * static_cast<double>(tokens) * dd * static_cast<double>(s2) * static_cast<double>(c.n_embd_text);
+    d.threads = static_cast<int>(sess.threads());
+    eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
+
+    // The reference, opened and checked before the run, so a bad file fails at once.
+    const eaw::synapse::model_file rfile(reference);
+    file.check_same_origin(rfile);
+    const syn::models::clip_model rm = load_clip_or_throw(rfile);
+    const syn::models::clip_config& rc = rm.config;
+    if (rc.image_size != c.image_size || rc.patch_size != c.patch_size || rc.n_embd != c.n_embd ||
+        rc.n_ff != c.n_ff || rc.n_layer != c.n_layer || rc.n_head != c.n_head || rc.eps != c.eps ||
+        rc.scale_factor != c.scale_factor || rc.n_embd_text != c.n_embd_text)
+        throw std::runtime_error("--reference " + reference + " is not the same shape of encoder");
+    const std::string rformat =
+        eaw::synapse::variant_by_class(rfile.gguf(), clip_products(rfile.gguf(), rc), {"attn", "ffn", "proj"});
+    eaw::synapse::check_same_rest(file, rfile, products);
+
+    const auto t = eaw::run(sched, update);
+
+    syn::graph::session rsess(rm.graph, threads);
+    std::vector<float> remb(emb.size());
+    if (!syn::models::encode(rsess, rm, image, remb)) throw std::logic_error("synapse refused the reference image");
+    const std::vector<double> ref(remb.begin(), remb.end());
+    const auto p = eaw::synapse::compare(emb, ref, d.format,
+                                         "normwise (Frobenius) over the tokens x d_text image embeddings, against "
+                                         "the --reference encoder in synapse on the same image; max_abs_error "
+                                         "elementwise; cosine_similarity of the two",
+                                         rformat);
+    d.notes += "; reference " + std::filesystem::path(reference).filename().string();
+    eaw::emit(eaw::result(d, sched, t, p), out);
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) try {
+    eaw::options o(argc, argv);
+    if (o.help()) {
+        std::cout << usage;
+        return 0;
+    }
+    eaw::description d;
+    d.workload = "encoder";
+    d.command = o.command();
+    d.machine = o.str("machine", "");
+    if (d.machine.empty()) throw std::invalid_argument("--machine is required (the hardware id)");
+    const std::string model = o.str("model", "");
+    if (model.empty()) throw std::invalid_argument("--model is required (a GGUF file: models/synthetic.py)");
+    const bool seq_given = o.has("seq");
+    const long long seq = o.integer("seq", 197);
+    if (seq < 1 || seq > 1 << 16) throw std::invalid_argument("--seq: 1 to 65536 tokens");
+    const long long threads = o.integer("threads", std::max(eaw::physical_cores(), 1));
+    if (threads < 1 || threads > 4096) throw std::invalid_argument("--threads: 1 to 4096");
+    const auto seed = static_cast<std::uint64_t>(o.integer("seed", 1));
+    const std::string reference = o.str("reference", "");
+    const auto sched = eaw::schedule::from(o);
+    const std::string out = o.str("out", "");
+    o.check_all_used();
+
+    const eaw::synapse::model_file file(model);
     // synapse's session runs on a team of MTL5's process-wide pool, which is one thread
     // unless sized before its first use: size it to --threads (clamped to the hardware).
     mtl::parallel::configure(static_cast<unsigned>(threads));
-    syn::graph::session sess(*g, static_cast<unsigned>(threads));
+    if (file.gguf().get<std::string_view>("general.architecture") == std::string_view{"clip"})
+        return run_clip(d, file, reference, seq_given ? static_cast<std::size_t>(seq) : 0,
+                        static_cast<unsigned>(threads), seed, sched, out);
+
+    const syn::gguf::gguf_file& f = file.gguf();
+    const shape s = read_shape(f);
+    const auto n = static_cast<std::size_t>(seq);
+    const blocks bl = build_blocks(f, s, n);
+    syn::graph::session sess(bl.graph, static_cast<unsigned>(threads));
 
     std::mt19937_64 gen(seed);
     std::normal_distribution<float> normal(0.0f, 1.0f);
@@ -274,12 +403,12 @@ int main(int argc, char** argv) try {
 
     // One update: the tokens in, the blocks run, the output complete.
     auto update = [&] {
-        const std::span<float> in = sess.tensor(input);
+        const std::span<float> in = sess.tensor(bl.input);
         std::copy(tokens.begin(), tokens.end(), in.begin());
         if (!sess.run_rows(n)) throw std::logic_error("synapse refused the run");
     };
 
-    d.format = eaw::synapse::variant_by_class(f, products, {"attn", "ffn"});
+    d.format = eaw::synapse::variant_by_class(f, bl.products, {"attn", "ffn"});
     d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
     d.input_shape = {n, s.d};
     // The products' FMAs: the four d x d projections and the two FFN products per token,
@@ -289,14 +418,46 @@ int main(int argc, char** argv) try {
     d.threads = static_cast<int>(sess.threads());
     eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
 
+    // The --reference file, opened and checked before the run, so a bad one fails at once.
+    std::optional<eaw::synapse::model_file> rfile;
+    std::optional<blocks> rb;
+    std::string rformat;
+    if (!reference.empty()) {
+        rfile.emplace(reference);
+        file.check_same_origin(*rfile);
+        const shape rs = read_shape(rfile->gguf());
+        if (rs.d != s.d || rs.heads != s.heads || rs.ffn != s.ffn || rs.layers != s.layers || rs.eps != s.eps)
+            throw std::runtime_error("--reference " + reference + " is not the same shape of model");
+        rb.emplace(build_blocks(rfile->gguf(), rs, n));
+        rformat = eaw::synapse::variant_by_class(rfile->gguf(), rb->products, {"attn", "ffn"});
+        eaw::synapse::check_same_rest(file, *rfile, bl.products);
+    }
+
     const auto t = eaw::run(sched, update);
 
-    const std::span<const float> y = sess.tensor(x);
-    const dense ref = reference(f, s, tokens, n);
-    const auto p = eaw::synapse::compare(y.first(n * s.d), ref.v, d.format,
-                                         "normwise (Frobenius) over the seq x d_model output, against the "
-                                         "same blocks in double with GELU's tanh form, on the file's weights "
-                                         "dequantized and unquantized activations; max_abs_error elementwise");
+    const std::span<const float> y = sess.tensor(bl.output).first(n * s.d);
+    eaw::precision p;
+    if (reference.empty()) {
+        const dense ref = reference_blocks(f, s, tokens, n);
+        p = eaw::synapse::compare(y, ref.v, d.format,
+                                  "normwise (Frobenius) over the seq x d_model output, against the "
+                                  "same blocks in double with GELU's tanh form, on the file's weights "
+                                  "dequantized and unquantized activations; max_abs_error elementwise");
+    } else {
+        // The same blocks of the --reference file (its F32 weights, say), in synapse, on the
+        // same tokens: the error of the weights' scheme as well as of the arithmetic.
+        syn::graph::session rsess(rb->graph, static_cast<unsigned>(threads));
+        std::copy(tokens.begin(), tokens.end(), rsess.tensor(rb->input).begin());
+        if (!rsess.run_rows(n)) throw std::logic_error("synapse refused the reference run");
+        const std::span<const float> ry = rsess.tensor(rb->output).first(n * s.d);
+        const std::vector<double> ref(ry.begin(), ry.end());
+        p = eaw::synapse::compare(y, ref, d.format,
+                                  "normwise (Frobenius) over the seq x d_model output, against the same "
+                                  "blocks of the --reference model in synapse on the same tokens; "
+                                  "max_abs_error elementwise",
+                                  rformat);
+        d.notes += "; reference " + std::filesystem::path(reference).filename().string();
+    }
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
 } catch (const std::exception& e) {

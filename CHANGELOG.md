@@ -7,6 +7,19 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The transformer on a released model, SmolVLM-256M-Instruct** (issue #5): its text
+  model in `eaw-decoder` and its image encoder in `eaw-encoder`, in every scheme.
+  - **Model files:** `models/released.py` fetches the release pinned to its Hugging Face
+    revision and SHA-256, and writes it in each scheme from its F16, keeping the rest of
+    the release and recording it (`eaw.released.*`; the result's
+    `reproducibility.dependencies.model`).
+  - **`--reference FILE`:** the precision against another file of the model, its F32,
+    run by synapse on the same input: the weights' error as well as the arithmetic's.
+  - **Image encoder:** an mmproj file runs synapse's whole `load_clip` encoder (the patch
+    embedding, the blocks, the projector) on one image, with its projector a weight class
+    of its own (`proj`).
+  - **Pages:** each released model is a slice of its class, and the summary page has a
+    table of its schemes: latency, energy, weights and precision.
 - **The transformer's quantization schemes** (issue #5): the encoder and decoder run in
   every scheme synapse has, F32, F16, BF16, Q4_0, Q5_0, Q8_0, Q4_K and Q6_K, a scheme per
   weight class (attention, FFN, embeddings).

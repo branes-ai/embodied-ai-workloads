@@ -97,14 +97,17 @@ CLASSES = [
      "bidirectional attention over all N, in f32 activations and the weights' scheme. The "
      "shapes are ViT's: d_model 256, 384 and 768 (heads 4, 6, 12; FFN 4 d_model), and N from "
      "64 to 197 (a 224 × 224 image in 16 × 16 patches, plus the class token), on synthetic "
-     "weights. The memory is synapse's arena and states, plus the weights in their scheme."),
+     "weights; and SmolVLM-256M's whole image encoder (12 blocks of d_model 768 over 1024 "
+     "patches, and its projector), in each scheme against its F32. The memory is synapse's "
+     "arena and states, plus the weights in their scheme."),
     ("decoder", "Transformer: decoder step", "Transformer: decoder step", ("decoder",),
      "The transformer stage's decoder on synapse, on the CPU: one token through a Llama "
      "block (RMSNorm, RoPE, attention over a KV cache of P tokens, a SwiGLU FFN) and the "
      "logits, with P from 64 to 512, in f32 activations, an F16 KV cache and the weights' "
      "scheme. The shapes are the encoder's widths, d_model 256, 384 and 768 (heads 4, 6, 12, "
      "as many KV heads; FFN 768, 1024, 2048), with a vocabulary of 1024, on synthetic "
-     "weights. The memory is synapse's arena and states (the KV cache), plus the weights."),
+     "weights; and SmolVLM-256M's text model (30 blocks of d_model 576), in each scheme "
+     "against its F32. The memory is synapse's arena and states (the KV cache), plus the weights."),
 ]
 
 # The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
@@ -402,16 +405,20 @@ SLICES = {"msckf": {"split": "eliminate",
           "mpc": {"split": "method", "sweeps": [("horizon", {}, 20)]},
           # A slice per model shape, every size of it fixed, swept over the sequence; 197
           # is ViT's (a 224 x 224 image in 16 x 16 patches, plus the class token).
+          # A released model's image encoder (models/released.py) is one slice, at its one
+          # sequence, the image's patches.
           "encoder": {"split": None,
                       "sweeps": [("seq", {"d_model": d, "heads": h, "ffn": 4 * d, "layers": 1}, 197)
-                                 for d, h in ((256, 4), (384, 6), (768, 12))]},
+                                 for d, h in ((256, 4), (384, 6), (768, 12))] +
+                                [("seq", {"model": "smolvlm-256m-mmproj"}, 1024)]},
           # Likewise per decoder shape (models/synthetic.py's), swept over the KV cache's
           # length; 256 is the middle of the plan's 64 to 512.
           # The decoder's slices split by the KV cache's format (synapse has F16 only).
           "decoder": {"split": "kv_cache",
                       "sweeps": [("context", {"d_model": d, "heads": h, "kv_heads": h, "ffn": f, "layers": 1,
                                               "vocab": 1024}, 256)
-                                 for d, h, f in ((256, 4, 768), (384, 6, 1024), (768, 12, 2048))]}}
+                                 for d, h, f in ((256, 4, 768), (384, 6, 1024), (768, 12, 2048))] +
+                                [("context", {"model": "smolvlm-256m"}, 256)]}}
 
 
 def _slice_name(workload, split, fixed):
@@ -580,6 +587,53 @@ def render_xue_summary(workload, groups):
         elif key:
             lines += ["No result at %s = %s records its utilization yet.\n" % (key, nominal)]
     return lines
+
+
+def _released_slice(name):
+    """Whether a slice is a released model's: its fixed parameters name the model."""
+    for workload, spec in SLICES.items():
+        if not name.startswith(workload + ", "):
+            continue
+        split = None if spec["split"] is None else name[len(workload) + 2:].split(", ", 1)[0]
+        return any("model" in fixed and name == _slice_name(workload, split, fixed)
+                   for _, fixed, _ in spec["sweeps"])
+    return False
+
+
+def render_schemes(name, groups):
+    """A released model's schemes side by side at the nominal size: each scheme's latency,
+    energy, weights and precision against its reference (the model in F32), the newest
+    run of each machine, backend and scheme. [] for any other slice."""
+    if not _released_slice(name):
+        return []
+    key, nominal = _nominal(name)
+    rows = [(rel, r) for g in groups.values() for rel, r in g
+            if r["conditions"]["parameters"].get(key) == nominal]
+    if not rows:
+        return []
+    order = {s: i for i, s in enumerate(("f32", "f16", "bf16", "q8_0", "q5_0", "q4_k", "q4_0"))}
+    # The newest of each run and scheme per reference: a run against F32 and one against
+    # another reference are two rows.
+    by_ref = defaultdict(list)
+    for rel, r in rows:
+        by_ref[(r.get("precision") or {}).get("reference_format")].append((rel, r))
+    newest = [r for g in by_ref.values() for r in _newest(g)]
+    table = []
+    for r in sorted(newest, key=lambda r: (_machine(r), _run_label(r),
+                                                  order.get(r["variant"].split(" ")[0], len(order)),
+                                                  r["variant"], (r.get("precision") or {}).get("reference_format") or "")):
+        p, m = r.get("precision") or {}, r.get("memory") or {}
+        num = lambda v, f: "—" if not isinstance(v, (int, float)) else f % v
+        table.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
+            machine_name(_machine(r)), _run_label(r), r["variant"], _fmt_mj(r["latency"]["p50_ms"]),
+            _fmt_mj(_energy(r)), num(m.get("model_mb"), "%.0f"), num(p.get("max_rel_error"), "%.2g"),
+            num(p.get("cosine_similarity"), "%.6f"), num(p.get("kl_divergence"), "%.2g"),
+            p.get("reference_format") or "—"))
+    return ["Each scheme of the model at %s = %s, against its reference: the same model in the "
+            "reference's scheme (F32), run by synapse on the same input. The error is the "
+            "weights' scheme's as well as the arithmetic's.\n" % (key, nominal),
+            "| Machine | Run | Scheme | p50 (ms) | Energy (mJ) | Weights (MB) | Rel. error | Cosine | KL | Reference |",
+            "|---|---|---|---|---|---|---|---|---|---|"] + table + [""]
 
 
 def render_peaks(results, workloads):
@@ -1027,6 +1081,7 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
     for workload in sorted(by):
         if several:
             lines.append("## %s\n" % workload)
+        lines += render_schemes(workload, by[workload])
         lines += render_xue_summary(workload, by[workload])
     lines += peak_lines
     lines.append(MARKER + "\n")

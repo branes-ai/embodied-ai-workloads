@@ -36,6 +36,8 @@
 #include <cstddef>
 #include <cstdint>
 #include <exception>
+#include <filesystem>
+#include <optional>
 #include <iostream>
 #include <random>
 #include <span>
@@ -59,7 +61,7 @@ using eaw::synapse::decode;
 using eaw::synapse::tensor;
 
 constexpr const char* usage =
-    "eaw-decoder --machine ID --model FILE.gguf --context P [--threads T]\n"
+    "eaw-decoder --machine ID --model FILE.gguf --context P [--threads T] [--reference FILE.gguf]\n"
     "            [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 std::string layer_tensor(std::size_t layer, const char* suffix) {
@@ -134,7 +136,7 @@ void rope(std::vector<double>& x, std::size_t head_dim, double base, std::size_t
         }
 }
 
-std::vector<double> reference(const syn::gguf::gguf_file& f, const syn::models::llama_config& c,
+std::vector<double> reference_double(const syn::gguf::gguf_file& f, const syn::models::llama_config& c,
                               const std::vector<std::uint32_t>& tokens) {
     const std::size_t n = tokens.size(), d = c.n_embd, hd = c.head_dim, kvd = c.n_head_kv * hd;
     const std::size_t group = c.n_head / c.n_head_kv;
@@ -194,6 +196,77 @@ std::vector<double> reference(const syn::gguf::gguf_file& f, const syn::models::
 
 }  // namespace
 
+/// The product weights by class (attn, ffn and embd: the token embeddings, which every
+/// step looks its token up in, and the logits' projection), each checked for its shape.
+std::vector<eaw::synapse::product> decoder_products(const syn::gguf::gguf_file& f, const syn::models::llama_config& c) {
+    const std::size_t hd = c.head_dim, kvd = c.n_head_kv * hd;
+    std::vector<eaw::synapse::product> products;
+    for (std::size_t l = 0; l < c.n_layer; ++l) {
+        const struct {
+            const char* name;
+            std::size_t rows, cols;
+            const char* cls;
+        } weights[] = {{"attn_q.weight", c.n_head * hd, c.n_embd, "attn"},
+                       {"attn_k.weight", kvd, c.n_embd, "attn"},
+                       {"attn_v.weight", kvd, c.n_embd, "attn"},
+                       {"attn_output.weight", c.n_embd, c.n_head * hd, "attn"},
+                       {"ffn_gate.weight", c.n_ff, c.n_embd, "ffn"},
+                       {"ffn_up.weight", c.n_ff, c.n_embd, "ffn"},
+                       {"ffn_down.weight", c.n_embd, c.n_ff, "ffn"}};
+        for (const auto& w : weights) products.push_back({&tensor(f, layer_tensor(l, w.name), w.rows, w.cols), w.cls});
+    }
+    // The logits' projection is output.weight if the model has one, else the embeddings,
+    // which it is tied to.
+    products.push_back({&tensor(f, "token_embd.weight", c.n_vocab, c.n_embd), "embd"});
+    if (f.find_tensor("output.weight") != nullptr)
+        products.push_back({&tensor(f, "output.weight", c.n_vocab, c.n_embd), "embd"});
+    return products;
+}
+
+/// The --reference model (the same model in another scheme, F32 say), opened and checked
+/// before the timed run: the same shape and forward pass, from the same release or seed.
+struct reference_model {
+    eaw::synapse::model_file file;
+    syn::models::llama_model model;
+    std::string format;
+
+    reference_model(const std::string& path, const eaw::synapse::model_file& primary,
+                    const syn::models::llama_config& c, std::size_t context)
+        : file(path), model(load(file, context)) {
+        primary.check_same_origin(file);
+        const syn::models::llama_config& r = model.config;
+        const auto& a = r.rope_scaling;
+        const auto& b = c.rope_scaling;
+        if (r.arch != c.arch || r.rope != c.rope || r.n_layer != c.n_layer || r.n_embd != c.n_embd ||
+            r.n_ff != c.n_ff || r.n_head != c.n_head || r.n_head_kv != c.n_head_kv || r.head_dim != c.head_dim ||
+            r.n_vocab != c.n_vocab || r.rms_eps != c.rms_eps || r.rope_base != c.rope_base ||
+            r.n_ctx_orig != c.n_ctx_orig || r.attn_temp_scale != c.attn_temp_scale ||
+            a.freq_scale != b.freq_scale || a.ext_factor != b.ext_factor || a.attn_factor != b.attn_factor ||
+            a.corr_low != b.corr_low || a.corr_high != b.corr_high)
+            throw std::runtime_error("--reference " + path + " is not the same model: its shape or its forward "
+                                     "pass (RoPE, norm) differs");
+        format = eaw::synapse::variant_by_class(file.gguf(), decoder_products(file.gguf(), r), {"attn", "ffn", "embd"});
+        eaw::synapse::check_same_rest(primary, file, decoder_products(primary.gguf(), c));
+    }
+
+    static syn::models::llama_model load(const eaw::synapse::model_file& f, std::size_t context) {
+        auto m = syn::models::load_llama(f.gguf(), context, 1);
+        if (!m) throw std::runtime_error("synapse cannot build --reference " + f.path() + ": " +
+                                         std::string(to_string(m.error().code)));
+        return std::move(*m);
+    }
+
+    /// The next-token logits after the same tokens at the same positions, in synapse.
+    std::vector<double> logits(const std::vector<std::uint32_t>& tokens, unsigned threads) const {
+        syn::graph::session rs(model.graph, threads);
+        for (std::size_t pos = 0; pos < tokens.size(); ++pos)
+            if (!rs.run(syn::graph::step{tokens[pos], static_cast<std::uint32_t>(pos)}))
+                throw std::logic_error("synapse refused a reference step");
+        const std::span<const float> l = rs.tensor(model.logits).first(model.config.n_vocab);
+        return {l.begin(), l.end()};
+    }
+};
+
 int main(int argc, char** argv) try {
     eaw::options o(argc, argv);
     if (o.help()) {
@@ -212,6 +285,7 @@ int main(int argc, char** argv) try {
     const long long threads = o.integer("threads", std::max(eaw::physical_cores(), 1));
     if (threads < 1 || threads > 4096) throw std::invalid_argument("--threads: 1 to 4096");
     const auto seed = static_cast<std::uint64_t>(o.integer("seed", 1));
+    const std::string reference = o.str("reference", "");
     const auto sched = eaw::schedule::from(o);
     const std::string out = o.str("out", "");
     o.check_all_used();
@@ -224,7 +298,7 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("synapse cannot build " + model + ": " + std::string(to_string(m.error().code)) +
                                  (m.error().name.empty() ? "" : " (" + m.error().name + ")"));
     const syn::models::llama_config& c = m->config;
-    check_plain_llama(f, c);
+    if (reference.empty()) check_plain_llama(f, c);   // the double reference's model
     const std::size_t hd = c.head_dim, kvd = c.n_head_kv * hd;
 
     // synapse's session runs on a team of MTL5's process-wide pool, which is one thread
@@ -246,31 +320,12 @@ int main(int argc, char** argv) try {
             throw std::logic_error("synapse refused the step");
     };
 
-    std::vector<eaw::synapse::product> products;
-    for (std::size_t l = 0; l < c.n_layer; ++l) {
-        const struct {
-            const char* name;
-            std::size_t rows, cols;
-            const char* cls;
-        } weights[] = {{"attn_q.weight", c.n_head * hd, c.n_embd, "attn"},
-                       {"attn_k.weight", kvd, c.n_embd, "attn"},
-                       {"attn_v.weight", kvd, c.n_embd, "attn"},
-                       {"attn_output.weight", c.n_embd, c.n_head * hd, "attn"},
-                       {"ffn_gate.weight", c.n_ff, c.n_embd, "ffn"},
-                       {"ffn_up.weight", c.n_ff, c.n_embd, "ffn"},
-                       {"ffn_down.weight", c.n_embd, c.n_ff, "ffn"}};
-        for (const auto& w : weights) products.push_back({&tensor(f, layer_tensor(l, w.name), w.rows, w.cols), w.cls});
-    }
-    // The embeddings' class: the token embeddings, which every step looks its token up in,
-    // and the logits' projection, output.weight if the model has one (else the embeddings,
-    // which it is tied to).
-    products.push_back({&tensor(f, "token_embd.weight", c.n_vocab, c.n_embd), "embd"});
-    if (f.find_tensor("output.weight") != nullptr)
-        products.push_back({&tensor(f, "output.weight", c.n_vocab, c.n_embd), "embd"});
+    const auto products = decoder_products(f, c);
     d.format = eaw::synapse::variant_by_class(f, products, {"attn", "ffn", "embd"});
     // The KV cache's format: synapse's cache holds F16 (kernels::kv_layer), its only one.
     d.parameters = {{"d_model", c.n_embd}, {"heads", c.n_head}, {"kv_heads", c.n_head_kv}, {"ffn", c.n_ff},
                     {"layers", c.n_layer},  {"vocab", c.n_vocab}, {"context", p},      {"kv_cache", "f16"}};
+    if (!file.slug().empty()) d.parameters.emplace_back("model", file.slug());
     d.input_shape = {1, c.n_embd};
     // The products' FMAs for one token: Q, K, V and the output projection, the three FFN
     // products, the attention's q.k and its weighted sum of V over P + 1 positions per
@@ -284,15 +339,32 @@ int main(int argc, char** argv) try {
     d.threads = static_cast<int>(sess.threads());
     eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
 
+    std::optional<reference_model> rmodel;   // before the run, so a bad file fails at once
+    if (!reference.empty()) rmodel.emplace(reference, file, c, tokens.size());
+
     const auto t = eaw::run(sched, update);
 
     const std::span<const float> logits = sess.tensor(m->logits).first(c.n_vocab);
-    const auto ref = reference(f, c, tokens);
-    auto prec = eaw::synapse::compare(logits, ref, d.format,
-                                      "normwise (Frobenius) over the step's n_vocab logits, against the same model "
-                                      "in double over the whole sequence, on the file's weights dequantized and "
-                                      "unquantized activations; max_abs_error elementwise; "
-                                      "kl_divergence of the reference's next-token distribution from the step's");
+    eaw::precision prec;
+    std::vector<double> ref;
+    if (reference.empty()) {
+        ref = reference_double(f, c, tokens);
+        prec = eaw::synapse::compare(logits, ref, d.format,
+                                     "normwise (Frobenius) over the step's n_vocab logits, against the same model "
+                                     "in double over the whole sequence, on the file's weights dequantized and "
+                                     "unquantized activations; max_abs_error elementwise; "
+                                     "kl_divergence of the reference's next-token distribution from the step's");
+    } else {
+        // The error of the weights' scheme as well as of the arithmetic.
+        ref = rmodel->logits(tokens, static_cast<unsigned>(threads));
+        prec = eaw::synapse::compare(logits, ref, d.format,
+                                     "normwise (Frobenius) over the step's n_vocab logits, against the "
+                                     "--reference model in synapse after the same tokens; max_abs_error "
+                                     "elementwise; kl_divergence of the reference's next-token distribution "
+                                     "from the step's",
+                                     rmodel->format);
+        d.notes += "; reference " + std::filesystem::path(reference).filename().string();
+    }
     prec.kl_divergence = eaw::synapse::kl_divergence(logits, ref);
     eaw::emit(eaw::result(d, sched, t, prec), out);
     return 0;
