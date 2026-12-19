@@ -168,7 +168,7 @@ def test_configurations_tied_in_both_stay_on_the_front_and_share_a_marker():
     sf.front(pts, viable=32)
     assert [p["front"] for p in pts] == [True, True]
     svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (1, 100))
-    assert svg.count('<g class="pt ') == 1 and "cpu generic and cpu simd: 512" in svg
+    assert svg.count('<g class="pt ') == 1 and "cpu generic: 512" in svg
     assert sf.table(pts, "n", str).count("<tr><td>") == 2
 
 
@@ -192,14 +192,19 @@ def test_the_mpc_text_claims_the_horizon_ratio_not_a_compute_ratio():
     assert "25 times its horizon" in text and "25 times the compute" not in text
 
 
-def test_only_alike_points_share_a_marker():
-    """A measured and a stand-in power, or a capped and an uncapped size, keep their own."""
+def test_one_marker_per_place_each_configuration_with_its_own_claims():
+    """Configurations at one place share a marker, so no hit area hides another, and its
+    tooltip gives each its own power source and caret."""
     base = {"machine": "IQ-8275 EVK", "size": 512, "w": 16.0, "p99": 1.0}
-    pts = [dict(base, cfg="a", standin=True, top=True), dict(base, cfg="b", standin=False, top=True),
-           dict(base, cfg="c", standin=True, top=False)]
+    pts = [dict(base, cfg="a", standin=True, top=True), dict(base, cfg="b", standin=False, top=False)]
     sf.front(pts, viable=32)
     svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (1, 100))
-    assert svg.count('<g class="pt ') == 3 and " and " not in svg
+    assert svg.count('<g class="pt ') == 1 and svg.count('class="hit"') == 1
+    tip = svg[svg.rindex("<title>"):]
+    assert ("a: 512 (not limited by the budget: the largest size that ran); 16 W, a stand-in" in tip
+            and "b: 512; 16 W above idle" in tip)
+    marker = svg[svg.index('<g class="pt '):svg.index('class="hit"')]
+    assert "front" in marker and "standin" not in marker   # one of the two is measured
 
 
 def test_every_plotted_configuration_is_listed_outside_the_svg():

@@ -332,32 +332,35 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
         if len(fr) > 1:
             o.append('<polyline class="frontline %s" points="%s"/>' % (mark(m)[0], " ".join(
                 "%.1f,%.1f" % (px(p["w"]), py(p["size"])) for p in fr)))
-    groups = {}   # points at the same place: one marker, its tooltip naming each
+    groups = {}   # points of a machine at one place: one marker, so every tooltip is reachable
     for p in drawn:
-        # Only points alike in their power's source and their caret merge, so the
-        # tooltip's claims hold for each configuration it names.
-        groups.setdefault((p["machine"], round(px(p["w"]), 1), round(py(p["size"]), 1),
-                           bool(p.get("standin")), bool(p.get("top"))), []).append(p)
-    for same in sorted(groups.values(), key=lambda g: any(q["front"] for q in g)):
-        p = dict(max(same, key=lambda q: q["front"]))
-        if len(same) > 1:
-            p["cfg"] = " and ".join(sorted({q["cfg"] for q in same}))
-        slot, shape = mark(p["machine"])
-        x, y = px(p["w"]), py(p["size"])
+        groups.setdefault((p["machine"], round(px(p["w"]), 1), round(py(p["size"]), 1)), []).append(p)
+
+    def claim(p):   # one configuration's line of the tooltip, with its own provenance
         size = str(p["size"]) if isinstance(p["size"], int) else yfmt(p["size"])
         if p.get("standin"):
             power = "%.3g %s, a stand-in: %s" % (p["w"], unit, STANDIN[p["machine"]][1])
         else:
             power = "%.3g %s above idle" % (p["w"], unit)
-        tip = "%s, %s: %s%s; %s" % (p["machine"], p["cfg"], size,
-                                     " (not limited by the budget: the largest size that ran)"
-                                     if p.get("top") else "", power)
-        cls = ("front" if p["front"] else "dom") + (" standin" if p.get("standin") else "")
-        k = 1.0 if p["front"] else 0.7   # every point the budget did not limit, smaller off the front
+        return "%s: %s%s; %s" % (p["cfg"], size, " (not limited by the budget: the largest "
+                                 "size that ran)" if p.get("top") else "", power)
+
+    for same in sorted(groups.values(), key=lambda g: any(q["front"] for q in g)):
+        same = sorted(same, key=lambda q: (not q["front"], q["cfg"]))
+        p = same[0]
+        slot, shape = mark(p["machine"])
+        x, y = px(p["w"]), py(p["size"])
+        tip = "%s, %s" % (p["machine"], claim(p)) if len(same) == 1 else "%s: %s" % (
+            p["machine"], " | ".join(claim(q) for q in same))
+        front_ = any(q["front"] for q in same)
+        # A stand-in style only when every configuration there is a stand-in.
+        cls = ("front" if front_ else "dom") + (" standin" if all(q.get("standin") for q in same) else "")
+        k = 1.0 if front_ else 0.7   # every point the budget did not limit, smaller off the front
         cap = ('<path class="capmark" d="M%.1f %.1f l%.1f %.1f l%.1f %.1f"/>'
-               % (x - 4 * k, y - 10 * k, 4 * k, -6 * k, 4 * k, 6 * k) if p.get("top") else "")
+               % (x - 4 * k, y - 10 * k, 4 * k, -6 * k, 4 * k, 6 * k)
+               if any(q.get("top") for q in same) else "")
         o.append('<g class="pt %s">%s%s<circle class="hit" cx="%.1f" cy="%.1f" r="10"/>'
-                 '<title>%s</title></g>' % (slot, _marker(shape, x, y, 5.5 if p["front"] else 3.5, cls),
+                 '<title>%s</title></g>' % (slot, _marker(shape, x, y, 5.5 if front_ else 3.5, cls),
                                             cap, x, y, escape(tip)))
     o.append("</svg>")
     return "".join(o)
