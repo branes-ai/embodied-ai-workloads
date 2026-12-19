@@ -111,6 +111,32 @@ jobs:
               assert r["memory"]["model_mb"] > 0 and r["memory"]["allocated_mb"] > 0, r["memory"]
               assert r["reproducibility"]["dependencies"]["synapse"], r["reproducibility"]
           EOF
+          # The decoder refuses a model its double reference does not compute (YaRN RoPE
+          # here), and names the logits' scheme in its variant (an F16 embedding: mixed).
+          python - "$RUNNER_TEMP/models" <<'EOF'
+          import sys
+          sys.path.insert(0, "models")
+          import numpy as np, gguf, synthetic
+          d = sys.argv[1]
+          synthetic.write_decoder(d + "/yarn.gguf", 64, 4, vocab=256, extra_keys=[
+              ("add_string", "llama.rope.scaling.type", "yarn"), ("add_float32", "llama.rope.scaling.factor", 4.0)])
+          add = gguf.GGUFWriter.add_tensor
+          gguf.GGUFWriter.add_tensor = lambda w, name, t, *a, **k: add(
+              w, name, t.astype(np.float16) if name == "token_embd.weight" else t, *a, **k)
+          synthetic.write_decoder(d + "/embd-f16.gguf", 64, 4, vocab=256)
+          EOF
+          set +e
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/yarn.gguf" --context 8 --updates 2 2> "$RUNNER_TEMP/yarn.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/yarn.err"
+          test "$rc" -eq 2
+          grep -q "plain Llama only, and this model has RoPE scaling" "$RUNNER_TEMP/yarn.err"
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/embd-f16.gguf" --context 8 --updates 2 --out "$RUNNER_TEMP/embd-f16.json"
+          python -c "import json, sys; v = json.load(open(sys.argv[1]))['variant']; assert v == 'mixed', v" \
+            "$RUNNER_TEMP/embd-f16.json"
           # A model without one of its weights is refused with the reason, not a crash.
           python - "$RUNNER_TEMP/models/no-q.gguf" <<'EOF'
           import sys

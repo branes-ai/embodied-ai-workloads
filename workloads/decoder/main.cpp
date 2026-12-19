@@ -63,6 +63,28 @@ std::string layer_tensor(std::size_t layer, const char* suffix) {
     return "blk." + std::to_string(layer) + "." + suffix;
 }
 
+/// Refuses a model the double reference does not compute: load_llama also builds Qwen2
+/// and Mistral 3 (biases, NeoX RoPE, attention temperature), RoPE frequency factors and
+/// YaRN scaling, and the reference is plain Llama, so the error would measure a
+/// different function, not the step's precision.
+void check_plain_llama(const syn::gguf::gguf_file& f, const syn::models::llama_config& c) {
+    const auto refuse = [](const std::string& what) {
+        throw std::runtime_error("the double reference computes plain Llama only, and this model has " + what);
+    };
+    if (c.arch != syn::models::architecture::llama || c.rope != syn::kernels::rope_mode::normal)
+        refuse("another architecture than llama");
+    const syn::kernels::rope_scaling none{};
+    if (c.rope_scaling.freq_scale != none.freq_scale || c.rope_scaling.ext_factor != none.ext_factor ||
+        c.rope_scaling.attn_factor != none.attn_factor)
+        refuse("RoPE scaling");
+    if (c.attn_temp_scale != 0.0f) refuse("an attention temperature");
+    for (const auto& t : f.tensors()) {
+        const std::string_view name = t.name;
+        if (name == "rope_freqs.weight") refuse("RoPE frequency factors (rope_freqs.weight)");
+        if (name.size() >= 5 && name.substr(name.size() - 5) == ".bias") refuse("a bias, " + std::string(name));
+    }
+}
+
 // ---- the reference: the same model in double, over the whole sequence ---------------
 
 struct weights {
@@ -199,6 +221,7 @@ int main(int argc, char** argv) try {
         throw std::runtime_error("synapse cannot build " + model + ": " + std::string(to_string(m.error().code)) +
                                  (m.error().name.empty() ? "" : " (" + m.error().name + ")"));
     const syn::models::llama_config& c = m->config;
+    check_plain_llama(f, c);
     const std::size_t hd = c.head_dim, kvd = c.n_head_kv * hd;
 
     // synapse's session runs on a team of MTL5's process-wide pool, which is one thread
@@ -230,6 +253,9 @@ int main(int argc, char** argv) try {
         for (const auto& [name, rc] : products)
             schemes.push_back(scheme_name(tensor(f, layer_tensor(l, name), rc.first, rc.second)));
     }
+    // The logits' projection too: output.weight if the model has one, else the embeddings.
+    const bool untied = f.find_tensor("output.weight") != nullptr;
+    schemes.push_back(scheme_name(tensor(f, untied ? "output.weight" : "token_embd.weight", c.n_vocab, c.n_embd)));
     d.format = eaw::synapse::variant_of(schemes);
     d.parameters = {{"d_model", c.n_embd}, {"heads", c.n_head}, {"kv_heads", c.n_head_kv}, {"ffn", c.n_ff},
                     {"layers", c.n_layer},  {"vocab", c.n_vocab}, {"context", p}};

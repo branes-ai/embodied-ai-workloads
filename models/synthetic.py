@@ -152,8 +152,9 @@ def write_encoder(path, d_model, heads, ffn=None, layers=1, seed=1):
     return _write(path, ARCH, seed, keys, tensors)
 
 
-def write_decoder(path, d_model, heads, kv_heads=None, ffn=None, layers=1, vocab=VOCAB, seed=1):
-    """Write a Llama model of L blocks of random F32 weights to path. Returns path."""
+def write_decoder(path, d_model, heads, kv_heads=None, ffn=None, layers=1, vocab=VOCAB, seed=1, extra_keys=()):
+    """Write a Llama model of L blocks of random F32 weights to path. Returns path.
+    extra_keys: more (GGUFWriter method, key, value) metadata, for the tests."""
     kv_heads = heads if kv_heads is None else kv_heads
     ffn = decoder_ffn(d_model) if ffn is None else ffn
     _check(d_model, heads, ffn, layers, seed)
@@ -189,7 +190,7 @@ def write_decoder(path, d_model, heads, kv_heads=None, ffn=None, layers=1, vocab
             ("add_uint32", "llama.context_length", CONTEXT),
             ("add_float32", "llama.attention.layer_norm_rms_epsilon", RMS_EPS),
             ("add_float32", "llama.rope.freq_base", ROPE_BASE),
-            ("add_uint32", "llama.vocab_size", vocab)]
+            ("add_uint32", "llama.vocab_size", vocab)] + list(extra_keys)
     return _write(path, "llama", seed, keys, tensors)
 
 
