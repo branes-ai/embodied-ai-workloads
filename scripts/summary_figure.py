@@ -77,6 +77,7 @@ STANDIN = {
 }
 
 W, H = charts.WIDTH, 440
+HIT_R = 10   # a point's hover radius; points of a machine closer than this share a marker
 L, R, T, B = 70, 16, 82, 50
 
 STYLE = (
@@ -332,9 +333,18 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
         if len(fr) > 1:
             o.append('<polyline class="frontline %s" points="%s"/>' % (mark(m)[0], " ".join(
                 "%.1f,%.1f" % (px(p["w"]), py(p["size"])) for p in fr)))
-    groups = {}   # points of a machine at one place: one marker, so every tooltip is reachable
-    for p in drawn:
-        groups.setdefault((p["machine"], round(px(p["w"]), 1), round(py(p["size"]), 1)), []).append(p)
+    # Points of a machine whose hit areas would overlap share one marker, at the first
+    # one's place, so every configuration's tooltip is reachable.
+    groups = []
+    for p in sorted(drawn, key=lambda q: (q["machine"], not q["front"], q["cfg"])):
+        x, y = px(p["w"]), py(p["size"])
+        for g in groups:
+            if g[0] == p["machine"] and math.hypot(g[1] - x, g[2] - y) < HIT_R:
+                g[3].append(p)
+                break
+        else:
+            groups.append((p["machine"], x, y, [p]))
+    groups = {(g[0], g[1], g[2]): g[3] for g in groups}
 
     def claim(p):   # one configuration's line of the tooltip, with its own provenance
         size = str(p["size"]) if isinstance(p["size"], int) else yfmt(p["size"])
@@ -349,7 +359,7 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
         same = sorted(same, key=lambda q: (not q["front"], q["cfg"]))
         p = same[0]
         slot, shape = mark(p["machine"])
-        x, y = px(p["w"]), py(p["size"])
+        x, y = px(p["w"]), py(p["size"])   # the first one's place
         tip = "%s, %s" % (p["machine"], claim(p)) if len(same) == 1 else "%s: %s" % (
             p["machine"], " | ".join(claim(q) for q in same))
         front_ = any(q["front"] for q in same)
@@ -359,9 +369,9 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
         cap = ('<path class="capmark" d="M%.1f %.1f l%.1f %.1f l%.1f %.1f"/>'
                % (x - 4 * k, y - 10 * k, 4 * k, -6 * k, 4 * k, 6 * k)
                if any(q.get("top") for q in same) else "")
-        o.append('<g class="pt %s">%s%s<circle class="hit" cx="%.1f" cy="%.1f" r="10"/>'
+        o.append('<g class="pt %s">%s%s<circle class="hit" cx="%.1f" cy="%.1f" r="%d"/>'
                  '<title>%s</title></g>' % (slot, _marker(shape, x, y, 5.5 if front_ else 3.5, cls),
-                                            cap, x, y, escape(tip)))
+                                            cap, x, y, HIT_R, escape(tip)))
     o.append("</svg>")
     return "".join(o)
 

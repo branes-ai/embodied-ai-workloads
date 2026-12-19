@@ -221,3 +221,14 @@ def test_the_network_demand_is_text_as_well_as_lines(tmp_path):
     results = _load(tmp_path, [("intel_core_i7_12700k", r) for r in runs])
     html = sf.gemm_figure(results, results_page, _pipeline(detect=(None, 0.3, None)))
     assert "<p>Demand in 5 ms of each frame: MobileNetV2, 120 GFLOP/s; ResNet-50, 1,636 GFLOP/s" in html
+
+
+def test_points_closer_than_a_hit_area_share_a_marker():
+    """2 units apart on screen: their hit circles would overlap, so one marker, both named."""
+    pts = [{"machine": "Ventuno Q", "cfg": "cpu generic", "size": 300, "w": 1.30, "p99": 1},
+           {"machine": "Ventuno Q", "cfg": "cpu openblas", "size": 300, "w": 1.31, "p99": 1},
+           {"machine": "Ventuno Q", "cfg": "cpu simd", "size": 20, "w": 0.05, "p99": 1}]
+    sf.front(pts, viable=10)
+    svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (0.01, 100))
+    assert svg.count('class="hit"') == 2
+    assert "cpu generic: 300" in svg and "cpu openblas: 300" in svg
