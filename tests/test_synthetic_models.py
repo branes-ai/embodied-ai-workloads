@@ -68,9 +68,10 @@ def test_a_shape_that_cannot_be_an_encoder_is_refused(tmp_path, args):
     assert not (tmp_path / "e.gguf").exists()
 
 
-def test_the_sweep_names_its_files_by_d_model(tmp_path):
+def test_the_sweep_names_its_files_by_kind_and_d_model(tmp_path):
     assert synthetic.main(["sweep", "--dir", str(tmp_path)]) == 0
     assert sorted(p.name for p in tmp_path.iterdir()) == [
+        "decoder-d256.gguf", "decoder-d384.gguf", "decoder-d768.gguf",
         "encoder-d256.gguf", "encoder-d384.gguf", "encoder-d768.gguf"]
     assert synthetic.encoder_name(256, 8, 1024, 1) == "encoder-d256-h8.gguf"
     assert synthetic.encoder_name(64, 4, 256, 3) == "encoder-d64-h4-l3.gguf"
@@ -83,3 +84,50 @@ def test_a_seed_the_file_cannot_record_is_refused_before_the_file_is_touched(tmp
     with pytest.raises(ValueError):
         synthetic.write_encoder(path, 32, 4, seed=seed)
     assert path.read_bytes() == b"an earlier model"
+
+
+DECODER = ("attn_norm.weight", "attn_q.weight", "attn_k.weight", "attn_v.weight", "attn_output.weight",
+           "ffn_norm.weight", "ffn_gate.weight", "ffn_up.weight", "ffn_down.weight")
+
+
+def test_a_decoder_file_is_a_llama_model_synapse_builds(tmp_path):
+    path = synthetic.write_decoder(tmp_path / "d.gguf", 64, 4, kv_heads=2, layers=2, vocab=100, seed=5)
+    keys, tensors = _read(path)
+    assert keys["general.architecture"] == "llama"
+    assert keys["llama.embedding_length"] == 64
+    assert keys["llama.attention.head_count"] == 4
+    assert keys["llama.attention.head_count_kv"] == 2
+    assert keys["llama.feed_forward_length"] == 256      # 8/3 d_model, up to a multiple of 256
+    assert keys["llama.block_count"] == 2
+    assert keys["eaw.synthetic.seed"] == 5
+    assert set(tensors) == ({"blk.%d.%s" % (l, n) for l in range(2) for n in DECODER}
+                            | {"token_embd.weight", "output_norm.weight"})   # output tied to token_embd
+    assert list(tensors["token_embd.weight"].shape) == [64, 100]
+    assert list(tensors["blk.0.attn_k.weight"].shape) == [64, 32]   # 2 KV heads of 16
+    assert list(tensors["blk.1.ffn_down.weight"].shape) == [256, 64]
+
+
+def test_the_decoder_ffn_rounds_8_thirds_of_d_model_up_to_256():
+    assert [synthetic.decoder_ffn(d) for d in (256, 384, 768)] == [768, 1024, 2048]
+
+
+def test_token_embeddings_give_logits_of_unit_spread(tmp_path):
+    # rms_norm(x) has an rms of 1, so a logit e . x has a standard deviation of about 1
+    # when e's entries have variance 1/d_model: a next-token distribution, not one-hot.
+    _, tensors = _read(synthetic.write_decoder(tmp_path / "d.gguf", 256, 4, vocab=2000))
+    e = np.asarray(tensors["token_embd.weight"].data)
+    assert abs(e.std() * np.sqrt(256) - 1) < 0.05
+
+
+@pytest.mark.parametrize("args", [dict(kv_heads=3), dict(vocab=0), dict(heads=64)])
+def test_a_shape_that_cannot_be_a_decoder_is_refused(tmp_path, args):
+    kw = dict(d_model=64, heads=4)
+    kw.update(args)
+    with pytest.raises(ValueError):
+        synthetic.write_decoder(tmp_path / "d.gguf", **kw)
+    assert not (tmp_path / "d.gguf").exists()
+
+
+def test_decoder_names_mark_what_differs_from_the_sweep():
+    assert synthetic.decoder_name(256, 4, 4, 768, 1, synthetic.VOCAB) == "decoder-d256.gguf"
+    assert synthetic.decoder_name(256, 4, 2, 768, 1, 32000) == "decoder-d256-kv2-v32000.gguf"

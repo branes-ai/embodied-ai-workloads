@@ -7,6 +7,19 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The transformer's decoder step, on synapse** (`eaw-decoder`, issue #5): one token
+  through a Llama model (synapse's `load_llama`, as llama.cpp's `llm_build_llama`) with P
+  tokens in its F16 KV cache, P from 64 to 512, on the CPU.
+  - **Synthetic models:** `models/synthetic.py decoder` writes Llama files at the
+    encoder's widths (as many KV heads, a SwiGLU FFN of 768, 1024 and 2048, a vocabulary
+    of 1024); `sweep` writes both kinds.
+  - **Precision:** the step's logits against the same model in double over the whole
+    sequence, with the KL divergence of the next-token distributions
+    (`precision.kl_divergence`).
+  - **Pages:** the decoder has its class, drawn as a sweep over the cache's length per
+    model shape.
+  - The workloads share `eaw/synapse.hpp`: the model file, its tensors, the memory and
+    the comparison with a double reference.
 - **The transformer's encoder block, on synapse** (`eaw-encoder`, issue #5): one run of a
   ViT encoder block (SigLIP's, as llama.cpp's clip.cpp runs it) over N tokens, on the CPU,
   from a GGUF model file. synapse comes in through `FetchContent` at a pinned commit

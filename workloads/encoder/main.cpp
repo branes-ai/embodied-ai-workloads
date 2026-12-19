@@ -41,24 +41,21 @@
 #include <variant>
 #include <vector>
 
-#include <branes/synapse/gguf/mapped_file.hpp>
-#include <branes/synapse/gguf/reader.hpp>
-#include <branes/synapse/gguf/tensor_type.hpp>
-#include <branes/synapse/gguf/tensor_view.hpp>
 #include <branes/synapse/graph/graph.hpp>
 #include <branes/synapse/graph/session.hpp>
 
 #include <mtl/parallel/thread_pool.hpp>
 
 #include <eaw/runner.hpp>
-
-#ifndef EAW_SYNAPSE_COMMIT
-#define EAW_SYNAPSE_COMMIT "unknown"
-#endif
+#include <eaw/synapse.hpp>
 
 namespace {
 
 namespace syn = branes::synapse;
+using eaw::synapse::count;
+using eaw::synapse::decode;
+using eaw::synapse::scheme_name;
+using eaw::synapse::tensor;
 using syn::graph::matrix_ref;
 using syn::graph::tensor_id;
 
@@ -73,12 +70,6 @@ struct shape {
     std::size_t d = 0, heads = 0, ffn = 0, layers = 0;
     float eps = 0.0f;
 };
-
-std::size_t count(const syn::gguf::gguf_file& f, const std::string& key) {
-    const auto v = f.get<std::uint32_t>(key);
-    if (!v || *v == 0) throw std::runtime_error("the model has no positive uint32 " + key);
-    return *v;
-}
 
 shape read_shape(const syn::gguf::gguf_file& f) {
     if (f.get<std::string_view>("general.architecture") != std::string_view{arch})
@@ -100,42 +91,12 @@ std::string layer_tensor(std::size_t layer, const char* suffix) {
     return "v.blk." + std::to_string(layer) + "." + suffix;
 }
 
-const syn::gguf::tensor_info& tensor(const syn::gguf::gguf_file& f, const std::string& name, std::size_t rows,
-                                     std::size_t cols) {
-    const syn::gguf::tensor_info* t = f.find_tensor(name);
-    if (t == nullptr) throw std::runtime_error("the model has no tensor " + name);
-    if (t->ne[0] != cols || t->ne[1] * t->ne[2] * t->ne[3] != rows)
-        throw std::runtime_error(name + " is not " + std::to_string(rows) + " x " + std::to_string(cols));
-    return *t;
-}
-
 /// Tensor `name` as a rows x cols matrix in its scheme.
 matrix_ref bind_weight(const syn::gguf::gguf_file& f, const std::string& name, std::size_t rows, std::size_t cols) {
     std::optional<matrix_ref> m;
     if (!syn::gguf::visit_matrix(f, tensor(f, name, rows, cols), [&](const auto& view) { m = view; }))
         throw std::runtime_error(name + " is in a format synapse cannot compute with");
     return *m;
-}
-
-/// Tensor `name`, rows x cols, decoded to double, row by row.
-std::vector<double> decode(const syn::gguf::gguf_file& f, const std::string& name, std::size_t rows,
-                           std::size_t cols) {
-    std::vector<double> out(rows * cols);
-    std::vector<float> row(cols);
-    syn::gguf::visit_matrix(f, tensor(f, name, rows, cols), [&](const auto& view) {
-        for (std::size_t r = 0; r < rows; ++r) {
-            view.decode_row(r, row.data());
-            std::copy(row.begin(), row.end(), out.begin() + static_cast<std::ptrdiff_t>(r * cols));
-        }
-    });
-    return out;
-}
-
-std::string scheme_name(const syn::gguf::tensor_info& t) {
-    const auto info = syn::gguf::tensor_type_traits(t.type);
-    std::string s = info ? std::string(info->name) : "type" + std::to_string(static_cast<int>(t.type));
-    std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
-    return s;
 }
 
 /// The schemes of layer l's product weights, each checked for its shape first.
@@ -237,24 +198,6 @@ dense reference(const syn::gguf::gguf_file& f, const shape& s, const std::vector
     return x;
 }
 
-eaw::precision error_of(std::span<const float> y, const dense& ref, const std::string& format) {
-    eaw::precision p{format, "f64", 0.0, 0.0,
-                     "normwise (Frobenius) over the seq x d_model output, against the same blocks in "
-                     "double with GELU's tanh form; max_abs_error elementwise"};
-    double err2 = 0, ref2 = 0, dot = 0, y2 = 0;
-    for (std::size_t i = 0; i < ref.v.size(); ++i) {
-        const double e = static_cast<double>(y[i]) - ref.v[i];
-        p.max_abs_error = std::max(p.max_abs_error, std::fabs(e));
-        err2 += e * e;
-        ref2 += ref.v[i] * ref.v[i];
-        dot += static_cast<double>(y[i]) * ref.v[i];
-        y2 += static_cast<double>(y[i]) * static_cast<double>(y[i]);
-    }
-    p.max_rel_error = ref2 > 0 ? std::sqrt(err2 / ref2) : 0.0;
-    p.cosine_similarity = y2 > 0 && ref2 > 0 ? dot / std::sqrt(y2 * ref2) : 0.0;
-    return p;
-}
-
 }  // namespace
 
 int main(int argc, char** argv) try {
@@ -279,13 +222,8 @@ int main(int argc, char** argv) try {
     const std::string out = o.str("out", "");
     o.check_all_used();
 
-    auto map = syn::gguf::mapped_file::open(model);
-    if (!map) throw std::runtime_error("cannot read " + model + ": " + std::string(to_string(map.error().code)));
-    auto parsed = syn::gguf::parse(map->bytes());
-    if (!parsed)
-        throw std::runtime_error(model + " is not a GGUF file synapse reads: " +
-                                 std::string(to_string(parsed.error().code)));
-    const syn::gguf::gguf_file& f = *parsed;
+    const eaw::synapse::model_file file(model);
+    const syn::gguf::gguf_file& f = file.gguf();
     const shape s = read_shape(f);
     const auto n = static_cast<std::size_t>(seq);
 
@@ -333,7 +271,7 @@ int main(int argc, char** argv) try {
         if (!sess.run_rows(n)) throw std::logic_error("synapse refused the run");
     };
 
-    d.format = schemes.size() == 1 ? *schemes.begin() : "mixed";
+    d.format = eaw::synapse::variant_of({schemes.begin(), schemes.end()});
     d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
     d.input_shape = {n, s.d};
     // The products' FMAs: the four d x d projections and the two FFN products per token,
@@ -341,24 +279,15 @@ int main(int argc, char** argv) try {
     const auto dn = static_cast<double>(n), dd = static_cast<double>(s.d), df = static_cast<double>(s.ffn);
     d.work_per_update = static_cast<double>(s.layers) * (2.0 * dn * (4.0 * dd * dd + 2.0 * dd * df) + 4.0 * dn * dn * dd);
     d.threads = static_cast<int>(sess.threads());
-    d.dependencies = {{"synapse", EAW_SYNAPSE_COMMIT}};
-    std::uint64_t weight_bytes = 0;
-    for (const auto& t : f.tensors()) weight_bytes += t.nbytes;
-    d.memory = eaw::json::object{
-        {"model_mb", static_cast<double>(weight_bytes) / 1e6},
-        {"allocated_mb", static_cast<double>(sess.memory().arena_bytes + sess.state_bytes()) / 1e6},
-    };
-    d.notes = "model " + std::filesystem::path(model).filename().string();
-    if (const auto seed_of = f.get<std::uint32_t>("eaw.synthetic.seed")) {
-        d.notes += ": synthetic, seed " + std::to_string(*seed_of);
-        if (const auto writer = f.get<std::string_view>("eaw.synthetic.writer"))
-            d.notes += ", written by " + std::string(*writer);
-    }
+    eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
 
     const auto t = eaw::run(sched, update);
 
     const std::span<const float> y = sess.tensor(x);
-    const auto p = error_of(y.first(n * s.d), reference(f, s, tokens, n), d.format);
+    const dense ref = reference(f, s, tokens, n);
+    const auto p = eaw::synapse::compare(y.first(n * s.d), ref.v, d.format,
+                                         "normwise (Frobenius) over the seq x d_model output, against the "
+                                         "same blocks in double with GELU's tanh form; max_abs_error elementwise");
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
 } catch (const std::exception& e) {

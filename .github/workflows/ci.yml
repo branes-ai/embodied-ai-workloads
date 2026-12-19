@@ -90,14 +90,24 @@ jobs:
             --results "$RUNNER_TEMP/results" \
             -- build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder \
                --model "$RUNNER_TEMP/models/encoder-d64.gguf" --seq 16 --updates 20 --threads 2
-          # synapse's graph and the workload's double reference compute the same block.
+          python models/synthetic.py decoder --d-model 64 --heads 4 --kv-heads 2 --vocab 256 \
+            --out "$RUNNER_TEMP/models/decoder-d64.gguf"
+          python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+            --results "$RUNNER_TEMP/results" \
+            -- build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder \
+               --model "$RUNNER_TEMP/models/decoder-d64.gguf" --context 32 --updates 20 --threads 2
+          # synapse's graphs and the workloads' double references compute the same model.
           python - "$RUNNER_TEMP/results" <<'EOF'
           import json, pathlib, sys
-          runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob("encoder_*.json")]
-          assert runs, "no encoder result"
+          for kind in ("encoder", "decoder"):
+              runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob(kind + "_*.json")]
+              assert runs, "no %s result" % kind
+          runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob("*coder_*.json")]
           for r in runs:
               p = r["precision"]
               assert p["cosine_similarity"] > 0.99999 and p["max_rel_error"] < 1e-3, p
+              if r["model_id"] == "decoder":
+                  assert 0 <= p["kl_divergence"] < 1e-6, p
               assert r["memory"]["model_mb"] > 0 and r["memory"]["allocated_mb"] > 0, r["memory"]
               assert r["reproducibility"]["dependencies"]["synapse"], r["reproducibility"]
           EOF
