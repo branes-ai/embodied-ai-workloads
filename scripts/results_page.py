@@ -80,9 +80,13 @@ CLASSES = [
      "the products, and in loop the factorizations and solves, go to the device backend; the "
      "association and the rest run on the host."),
     ("mpc", "Control: MPC step", "Control: MPC step", ("mpc",),
-     "One step of a linear time-varying model predictive controller for a quadrotor (12 states, "
-     "4 inputs, 10 ms stages) along a figure-eight, with no constraints, swept over the horizon "
-     "N. Each solve is a slice: condensed eliminates the states and factors the 4N × 4N Hessian "
+     "The flight controller of a quadrotor: each period it plans the vehicle's next N steps of "
+     "10 ms (its position, velocity, attitude and body rates, 12 states, steered by thrust and "
+     "three torques, 4 inputs) to follow a figure-eight with the least tracking error and "
+     "control effort, applies the first step's inputs, and plans again the next period. The "
+     "horizon N is how far ahead it plans, and the sweep is over N. It is one step of a linear "
+     "time-varying model predictive controller (MPC), with no constraints. Each solve is a "
+     "slice: condensed eliminates the states and factors the 4N × 4N Hessian "
      "by Cholesky (work as N³), riccati runs the backward recursion over N stages of 12 × 12 and "
      "4 × 4 products, factorizations and solves (work as N); both give the same input (mpc, "
      "riccati is its sweep over N). On a GPU the products, the factorizations and the solves go "
@@ -150,7 +154,7 @@ sidebar:
 
 {about}
 
-## Throughput, utilization and efficiency (XUE)
+{figure}## Throughput, utilization and efficiency (XUE)
 
 This page charts XUE across the sizes, and tabulates it at the workload's nominal size, the one its application runs at: {nominal}.
 
@@ -977,13 +981,16 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
     by = _by_workload(cls, results)
     nominal = ", ".join(_nominal_text(w) for w in cls["workloads"])
     peak_lines = render_peaks(results, cls["workloads"])
+    fig = _summary_figure(cls, results)
     lines = [SUMMARY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
                                    about=cls["about"] or "The %s workload." % cls["title"],
-                                   nominal=nominal, data_link=data_link,
+                                   figure=fig, nominal=nominal, data_link=data_link,
                                    data_route=_route(cls, 1), overview_link=overview_link,
                                    peaks_link=" ([the peaks](#peak-throughput))" if peak_lines
                                    else " (`scripts/peaks.py`)")]
-    lines += [charts.style_block(), ""] + _outside_slices(cls, by, data_link)
+    if not fig:   # the figure brings the page's chart style
+        lines += [charts.style_block(), ""]
+    lines += _outside_slices(cls, by, data_link)
     several = _headed(by)
     for workload in sorted(by):
         if several:
@@ -992,6 +999,29 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
     lines += peak_lines
     lines.append(MARKER + "\n")
     return "\n".join(lines)
+
+
+def _summary_figure(cls, results, pipeline=None):
+    """The summary figure section that opens a class's summary page (issue #72), with
+    the page's chart style before it; "" when the class has none. The budgets come from
+    the ISR pipeline's stage shares in embodied-ai-schemas."""
+    import summary_figure
+
+    if pipeline is None:
+        pipeline = _schema_pipeline(PIPELINES[0])
+        if "share" not in type(pipeline.stages[0]).model_fields:
+            raise ValueError("the summary figures need embodied-ai-schemas 0.68.0 or later, "
+                             "whose pipeline stages have a share (requirements.txt)")
+    blocks = [(w, summary_figure.figure(w, results, sys.modules[__name__], pipeline))
+              for w in cls["workloads"]]
+    blocks = [(w, b) for w, b in blocks if b]
+    if not blocks:
+        return ""
+    out = ["<style>%s%s</style>" % (charts.style_block()[len("<style>"):-len("</style>")],
+                                    summary_figure.STYLE), ""]
+    for w, b in blocks:
+        out += [b, ""] + summary_figure.notes(w, pipeline, sys.modules[__name__])
+    return "\n".join(out) + "\n"
 
 
 def render_latency(cls, results, data_link="../data/README.md"):
