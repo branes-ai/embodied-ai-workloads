@@ -61,6 +61,8 @@ def write_encoder(path, d_model, heads, ffn=None, layers=1, seed=1):
         raise ValueError("d_model, heads, ffn and layers must be positive")
     if d_model % heads:
         raise ValueError("d_model %d is not a multiple of heads %d" % (d_model, heads))
+    if not 0 <= seed < 2 ** 32:
+        raise ValueError("the seed %d is not a uint32, as the file records it" % seed)
     rng = np.random.default_rng(seed)
 
     def linear(rows, cols):

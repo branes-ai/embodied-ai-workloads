@@ -74,3 +74,12 @@ def test_the_sweep_names_its_files_by_d_model(tmp_path):
         "encoder-d256.gguf", "encoder-d384.gguf", "encoder-d768.gguf"]
     assert synthetic.encoder_name(256, 8, 1024, 1) == "encoder-d256-h8.gguf"
     assert synthetic.encoder_name(64, 4, 256, 3) == "encoder-d64-h4-l3.gguf"
+
+
+@pytest.mark.parametrize("seed", [-1, 2 ** 32])
+def test_a_seed_the_file_cannot_record_is_refused_before_the_file_is_touched(tmp_path, seed):
+    path = tmp_path / "e.gguf"
+    path.write_bytes(b"an earlier model")
+    with pytest.raises(ValueError):
+        synthetic.write_encoder(path, 32, 4, seed=seed)
+    assert path.read_bytes() == b"an earlier model"

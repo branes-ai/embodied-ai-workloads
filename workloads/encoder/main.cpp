@@ -16,9 +16,9 @@
 // names the result's variant (f32 for F32 weights).
 //
 // The precision is the error of the output against the same blocks in double, with the
-// same weights (dequantized) and the exact GELU (synapse's goes through binary16, as
-// ggml's table does): normwise over the N x d_model output, its largest elementwise
-// error, and the cosine similarity of the two.
+// same weights (dequantized) and GELU's tanh form, which ggml and synapse compute, in
+// double (synapse's goes through binary16, as ggml's table does): normwise over the
+// N x d_model output, its largest elementwise error, and the cosine similarity of the two.
 //
 // The memory is synapse's: the weights in their scheme (model_mb) and the session's
 // arena plus its states (allocated_mb), in MB of 10^6 bytes.
@@ -138,8 +138,13 @@ std::string scheme_name(const syn::gguf::tensor_info& t) {
     return s;
 }
 
-constexpr const char* matmul_weights[] = {"attn_q.weight", "attn_k.weight", "attn_v.weight",
-                                          "attn_out.weight", "ffn_up.weight", "ffn_down.weight"};
+/// The schemes of layer l's product weights, each checked for its shape first.
+void add_schemes(const syn::gguf::gguf_file& f, const shape& s, std::size_t l, std::set<std::string>& out) {
+    const std::pair<const char*, std::pair<std::size_t, std::size_t>> weights[] = {
+        {"attn_q.weight", {s.d, s.d}}, {"attn_k.weight", {s.d, s.d}},   {"attn_v.weight", {s.d, s.d}},
+        {"attn_out.weight", {s.d, s.d}}, {"ffn_up.weight", {s.ffn, s.d}}, {"ffn_down.weight", {s.d, s.ffn}}};
+    for (const auto& [name, rc] : weights) out.insert(scheme_name(tensor(f, layer_tensor(l, name), rc.first, rc.second)));
+}
 
 // ---- the reference: the same blocks in double ----------------------------------------
 
@@ -203,7 +208,7 @@ dense attention(const dense& q, const dense& k, const dense& v, std::size_t head
     return out;
 }
 
-double gelu(double x) {  // the tanh form ggml's table holds, in double
+double gelu(double x) {  // GELU's tanh form, which ggml's table holds, in double
     const double k = std::sqrt(2.0 / 3.14159265358979323846);
     return 0.5 * x * (1.0 + std::tanh(k * (x + 0.044715 * x * x * x)));
 }
@@ -235,7 +240,7 @@ dense reference(const syn::gguf::gguf_file& f, const shape& s, const std::vector
 eaw::precision error_of(std::span<const float> y, const dense& ref, const std::string& format) {
     eaw::precision p{format, "f64", 0.0, 0.0,
                      "normwise (Frobenius) over the seq x d_model output, against the same blocks in "
-                     "double with the exact GELU; max_abs_error elementwise"};
+                     "double with GELU's tanh form; max_abs_error elementwise"};
     double err2 = 0, ref2 = 0, dot = 0, y2 = 0;
     for (std::size_t i = 0; i < ref.v.size(); ++i) {
         const double e = static_cast<double>(y[i]) - ref.v[i];
@@ -297,7 +302,7 @@ int main(int argc, char** argv) try {
         const auto w = [&](const char* suffix, std::size_t rows, std::size_t cols) {
             return bind_weight(f, layer_tensor(l, suffix), rows, cols);
         };
-        for (const char* m : matmul_weights) schemes.insert(scheme_name(*f.find_tensor(layer_tensor(l, m))));
+        add_schemes(f, s, l, schemes);
         const tensor_id h = b.layer_norm(x, w("ln1.weight", 1, s.d), w("ln1.bias", 1, s.d), s.eps);
         const tensor_id attn = b.self_attention(linear_op(w("attn_q.weight", s.d, s.d), w("attn_q.bias", 1, s.d), h),
                                                 linear_op(w("attn_k.weight", s.d, s.d), w("attn_k.bias", 1, s.d), h),
