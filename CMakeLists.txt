@@ -56,6 +56,24 @@ FetchContent_Declare(mtl5
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(mtl5)
 
+# synapse, the transformer stage (eaw-encoder), at a pinned commit, declared after MTL5 so
+# the MTL5 above is the one both build on. synapse is header-only: only its sources are
+# fetched (SOURCE_SUBDIR names no CMakeLists.txt), and the target below carries its
+# include path, so its own build (tests, Catch2, CMake 4) never runs here. A machine
+# without network access sets -DFETCHCONTENT_SOURCE_DIR_SYNAPSE to a checkout of the pin.
+set(EAW_SYNAPSE_REPOSITORY "https://github.com/branes-ai/synapse.git" CACHE STRING "synapse repository")
+set(EAW_SYNAPSE_COMMIT "53a81d318fac5ab44e365273a108202ed823bc7e" CACHE STRING "synapse commit")
+FetchContent_Declare(synapse
+    GIT_REPOSITORY ${EAW_SYNAPSE_REPOSITORY}
+    GIT_TAG ${EAW_SYNAPSE_COMMIT}
+    GIT_SHALLOW FALSE
+    SOURCE_SUBDIR _header_only_no_build)
+FetchContent_MakeAvailable(synapse)
+add_library(eaw_synapse INTERFACE)
+target_include_directories(eaw_synapse SYSTEM INTERFACE ${synapse_SOURCE_DIR}/sdk/include)
+target_link_libraries(eaw_synapse INTERFACE MTL5::mtl5)
+target_compile_definitions(eaw_synapse INTERFACE "EAW_SYNAPSE_COMMIT=\"${EAW_SYNAPSE_COMMIT}\"")
+
 # The runner: header-only, under runner/include/eaw.
 add_library(eaw_runner INTERFACE)
 target_include_directories(eaw_runner INTERFACE ${CMAKE_CURRENT_SOURCE_DIR}/runner/include)

@@ -4,7 +4,7 @@ How to build the workloads, run one, measure its energy, and publish a session o
 
 ## Build
 
-The workloads are C++20, built with CMake 3.22 or newer. Where the compiler has C++23's `<stdfloat>` (GCC 13 or later; not Apple clang or Clang's libc++ yet), the build is C++23 and the workloads also compute in `f16` and `bf16` ([Number formats](#number-formats)); the configure step prints which (`EAW_HALF_FORMATS`). MTL5 comes in through `FetchContent` at the commit `CMakeLists.txt` pins (`EAW_MTL5_COMMIT`), so every result names the MTL5 it measured.
+The workloads are C++20, built with CMake 3.22 or newer. Where the compiler has C++23's `<stdfloat>` (GCC 13 or later; not Apple clang or Clang's libc++ yet), the build is C++23 and the workloads also compute in `f16` and `bf16` ([Number formats](#number-formats)); the configure step prints which (`EAW_HALF_FORMATS`). MTL5 comes in through `FetchContent` at the commit `CMakeLists.txt` pins (`EAW_MTL5_COMMIT`), so every result names the MTL5 it measured. synapse, the transformer stage, comes in the same way after it (`EAW_SYNAPSE_COMMIT`), headers only, so it builds on that same MTL5; a machine without network access points `-DFETCHCONTENT_SOURCE_DIR_SYNAPSE` (and `FETCHCONTENT_SOURCE_DIR_MTL5`) at checkouts of the pins.
 
 ```bash
 cmake --preset gcc            # or clang; Release, in build/gcc
@@ -57,6 +57,17 @@ Each workload adds its own size options:
 | `eaw-msckf` | `--features L`, `--window W`, `--eliminate qr\|schur` | one camera frame of an MSCKF-style visual-inertial filter: the IMU and W cloned poses (15 + 6W states), updated from L features seen in every clone (2W rows each) |
 | `eaw-mtt` | `--targets N`, `--batch loop\|stacked` | one frame of a multi-target tracker: N constant-velocity Kalman filters (6 states each), gated against every detection and associated by greedy nearest neighbour |
 | `eaw-mpc` | `--horizon N`, `--method condensed\|riccati` | one step of a linear time-varying MPC for a quadrotor (12 states, 4 inputs): the input over a horizon of N 10 ms stages, with no constraints |
+| `eaw-encoder` | `--model FILE`, `--seq N`, `--threads T` | one run of a model file's ViT encoder blocks (synapse) over N tokens |
+
+`eaw-encoder` is the transformer stage's encoder, on [synapse](https://github.com/branes-ai/synapse) (issue [#5](https://github.com/branes-ai/embodied-ai-workloads/issues/5)). One update runs the model's L blocks over N tokens of d_model floats, as llama.cpp's clip.cpp runs a SigLIP encoder: LayerNorm, the Q, K and V projections, bidirectional attention over all N tokens, the output projection and the residual; then LayerNorm, the FFN up projection, GELU, the down projection and the residual. The activations are f32, as synapse computes; the weights are in the file's scheme, which is the result's variant (`f32` for F32 weights). It runs on a team of `--threads` threads of MTL5's pool (default: the physical cores), and has no `--format` or `--space`: it runs on the host. Its precision is the output's error against the same blocks in double with the same weights and GELU's tanh form, which ggml and synapse compute (synapse's goes through binary16, as ggml's table does), normwise, with the cosine similarity of the two. Its memory is synapse's: the weights in their scheme (`memory.model_mb`) and the session's arena and states (`memory.allocated_mb`), in MB of 10⁶ bytes.
+
+The model files are synthetic, written with GGUF's own writer (`gguf`, in `requirements.txt`) by `models/synthetic.py`, since latency, energy and memory depend on the shapes and not on the weights: random weights, the same for one seed, under the tensor names of a llama.cpp mmproj file. The files go to `models/cache/`, which git ignores; each result's notes name its file, the seed and the writer's version.
+
+```bash
+python3 models/synthetic.py sweep      # models/cache/encoder-d256.gguf, -d384, -d768 (heads 4, 6, 12; FFN 4 d_model)
+build/gcc/workloads/encoder/eaw-encoder --machine intel_core_i7_12700k \
+    --model models/cache/encoder-d768.gguf --seq 197
+```
 
 `eaw-eskf` runs on a device backend as a hybrid, since MTL5's device path has products, Cholesky and single right-hand-side solves but no additions or transposes: those operations run on the device, and the additions, transposes and Jacobians on the host. In `device` space each step copies what the host side needs; in `shared` space the host works on the same buffers. It has no `copy` space, which would time the same copies. Where the factorization runs is MTL5's own policy: a build with LAPACK linked has Metal and Vulkan factor matrices below their GPU crossover orders on the host (Metal from order 6144; Vulkan never, by default). The device builds here link no LAPACK, so every backend factors on its device. Its precision is the same filter run in a wider type (double for `f32`, long double for `f64`): one period of the trajectory (2000 steps) up to 96 measurement rows, and above that 2000 × (96 / rows)³ steps, never fewer than 20; the result says how many. A run fails if the filter does not track the trajectory.
 

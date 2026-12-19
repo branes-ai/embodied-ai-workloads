@@ -5,3 +5,6 @@
 # share of the machine).
 # Pinned to its merge commit until the v0.68.0 tag is on PyPI.
 embodied-ai-schemas @ git+https://github.com/branes-ai/embodied-ai-schemas@d626e374dfd9dae14084c2d32fd99429757b927f
+# GGUF's own writer (llama.cpp's gguf-py), for the transformer's synthetic models
+# (models/synthetic.py); pinned, since a file records the version that wrote it.
+gguf==0.19.0

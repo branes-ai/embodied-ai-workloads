@@ -7,6 +7,17 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The transformer's encoder block, on synapse** (`eaw-encoder`, issue #5): one run of a
+  ViT encoder block (SigLIP's, as llama.cpp's clip.cpp runs it) over N tokens, on the CPU,
+  from a GGUF model file. synapse comes in through `FetchContent` at a pinned commit
+  (`EAW_SYNAPSE_COMMIT`), headers only, on the workloads' own MTL5, and each result names
+  it in `reproducibility.dependencies`.
+  - **Synthetic models:** `models/synthetic.py` writes random-weight encoder files with
+    GGUF's own writer (`gguf` 0.19.0) at the sweep's shapes, d_model 256, 384 and 768.
+  - **Memory:** each result has synapse's arena and states (`memory.allocated_mb`) and the
+    weights in their scheme (`memory.model_mb`).
+  - **Precision:** the output against the same blocks in double, normwise, with the
+    cosine similarity (`precision.cosine_similarity`).
 - **A summary figure opens each operator class's summary page** (#72), right after its
   first paragraph, so the page's answer is on its first screen. For the ISR pipeline's
   stages (ESKF, MSCKF, tracking, MPC), each f32 run configuration is a point: up, the
