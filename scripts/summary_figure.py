@@ -352,8 +352,9 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
             power = "%.3g %s, a stand-in: %s" % (p["w"], unit, STANDIN[p["machine"]][1])
         else:
             power = "%.3g %s above idle" % (p["w"], unit)
-        return "%s: %s%s; %s" % (p["cfg"], size, " (not limited by the budget: the largest "
-                                 "size that ran)" if p.get("top") else "", power)
+        return "%s: %s%s; %s; %s" % (
+            p["cfg"], size, " (not limited by the budget: the largest size that ran)"
+            if p.get("top") else "", power, "best" if p["front"] else "not best")
 
     for same in sorted(groups.values(), key=lambda g: any(q["front"] for q in g)):
         same = sorted(same, key=lambda q: (not q["front"], q["cfg"]))

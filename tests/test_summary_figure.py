@@ -202,7 +202,7 @@ def test_one_marker_per_place_each_configuration_with_its_own_claims():
     assert svg.count('<g class="pt ') == 1 and svg.count('class="hit"') == 1
     tip = svg[svg.rindex("<title>"):]
     assert ("a: 512 (not limited by the budget: the largest size that ran); 16 W, a stand-in" in tip
-            and "b: 512; 16 W above idle" in tip)
+            and "b: 512; 16 W above idle; best" in tip)
     marker = svg[svg.index('<g class="pt '):svg.index('class="hit"')]
     assert "front" in marker and "standin" not in marker   # one of the two is measured
 
@@ -232,3 +232,12 @@ def test_points_closer_than_a_hit_area_share_a_marker():
     svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (0.01, 100))
     assert svg.count('class="hit"') == 2
     assert "cpu generic: 300" in svg and "cpu openblas: 300" in svg
+
+
+def test_a_shared_marker_says_which_configurations_are_best():
+    pts = [{"machine": "Jetson Orin Nano", "cfg": "generic", "size": 150, "w": 0.0399, "p99": 1},
+           {"machine": "Jetson Orin Nano", "cfg": "simd", "size": 148, "w": 0.0410, "p99": 1}]
+    sf.front(pts, viable=20)
+    svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (0.01, 10))
+    assert svg.count('class="hit"') == 1
+    assert "generic: 150; 0.0399 W above idle; best" in svg and "simd: 148; 0.041 W above idle; not best" in svg
