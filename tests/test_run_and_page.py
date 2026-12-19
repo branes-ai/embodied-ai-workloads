@@ -1828,3 +1828,48 @@ def test_a_result_without_its_split_parameter_is_in_no_slice():
     assert results_page._slices("decoder", params) == []
     name, key, nominal = results_page._slices("decoder", dict(params, kv_cache="f16"))[0]
     assert results_page._slice_info(name) == ("decoder", key, nominal) == ("decoder", "context", 256)
+
+
+def _released(model_id, model, variant, rel, cos, p50, key, value, kl=None):
+    r = (_decoder(576, 9, 1536, value, p50=p50, kv_heads=3, vocab=49280, variant=variant) if model_id == "decoder"
+         else _encoder(768, 12, value, p50=p50))
+    r["variant"] = variant
+    r["conditions"]["parameters"].update(layers=30 if model_id == "decoder" else 12, model=model)
+    r["precision"] = {"number_format": variant, "reference_format": "f32", "max_rel_error": rel,
+                      "max_abs_error": rel, "norm": "normwise", "cosine_similarity": cos}
+    if kl is not None:
+        r["precision"]["kl_divergence"] = kl
+    r["timestamp"] = "2026-12-19T12:%02d:%02dZ" % (len(variant), value % 60)
+    return r
+
+
+def test_a_released_models_schemes_are_one_slice_with_a_precision_table(tmp_path):
+    m = "intel_core_i7_12700k"
+    for variant, rel, cos, kl in (("f32", 0.0, 1.0, 0.0), ("q8_0", 0.014, 0.9999, 0.009),
+                                  ("q4_k (q5_0 fallback)", 0.09, 0.996, 0.29)):
+        for n in (64, 256, 512):
+            _write(tmp_path, m, "s1", _released("decoder", "smolvlm-256m", variant, rel, cos, n / 10, "context", n, kl))
+        _write(tmp_path, m, "s1", _released("encoder", "smolvlm-256m-mmproj", variant, rel, cos, 8000.0, "seq", 1024))
+    results = results_page.load(str(tmp_path))
+    cls = {c["workloads"][0]: c for c in results_page.classes(results)}
+    dec = results_page._by_workload(cls["decoder"], results)
+    assert sorted(dec) == ["decoder, f16, model = smolvlm-256m"]   # not a synthetic shape's
+    assert results_page._nominal("decoder, f16, model = smolvlm-256m") == ("context", 256)
+    enc = results_page._by_workload(cls["encoder"], results)
+    assert sorted(enc) == ["encoder, model = smolvlm-256m-mmproj"]
+    text = results_page.render_summary(cls["decoder"], results)
+    rows = [l for l in text.splitlines() if l.startswith("| ") and "smolvlm" not in l and " | f32 |" in l
+            or " | q8_0 |" in l or "fallback" in l]
+    schemes = [l.split(" | ")[2] for l in rows if l.count(" | ") == 9]
+    assert schemes == ["f32", "q8_0", "q4_k (q5_0 fallback)"], rows    # in order of bits, at context 256
+    q4 = next(l for l in rows if "fallback" in l and l.count(" | ") == 9)
+    assert "| 25.6 |" in q4 and "| 0.09 |" in q4 and "| 0.996000 |" in q4 and "| 0.29 | f32 |" in q4, q4
+    etext = results_page.render_summary(cls["encoder"], results)
+    erow = next(l for l in etext.splitlines() if " | q8_0 | " in l and l.count(" | ") == 9)
+    assert erow.endswith("| — | f32 |"), erow      # an encoder has no KL
+    for name in (*dec, *enc):
+        assert results_page._released_slice(name)
+    assert not results_page._released_slice("encoder, d_model = 256, ffn = 1024, heads = 4, layers = 1")
+    # A synthetic decoder is in no table of schemes.
+    assert results_page.render_schemes("decoder, f16, d_model = 256, ffn = 768, heads = 4, kv_heads = 4, "
+                                       "layers = 1, vocab = 1024", {}) == []

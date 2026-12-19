@@ -61,15 +61,36 @@ public:
         return n;
     }
 
-    /// "model encoder-d256.gguf: synthetic, seed 1, written by gguf-py 0.19.0".
+    /// "model encoder-d256.gguf: synthetic, seed 1, written by gguf-py 0.19.0"; for a
+    /// released model (models/released.py), the release it was written from.
     std::string provenance() const {
         std::string s = "model " + std::filesystem::path(path_).filename().string();
         if (const auto seed = file_->get<std::uint32_t>("eaw.synthetic.seed")) {
             s += ": synthetic, seed " + std::to_string(*seed);
             if (const auto writer = file_->get<std::string_view>("eaw.synthetic.writer"))
                 s += ", written by " + std::string(*writer);
+        } else if (const auto rel = release()) {
+            s += ": written from " + *rel;
         }
         return s;
+    }
+
+    /// "repo@revision/file (sha256 ...)" of the release a models/released.py file was
+    /// written from, or nullopt.
+    std::optional<std::string> release() const {
+        const auto repo = file_->get<std::string_view>("eaw.released.repo");
+        const auto rev = file_->get<std::string_view>("eaw.released.revision");
+        const auto name = file_->get<std::string_view>("eaw.released.file");
+        const auto sha = file_->get<std::string_view>("eaw.released.sha256");
+        if (!repo || !rev || !name || !sha) return std::nullopt;
+        return std::string(*repo) + "@" + std::string(*rev) + "/" + std::string(*name) + " (sha256 " +
+               std::string(*sha) + ")";
+    }
+
+    /// The release's short name (eaw.released.slug, "smolvlm-256m"), or "" for a synthetic file.
+    std::string slug() const {
+        const auto s = file_->get<std::string_view>("eaw.released.slug");
+        return s ? std::string(*s) : std::string();
     }
 
 private:
@@ -187,6 +208,7 @@ inline std::string variant_by_class(const syn::gguf::gguf_file& f, const std::ve
 /// schemes and the session's arena plus its states, in MB of 10^6 bytes), the model.
 inline void describe(description& d, const model_file& m, std::size_t arena_bytes, std::size_t state_bytes) {
     d.dependencies = {{"synapse", EAW_SYNAPSE_COMMIT}};
+    if (const auto rel = m.release()) d.dependencies.emplace_back("model", *rel);
     d.memory = json::object{
         {"model_mb", static_cast<double>(m.weight_bytes()) / 1e6},
         {"allocated_mb", static_cast<double>(arena_bytes + state_bytes) / 1e6},
@@ -205,12 +227,13 @@ void check_finite(std::span<const T> v, const char* what) {
 
 /// The error of y against ref: normwise (Frobenius) in max_rel_error, elementwise in
 /// max_abs_error, and the cosine similarity of the two. Throws if either is not finite.
+/// ref_format: the reference's, "f64" for a double reference.
 inline precision compare(std::span<const float> y, std::span<const double> ref, const std::string& format,
-                         const std::string& norm) {
+                         const std::string& norm, const std::string& ref_format = "f64") {
     if (y.size() != ref.size()) throw std::logic_error("output and reference differ in size");
     check_finite(y, "the output");
-    check_finite(ref, "the double reference");
-    precision p{format, "f64", 0.0, 0.0, norm};
+    check_finite(ref, "the reference");
+    precision p{format, ref_format, 0.0, 0.0, norm};
     double err2 = 0, ref2 = 0, dot = 0, y2 = 0;
     for (std::size_t i = 0; i < ref.size(); ++i) {
         const double e = static_cast<double>(y[i]) - ref[i];
