@@ -391,7 +391,12 @@ NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
 SLICES = {"msckf": {"split": "eliminate",
                     "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]},
           "mtt": {"split": "batch", "sweeps": [("targets", {}, 32)]},
-          "mpc": {"split": "method", "sweeps": [("horizon", {}, 20)]}}
+          "mpc": {"split": "method", "sweeps": [("horizon", {}, 20)]},
+          # A slice per model shape, split by d_model and swept over the sequence; 197 is
+          # ViT's (a 224 x 224 image in 16 x 16 patches, plus the class token).
+          "encoder": {"split": "d_model",
+                      "sweeps": [("seq", {"heads": h, "ffn": 4 * d, "layers": 1}, 197)
+                                 for d, h in ((256, 4), (384, 6), (768, 12))]}}
 
 
 def _slice_name(workload, split, fixed):

@@ -1745,3 +1745,31 @@ def test_a_record_of_runs_at_different_clocks_names_none(tmp_path):
     assert results_page._shared(runs, "clocks") is None
     runs["vio"]["conditions"]["clocks"] = "dvfs"
     assert results_page._shared(runs, "clocks") == "dvfs"
+
+
+def _encoder(d, heads, seq, p50=1.0):
+    r = copy.deepcopy(RESULT)
+    r["model_id"] = "encoder"
+    r["variant"] = "f32"
+    r["conditions"]["parameters"] = {"d_model": d, "heads": heads, "ffn": 4 * d, "layers": 1, "seq": seq}
+    r["latency"] = {"mean_ms": p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.2}
+    r["timestamp"] = "2026-12-19T10:%02d:%02dZ" % (d % 60, seq % 60)
+    return r
+
+
+def test_the_encoder_is_drawn_as_one_sweep_over_seq_per_model_shape(tmp_path):
+    for d, h in ((256, 4), (768, 12)):
+        for n in (64, 128, 197):
+            _write(tmp_path, "intel_core_i7_12700k", "s1", _encoder(d, h, n, p50=d * n / 1e4))
+    _write(tmp_path, "intel_core_i7_12700k", "s1", _encoder(256, 8, 197))   # not a sweep shape
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    by = results_page._by_workload(cls, results)
+    names = ["encoder, 256, ffn = 1024, heads = 4, layers = 1", "encoder, 768, ffn = 3072, heads = 12, layers = 1"]
+    assert sorted(by) == names
+    for name in names:
+        assert results_page._sweep_param(by[name]) == "seq"
+        assert results_page._nominal(name) == ("seq", 197)
+    text = _charts(results)
+    for name in names:
+        assert name + ", f32: latency against seq" in text
