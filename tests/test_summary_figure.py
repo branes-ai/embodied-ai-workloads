@@ -190,3 +190,22 @@ def test_the_buttons_show_only_where_they_can_switch_the_chart():
 def test_the_mpc_text_claims_the_horizon_ratio_not_a_compute_ratio():
     text = sf.STAGES["mpc"]["meaning"]
     assert "25 times its horizon" in text and "25 times the compute" not in text
+
+
+def test_only_alike_points_share_a_marker():
+    """A measured and a stand-in power, or a capped and an uncapped size, keep their own."""
+    base = {"machine": "IQ-8275 EVK", "size": 512, "w": 16.0, "p99": 1.0}
+    pts = [dict(base, cfg="a", standin=True, top=True), dict(base, cfg="b", standin=False, top=True),
+           dict(base, cfg="c", standin=True, top=False)]
+    sf.front(pts, viable=32)
+    svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (1, 100))
+    assert svg.count('<g class="pt ') == 3 and " and " not in svg
+
+
+def test_every_plotted_configuration_is_listed_outside_the_svg():
+    pts = [{"machine": "i7-12700K", "cfg": "best", "size": 100, "w": 1.0},
+           {"machine": "i7-12700K", "cfg": "worse", "size": 50, "w": 2.0}]
+    sf.front(pts)
+    html = sf.every_point(pts, "n", str)
+    assert html.startswith("<details>") and "(2)" in html and "worse" in html
+    assert "worse" not in sf.table(pts, "n", str)

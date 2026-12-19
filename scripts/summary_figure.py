@@ -334,9 +334,12 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
                 "%.1f,%.1f" % (px(p["w"]), py(p["size"])) for p in fr)))
     groups = {}   # points at the same place: one marker, its tooltip naming each
     for p in drawn:
-        groups.setdefault((p["machine"], round(px(p["w"]), 1), round(py(p["size"]), 1)), []).append(p)
+        # Only points alike in their power's source and their caret merge, so the
+        # tooltip's claims hold for each configuration it names.
+        groups.setdefault((p["machine"], round(px(p["w"]), 1), round(py(p["size"]), 1),
+                           bool(p.get("standin")), bool(p.get("top"))), []).append(p)
     for same in sorted(groups.values(), key=lambda g: any(q["front"] for q in g)):
-        p = dict(max(same, key=lambda q: (q["front"], bool(q.get("top")))))
+        p = dict(max(same, key=lambda q: q["front"]))
         if len(same) > 1:
             p["cfg"] = " and ".join(sorted({q["cfg"] for q in same}))
         slot, shape = mark(p["machine"])
@@ -375,6 +378,22 @@ def table(pts, head, fmt, unit="W above idle"):
         "%.3g%s" % (p["w"], " (stand-in)" if p.get("standin") else "")) for p in rows)
     return ("<table><thead><tr><th>Machine</th><th>Best configurations</th><th>%s</th>"
             "<th>%s</th></tr></thead><tbody>%s</tbody></table>" % (escape(head), escape(unit), body))
+
+
+def every_point(pts, head, fmt, unit="W above idle"):
+    """Every plotted configuration, best or not, as a collapsed table: the chart's
+    tooltips in a form keyboards and screen readers reach."""
+    rows = sorted((p for p in pts if p["size"] and p["w"]),
+                  key=lambda p: (p["machine"], -p["size"], p["w"], p["cfg"]))
+    if not rows:
+        return ""
+    body = "".join("<tr><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+        escape(p["machine"]), escape(p["cfg"]), fmt(p),
+        "%.3g%s" % (p["w"], " (stand-in)" if p.get("standin") else ""),
+        "best" if p["front"] else "") for p in rows)
+    return ("<details><summary>Every configuration plotted (%d)</summary><table><thead><tr>"
+            "<th>Machine</th><th>Configuration</th><th>%s</th><th>%s</th><th></th></tr></thead>"
+            "<tbody>%s</tbody></table></details>" % (len(rows), escape(head), escape(unit), body))
 
 
 def _selector(fid, variants):
@@ -420,8 +439,9 @@ def stage_figure(workload, results, rp, pipeline):
                     "power at %s, W (log), lower is better" % _rate_text(rate), yr, xr, cut=isr,
                     cut_text="not viable below: the ISR drone's %s %s" % (isr, noun),
                     empty="No configuration holds a size within %s ms." % ("%.3g" % budget))
-        body = svg + table(pts, "Largest %s held" % noun,
-                           lambda p: ("%d, the largest run" if p.get("top") else "%d") % p["size"])
+        fmt = lambda p: ("%d, the largest run" if p.get("top") else "%d") % p["size"]
+        body = (svg + table(pts, "Largest %s held" % noun, fmt)
+                + every_point(pts, "Largest %s held" % noun, fmt))
         variants.append((label, body))
     return _selector("share-" + workload, variants)
 
@@ -449,8 +469,9 @@ def gemm_figure(results, rp, pipeline):
         svg = chart(title, sub, pts, "sustained GFLOP/s, f32 (log)",
                     "energy per FLOP, pJ (log), lower is better", yr, xr, refs=refs, yfmt=gf,
                     unit="pJ/FLOP")
-        variants.append((label, svg + table(pts, "GFLOP/s", lambda p: "{:,.0f}".format(p["size"]),
-                                            unit="pJ/FLOP")))
+        fmt = lambda p: "{:,.0f}".format(p["size"])
+        variants.append((label, svg + table(pts, "GFLOP/s", fmt, unit="pJ/FLOP")
+                         + every_point(pts, "GFLOP/s", fmt, unit="pJ/FLOP")))
     return _selector("share-gemm", variants)
 
 
