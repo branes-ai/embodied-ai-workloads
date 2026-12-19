@@ -1762,10 +1762,15 @@ def test_the_encoder_is_drawn_as_one_sweep_over_seq_per_model_shape(tmp_path):
         for n in (64, 128, 197):
             _write(tmp_path, "intel_core_i7_12700k", "s1", _encoder(d, h, n, p50=d * n / 1e4))
     _write(tmp_path, "intel_core_i7_12700k", "s1", _encoder(256, 8, 197))   # not a sweep shape
+    for n in (64, 128, 197):   # nor d_model 384 with d_model 256's heads and FFN
+        r = _encoder(384, 4, n)
+        r["conditions"]["parameters"]["ffn"] = 1024
+        _write(tmp_path, "intel_core_i7_12700k", "s1", r)
     results = results_page.load(str(tmp_path))
     cls, = results_page.classes(results)
     by = results_page._by_workload(cls, results)
-    names = ["encoder, 256, ffn = 1024, heads = 4, layers = 1", "encoder, 768, ffn = 3072, heads = 12, layers = 1"]
+    names = ["encoder, d_model = 256, ffn = 1024, heads = 4, layers = 1",
+             "encoder, d_model = 768, ffn = 3072, heads = 12, layers = 1"]
     assert sorted(by) == names
     for name in names:
         assert results_page._sweep_param(by[name]) == "seq"

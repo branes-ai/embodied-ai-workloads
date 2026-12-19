@@ -387,21 +387,24 @@ NOMINAL = {"gemm": ("n", 512), "eskf": ("landmarks", 32)}
 # them with the rest fixed, and one slice set per value of its `split` parameter:
 # (swept parameter, the fixed values, the swept parameter's nominal value). The fixed
 # values of each sweep are the other sweeps' nominal values, so the workload's nominal
-# point lies in every slice. A result outside every slice is on the data page only.
+# point lies in every slice. A result outside every slice is on the data page only. A
+# workload whose sweeps each fix a whole configuration has no split (None).
 SLICES = {"msckf": {"split": "eliminate",
                     "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]},
           "mtt": {"split": "batch", "sweeps": [("targets", {}, 32)]},
           "mpc": {"split": "method", "sweeps": [("horizon", {}, 20)]},
-          # A slice per model shape, split by d_model and swept over the sequence; 197 is
-          # ViT's (a 224 x 224 image in 16 x 16 patches, plus the class token).
-          "encoder": {"split": "d_model",
-                      "sweeps": [("seq", {"heads": h, "ffn": 4 * d, "layers": 1}, 197)
+          # A slice per model shape, every size of it fixed, swept over the sequence; 197
+          # is ViT's (a 224 x 224 image in 16 x 16 patches, plus the class token).
+          "encoder": {"split": None,
+                      "sweeps": [("seq", {"d_model": d, "heads": h, "ffn": 4 * d, "layers": 1}, 197)
                                  for d, h in ((256, 4), (384, 6), (768, 12))]}}
 
 
 def _slice_name(workload, split, fixed):
-    """"msckf, qr, window = 10"; with nothing fixed, "mtt, loop"."""
-    return ", ".join([workload, str(split)] + ["%s = %s" % kv for kv in sorted(fixed.items())])
+    """"msckf, qr, window = 10"; with nothing fixed, "mtt, loop"; with no split,
+    "encoder, d_model = 256, ..."."""
+    return ", ".join([workload] + ([] if split is None else [str(split)]) +
+                     ["%s = %s" % kv for kv in sorted(fixed.items())])
 
 
 def _slices(workload, params):
@@ -410,7 +413,7 @@ def _slices(workload, params):
     spec = SLICES.get(workload)
     if not spec:
         return [(workload, None, None)]
-    split = params.get(spec["split"])
+    split = None if spec["split"] is None else params.get(spec["split"])
     return [(_slice_name(workload, split, fixed), key, nominal)
             for key, fixed, nominal in spec["sweeps"]
             if key in params and all(params.get(k) == v for k, v in fixed.items())]
@@ -423,7 +426,7 @@ def _slice_info(name):
         prefix = workload + ", "
         if not name.startswith(prefix):
             continue
-        split = name[len(prefix):].split(", ", 1)[0]
+        split = None if spec["split"] is None else name[len(prefix):].split(", ", 1)[0]
         for key, fixed, nominal in spec["sweeps"]:
             if name == _slice_name(workload, split, fixed):
                 return workload, key, nominal
