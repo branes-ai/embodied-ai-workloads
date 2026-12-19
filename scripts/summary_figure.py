@@ -470,7 +470,10 @@ def gemm_figure(results, rp, pipeline):
                     "energy per FLOP, pJ (log), lower is better", yr, xr, refs=refs, yfmt=gf,
                     unit="pJ/FLOP")
         fmt = lambda p: "{:,.0f}".format(p["size"])
-        variants.append((label, svg + table(pts, "GFLOP/s", fmt, unit="pJ/FLOP")
+        demand = "<p>Demand in %s ms of each frame: %s.</p>" % ("%.3g" % (s * 1000.0 / DNN_HZ), "; ".join(
+            "%s, %s GFLOP/s" % (escape(n.split(" (")[0]), "{:,.0f}".format(v))
+            for (v, _), (n, _) in zip(refs, DNN)))
+        variants.append((label, svg + demand + table(pts, "GFLOP/s", fmt, unit="pJ/FLOP")
                          + every_point(pts, "GFLOP/s", fmt, unit="pJ/FLOP")))
     return _selector("share-gemm", variants)
 

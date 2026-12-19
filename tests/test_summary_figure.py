@@ -108,7 +108,7 @@ def test_the_demand_lines_rise_as_the_share_falls(tmp_path):
     html = sf.gemm_figure(results, results_page, _pipeline(detect=(None, 0.3, None)))
     resnet = 2 * 4.09 * 60
     assert "%.3g ms of each" % (0.3 * 1000 / 60) in html
-    assert html.count("ResNet-50") == 5   # one line per budget
+    assert html.count("ResNet-50") == 10   # a line and its text per budget
     assert sf._range([resnet / 0.1])[1] == 10000
 
 
@@ -209,3 +209,10 @@ def test_every_plotted_configuration_is_listed_outside_the_svg():
     html = sf.every_point(pts, "n", str)
     assert html.startswith("<details>") and "(2)" in html and "worse" in html
     assert "worse" not in sf.table(pts, "n", str)
+
+
+def test_the_network_demand_is_text_as_well_as_lines(tmp_path):
+    runs = [_run("gemm", "n", n, 1.0, energy=1.0) for n in (128, 512, 2048)]
+    results = _load(tmp_path, [("intel_core_i7_12700k", r) for r in runs])
+    html = sf.gemm_figure(results, results_page, _pipeline(detect=(None, 0.3, None)))
+    assert "<p>Demand in 5 ms of each frame: MobileNetV2, 120 GFLOP/s; ResNet-50, 1,636 GFLOP/s" in html
