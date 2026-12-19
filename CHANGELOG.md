@@ -7,6 +7,22 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **A summary figure opens each operator class's summary page** (#72), right after its
+  first paragraph, so the page's answer is on its first screen. For the ISR pipeline's
+  stages (ESKF, MSCKF, tracking, MPC), each f32 run configuration is a point: up, the
+  largest size it holds within its budget; left, the power that takes at the stage's
+  rate. A dashed line marks the ISR drone's own size, and each machine's best viable
+  configurations (its Pareto front) are large and filled, the rest faint. For GEMM, the
+  throughput at the largest n against energy per FLOP, with lines of what MobileNetV2,
+  ResNet-50, ViT-B/16 and ViT-L/16 need at 60 Hz.
+  - **The budget is the stage's share of its period**, from the ISR pipeline in
+    embodied-ai-schemas 0.68.0 (`PipelineStage.share`, branes-ai/embodied-ai-schemas#190):
+    an operator shares the machine with the other stages. A selector shows 100%, 50%, 25%
+    and 10% as well; the GEMM demand lines rise as detection's share of the frame falls.
+  - Each machine has a colour and a shape, with a legend; a machine without a power
+    reading is drawn at a stand-in power that errs high (the i7's 125 W TDP for GEMM, and
+    16 W for the IQ-8275 EVK, the Ventuno Q's peak board power with the same SoC).
+  - The MPC page says what the controller does and what the largest horizon held means.
 - **Micro-benchmarks** (`micro-benchmarks/`, documented on the site's
   Micro-benchmarks page): characterization benchmarks that measure what a server
   can do, to validate the XUE statistics on each machine (#29).
