@@ -45,9 +45,10 @@ STAGES = {
                        "of 10 ms, so N = 20 is 0.2 s ahead and N = 500 is 5 s. The largest "
                        "horizon held is how far ahead a machine can plan while replanning every "
                        "period. Read it as headroom, not as a horizon a vehicle needs: past a few "
-                       "seconds a linearized model gains little from looking further, so a "
-                       "machine that holds 500 where the drone needs 20 has about 25 times the "
-                       "compute this controller needs. The controller is unconstrained; one that "
+                       "seconds a linearized model gains little from looking further. A "
+                       "machine that holds 500 where the drone needs 20 holds 25 times its "
+                       "horizon: with riccati, whose work grows as N, that is about 25 times "
+                       "the work; with condensed, whose work grows as N³, far more. The controller is unconstrained; one that "
                        "enforces actuator limits adds iterations to every step, so this is an "
                        "upper bound for constrained MPC."},
 }
@@ -101,8 +102,9 @@ STYLE = (
     ".eaw-share:has(input:checked:not(.r0)) .eaw-v.v0{display:none}"
     + "".join(".eaw-share:has(input.r%d:checked) .eaw-v.v%d{display:block}" % (i, i)
               for i in range(1, 6)) +
-    ".eaw-share .eaw-pick{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;"
-    "font-size:13px}.eaw-share .eaw-pick label{cursor:pointer;white-space:nowrap}"
+    ".eaw-share .eaw-pick{display:none}"   # the buttons need :has(); without it, only v0
+    "@supports selector(:has(a)){.eaw-share .eaw-pick{display:flex;flex-wrap:wrap;"
+    "gap:4px 14px;margin:0 0 6px;font-size:13px}}.eaw-share .eaw-pick label{cursor:pointer;white-space:nowrap}"
     ".eaw-share table{font-size:13px;margin-top:4px}"
 )
 
@@ -234,27 +236,28 @@ def gemm_points(results, rp):
         p50 = r["latency"].get("p50_ms")
         if not p50:
             continue
-        gflops = 2.0 * n ** 3 / (p50 * 1e-3) / 1e9
-        pw = r.get("power") or {}
-        watts = None
-        if pw.get("idle_subtracted") and pw.get("mean_watts") and pw.get("idle_watts") is not None:
-            watts = pw["mean_watts"] - pw["idle_watts"]
-        watts = watts if watts and watts > 0 else None
-        standin = not watts and name in STANDIN
-        watts = STANDIN[name][0] if standin else watts
+        flop = 2.0 * n ** 3
+        gflops = flop / (p50 * 1e-3) / 1e9
+        # Energy per FLOP from the run's own energy per update above idle, which the power
+        # was averaged into over the timed window; a stand-in power over the throughput.
+        mj = rp._charted(r)
+        standin = not (mj and mj > 0) and name in STANDIN
+        if standin:
+            pj = STANDIN[name][0] / gflops * 1000.0
+        else:
+            pj = mj * 1e9 / flop if mj and mj > 0 else None
         pts.append({"machine": name, "cfg": "%s, n = %d" % (cfg, n), "size": gflops,
-                    "w": watts / gflops * 1000.0 if watts else None, "top": False,
+                    "w": pj, "top": False,
                     "standin": standin, "p99": r["latency"].get("p99_ms")})
     return pts
 
 
 def front(pts, viable=None):
     """Mark each machine's Pareto front (a larger size, less power) among its viable
-    points, the ones at or above `viable`. A tie in both goes to the lower p99."""
-    def dominates(q, p):
-        if q["size"] == p["size"] and q["w"] == p["w"]:
-            return (q.get("p99") or 0) < (p.get("p99") or 0)
-        return q["size"] >= p["size"] and q["w"] <= p["w"]
+    points, the ones at or above `viable`. Configurations tied in both are all on it."""
+    def dominates(q, p):   # a tie in both dominates neither: both stay on the front
+        return (q["size"] >= p["size"] and q["w"] <= p["w"]
+                and (q["size"] > p["size"] or q["w"] < p["w"]))
 
     drawn = [p for p in pts if p["size"] and p["w"]]
     for p in pts:
@@ -329,7 +332,13 @@ def chart(title, sub, pts, ylabel, xlabel, yr, xr, cut=None, cut_text=None, refs
         if len(fr) > 1:
             o.append('<polyline class="frontline %s" points="%s"/>' % (mark(m)[0], " ".join(
                 "%.1f,%.1f" % (px(p["w"]), py(p["size"])) for p in fr)))
-    for p in sorted(drawn, key=lambda p: p["front"]):
+    groups = {}   # points at the same place: one marker, its tooltip naming each
+    for p in drawn:
+        groups.setdefault((p["machine"], round(px(p["w"]), 1), round(py(p["size"]), 1)), []).append(p)
+    for same in sorted(groups.values(), key=lambda g: any(q["front"] for q in g)):
+        p = dict(max(same, key=lambda q: (q["front"], bool(q.get("top")))))
+        if len(same) > 1:
+            p["cfg"] = " and ".join(sorted({q["cfg"] for q in same}))
         slot, shape = mark(p["machine"])
         x, y = px(p["w"]), py(p["size"])
         size = str(p["size"]) if isinstance(p["size"], int) else yfmt(p["size"])

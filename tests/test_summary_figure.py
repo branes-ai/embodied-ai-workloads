@@ -160,3 +160,33 @@ def test_every_point_the_budget_did_not_limit_has_a_caret():
     assert [p["front"] for p in pts] == [True, False]
     svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (0.1, 10))
     assert svg.count('class="capmark"') == 2
+
+
+def test_configurations_tied_in_both_stay_on_the_front_and_share_a_marker():
+    pts = [{"machine": "IQ-8275 EVK", "cfg": c, "size": 512, "w": 16.0, "standin": True,
+            "p99": t} for c, t in (("cpu generic", 1.0), ("cpu simd", 2.0))]
+    sf.front(pts, viable=32)
+    assert [p["front"] for p in pts] == [True, True]
+    svg = sf.chart("t", "s", pts, "y", "x", (10, 1000), (1, 100))
+    assert svg.count('<g class="pt ') == 1 and "cpu generic and cpu simd: 512" in svg
+    assert sf.table(pts, "n", str).count("<tr><td>") == 2
+
+
+def test_gemm_energy_per_flop_is_the_runs_energy_per_update(tmp_path):
+    """Not mean power over a median-latency throughput: 1 mJ per 2n³ FLOP, n = 1000."""
+    runs = [_run("gemm", "n", n, 50.0, energy=1.0) for n in (250, 500, 1000)]
+    for r in runs:
+        r["latency"]["p50_ms"] = 10.0   # a median far from the window's time per update
+    results = _load(tmp_path, [("intel_core_i7_12700k", r) for r in runs])
+    (p,) = sf.gemm_points(results, results_page)
+    assert p["w"] == pytest.approx(1e9 / 2e9)   # 0.5 pJ/FLOP
+
+
+def test_the_buttons_show_only_where_they_can_switch_the_chart():
+    assert ".eaw-share .eaw-pick{display:none}" in sf.STYLE
+    assert "@supports selector(:has(a)){.eaw-share .eaw-pick{display:flex" in sf.STYLE
+
+
+def test_the_mpc_text_claims_the_horizon_ratio_not_a_compute_ratio():
+    text = sf.STAGES["mpc"]["meaning"]
+    assert "25 times its horizon" in text and "25 times the compute" not in text
