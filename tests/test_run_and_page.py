@@ -1821,3 +1821,10 @@ def test_each_scheme_of_the_decoder_and_each_kv_cache_format_has_its_own_charts(
     for v in variants:
         assert "decoder, f16, %s, %s: latency against context" % (shape, v) in charts
     assert "decoder, q8_0, %s, f32: latency against context" % shape in charts
+
+
+def test_a_result_without_its_split_parameter_is_in_no_slice():
+    params = {"d_model": 384, "heads": 6, "kv_heads": 6, "ffn": 1024, "layers": 1, "vocab": 1024, "context": 256}
+    assert results_page._slices("decoder", params) == []
+    name, key, nominal = results_page._slices("decoder", dict(params, kv_cache="f16"))[0]
+    assert results_page._slice_info(name) == ("decoder", key, nominal) == ("decoder", "context", 256)

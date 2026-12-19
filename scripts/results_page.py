@@ -423,10 +423,13 @@ def _slice_name(workload, split, fixed):
 
 def _slices(workload, params):
     """[(slice name, swept key, nominal value)] holding a result with these parameters:
-    the workload itself where it has no slices."""
+    the workload itself where it has no slices. A result without its workload's split
+    parameter is in no slice."""
     spec = SLICES.get(workload)
     if not spec:
         return [(workload, None, None)]
+    if spec["split"] is not None and params.get(spec["split"]) is None:
+        return []
     split = None if spec["split"] is None else params.get(spec["split"])
     return [(_slice_name(workload, split, fixed), key, nominal)
             for key, fixed, nominal in spec["sweeps"]
