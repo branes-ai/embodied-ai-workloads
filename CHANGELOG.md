@@ -121,6 +121,14 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
     as 0.125, which failed every bf16 SIMD run on the Arm boards by orders of
     magnitude.
   - The ISR pipeline composes f64 and f32 runs only.
+- **Results:** session `2026-12-18-ext`, the extended f32 sweeps for the summary
+  figure (#72, PR to follow). Each configuration that held the largest size tested
+  before went on upward, stopping at the first size whose p99 missed the loop rate:
+  ESKF to 384 landmarks, MSCKF to 3200 features, tracking to 8192 targets, MPC
+  (`riccati`) to horizon 1000, on all five machines at 0732ecc; 201 results. The
+  Mac (Accelerate) and the i7 (OpenBLAS) hold MPC horizon 500 and tracking 4096
+  targets, the workloads' limits, and MSCKF 3200 features by QR. The MSCKF's Schur
+  elimination fails in f32 between 150 and 3200 features, by build.
 
 ### Fixed
 

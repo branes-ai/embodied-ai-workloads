@@ -1,0 +1,77 @@
+{
+  "id": "mtt/arduino_ventuno_q/cpu/host/f32/targets=2048/batch=stacked/2026-12-18T20:56:47Z",
+  "model_id": "mtt",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      12288,
+      2355
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 401,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 2048,
+      "batch": "stacked"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=armv8.2-a+dotprod+fp16+rcpc -mtune=cortex-a78c [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 24.940829421446384,
+    "std_ms": 1.894970659725845,
+    "min_ms": 22.779468,
+    "max_ms": 34.143499,
+    "p50_ms": 24.391502,
+    "p90_ms": 27.348018,
+    "p95_ms": 28.068749,
+    "p99_ms": 31.741984
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.8448398493091389,
+    "max_rel_error": 0.04024746979402338,
+    "norm": "after 20 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (5 of 40960 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 120831597.96508728,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.00137869,
+    "busy_s": 52.920013999999995,
+    "utilization": 0.6614089872043432,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/mtt/eaw-mtt --targets 2048 --batch stacked --format f32 --space host --warmup 10 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0732eccbe5a76c74cef53ffc8a5962f72f4f206e",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T20:56:47Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 401 updates in 10.001379 s; power: 500 samples of ina232 (board input) over 10.001 s",
+  "power": {
+    "mean_watts": 12.853279999999998,
+    "peak_watts": 14.68,
+    "idle_watts": 8.51433133732535,
+    "energy_per_inference_mj": 108.21835699469881,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

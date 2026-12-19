@@ -1,0 +1,77 @@
+{
+  "id": "mtt/apple_mac_mini_m2/cpu/host/f32/targets=1536/batch=stacked/2026-12-18T20:54:31Z",
+  "model_id": "mtt",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      9216,
+      1766
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 2031,
+    "runtime_version": "MTL5 generic",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 1536,
+      "batch": "stacked"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG",
+    "threads": 1,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 4.924328651895617,
+    "std_ms": 0.043005690072080084,
+    "min_ms": 4.885125,
+    "max_ms": 5.181542,
+    "p50_ms": 4.911792,
+    "p90_ms": 4.957,
+    "p95_ms": 5.0186045,
+    "p99_ms": 5.1227251
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0007886673197390337,
+    "max_rel_error": 4.926078560243682e-07,
+    "norm": "after 20 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 30720 track-frames associated differently)"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 68910056.93353029,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.001422,
+    "busy_s": 10.001429,
+    "utilization": 0.12500008748755928,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/mtt/eaw-mtt --targets 1536 --batch stacked --format f32 --space host --warmup 10 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "0732eccbe5a76c74cef53ffc8a5962f72f4f206e",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-18T20:54:31Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2031 updates in 10.001422 s; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.001 s",
+  "power": {
+    "mean_watts": 7.157663157894735,
+    "peak_watts": 8.843,
+    "idle_watts": 0.028724137931034448,
+    "energy_per_inference_mj": 35.10554934232642,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
