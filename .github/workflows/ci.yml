@@ -116,7 +116,8 @@ jobs:
           rc=$?
           set -e
           cat "$RUNNER_TEMP/no-q.err"
-          test $rc -eq 2 && grep -q "no tensor v.blk.0.attn_q.weight" "$RUNNER_TEMP/no-q.err"
+          test "$rc" -eq 2
+          grep -q "no tensor v.blk.0.attn_q.weight" "$RUNNER_TEMP/no-q.err"
           python scripts/results_page.py --results "$RUNNER_TEMP/results" --pages-dir "$RUNNER_TEMP/pages"
           cat "$RUNNER_TEMP/pages/README.md"
 
