@@ -1780,12 +1780,12 @@ def test_the_encoder_is_drawn_as_one_sweep_over_seq_per_model_shape(tmp_path):
         assert name + ", f32: latency against seq" in text
 
 
-def _decoder(d, heads, ffn, context, p50=1.0, kv_heads=None, vocab=1024):
+def _decoder(d, heads, ffn, context, p50=1.0, kv_heads=None, vocab=1024, variant="f32", kv_cache="f16"):
     r = copy.deepcopy(RESULT)
     r["model_id"] = "decoder"
-    r["variant"] = "f32"
+    r["variant"] = variant
     r["conditions"]["parameters"] = {"d_model": d, "heads": heads, "kv_heads": kv_heads or heads, "ffn": ffn,
-                                     "layers": 1, "vocab": vocab, "context": context}
+                                     "layers": 1, "vocab": vocab, "context": context, "kv_cache": kv_cache}
     r["latency"] = {"mean_ms": p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.2}
     r["timestamp"] = "2026-12-19T11:%02d:%02dZ" % (d % 60, context % 60)
     return r
@@ -1800,8 +1800,24 @@ def test_the_decoder_is_drawn_as_one_sweep_over_context_per_model_shape(tmp_path
     cls, = results_page.classes(results)
     assert cls["title"] == "Transformer: decoder step"
     by = results_page._by_workload(cls, results)
-    name = "decoder, d_model = 384, ffn = 1024, heads = 6, kv_heads = 6, layers = 1, vocab = 1024"
+    name = "decoder, f16, d_model = 384, ffn = 1024, heads = 6, kv_heads = 6, layers = 1, vocab = 1024"
     assert list(by) == [name]
     assert results_page._sweep_param(by[name]) == "context"
     assert results_page._nominal(name) == ("context", 256)
     assert name + ", f32: latency against context" in _charts(results)
+
+
+def test_each_scheme_of_the_decoder_and_each_kv_cache_format_has_its_own_charts(tmp_path):
+    variants = ("f32", "q4_k", "q4_k (q5_0 fallback)", "attn q4_k, ffn f32, embd f32")
+    for n in (64, 256, 512):
+        for v in variants:
+            _write(tmp_path, "intel_core_i7_12700k", "s1", _decoder(384, 6, 1024, n, variant=v))
+        _write(tmp_path, "intel_core_i7_12700k", "s1", _decoder(384, 6, 1024, n, kv_cache="q8_0"))
+    results = results_page.load(str(tmp_path))
+    by = results_page._by_workload(results_page.classes(results)[0], results)
+    shape = "d_model = 384, ffn = 1024, heads = 6, kv_heads = 6, layers = 1, vocab = 1024"
+    assert sorted(by) == ["decoder, f16, " + shape, "decoder, q8_0, " + shape]
+    charts = _charts(results)
+    for v in variants:
+        assert "decoder, f16, %s, %s: latency against context" % (shape, v) in charts
+    assert "decoder, q8_0, %s, f32: latency against context" % shape in charts
