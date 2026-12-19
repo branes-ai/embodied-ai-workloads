@@ -12,13 +12,18 @@
 //   x = x + Wdown gelu(Wup h + bup) + bdown,                          h = LN2(x)
 //
 // over N rows of d_model floats, with bidirectional attention over all N rows. The
-// activations are f32, as synapse computes; the weights are in the file's scheme, which
-// names the result's variant (f32 for F32 weights).
+// activations are f32, as synapse computes; the weights are in the file's schemes, which
+// name the result's variant: "f32", "q4_k", "q4_k (q5_0 fallback)" when some weights fell
+// back, or "attn q4_k, ffn f32" by class (eaw::synapse::variant_by_class).
 //
 // The precision is the error of the output against the same blocks in double, with the
 // same weights (dequantized) and GELU's tanh form, which ggml and synapse compute, in
 // double (synapse's goes through binary16, as ggml's table does): normwise over the
 // N x d_model output, its largest elementwise error, and the cosine similarity of the two.
+// With quantized weights it is the arithmetic's error, not the weights': synapse
+// quantizes the activations to Q8_0 or Q8_K for its integer dot products, the reference
+// computes on the same dequantized weights with exact activations. The weights' own error
+// against F32 is measured on released models.
 //
 // The memory is synapse's: the weights in their scheme (model_mb) and the session's
 // arena plus its states (allocated_mb), in MB of 10^6 bytes.
@@ -33,7 +38,6 @@
 #include <iostream>
 #include <optional>
 #include <random>
-#include <set>
 #include <span>
 #include <stdexcept>
 #include <string>
@@ -54,7 +58,6 @@ namespace {
 namespace syn = branes::synapse;
 using eaw::synapse::count;
 using eaw::synapse::decode;
-using eaw::synapse::scheme_name;
 using eaw::synapse::tensor;
 using syn::graph::matrix_ref;
 using syn::graph::tensor_id;
@@ -99,12 +102,17 @@ matrix_ref bind_weight(const syn::gguf::gguf_file& f, const std::string& name, s
     return *m;
 }
 
-/// The schemes of layer l's product weights, each checked for its shape first.
-void add_schemes(const syn::gguf::gguf_file& f, const shape& s, std::size_t l, std::set<std::string>& out) {
-    const std::pair<const char*, std::pair<std::size_t, std::size_t>> weights[] = {
-        {"attn_q.weight", {s.d, s.d}}, {"attn_k.weight", {s.d, s.d}},   {"attn_v.weight", {s.d, s.d}},
-        {"attn_out.weight", {s.d, s.d}}, {"ffn_up.weight", {s.ffn, s.d}}, {"ffn_down.weight", {s.d, s.ffn}}};
-    for (const auto& [name, rc] : weights) out.insert(scheme_name(tensor(f, layer_tensor(l, name), rc.first, rc.second)));
+/// Layer l's product weights with their classes, each checked for its shape first.
+void add_products(const syn::gguf::gguf_file& f, const shape& s, std::size_t l,
+                  std::vector<eaw::synapse::product>& out) {
+    const struct {
+        const char* name;
+        std::size_t rows, cols;
+        const char* cls;
+    } weights[] = {{"attn_q.weight", s.d, s.d, "attn"},     {"attn_k.weight", s.d, s.d, "attn"},
+                   {"attn_v.weight", s.d, s.d, "attn"},     {"attn_out.weight", s.d, s.d, "attn"},
+                   {"ffn_up.weight", s.ffn, s.d, "ffn"},    {"ffn_down.weight", s.d, s.ffn, "ffn"}};
+    for (const auto& w : weights) out.push_back({&tensor(f, layer_tensor(l, w.name), w.rows, w.cols), w.cls});
 }
 
 // ---- the reference: the same blocks in double ----------------------------------------
@@ -234,13 +242,13 @@ int main(int argc, char** argv) try {
     };
     const tensor_id input = b.input(s.d);
     tensor_id x = input;
-    std::set<std::string> schemes;
+    std::vector<eaw::synapse::product> products;
     const float scale = 1.0f / std::sqrt(static_cast<float>(s.d / s.heads));
     for (std::size_t l = 0; l < s.layers; ++l) {
         const auto w = [&](const char* suffix, std::size_t rows, std::size_t cols) {
             return bind_weight(f, layer_tensor(l, suffix), rows, cols);
         };
-        add_schemes(f, s, l, schemes);
+        add_products(f, s, l, products);
         const tensor_id h = b.layer_norm(x, w("ln1.weight", 1, s.d), w("ln1.bias", 1, s.d), s.eps);
         const tensor_id attn = b.self_attention(linear_op(w("attn_q.weight", s.d, s.d), w("attn_q.bias", 1, s.d), h),
                                                 linear_op(w("attn_k.weight", s.d, s.d), w("attn_k.bias", 1, s.d), h),
@@ -271,7 +279,7 @@ int main(int argc, char** argv) try {
         if (!sess.run_rows(n)) throw std::logic_error("synapse refused the run");
     };
 
-    d.format = eaw::synapse::variant_of({schemes.begin(), schemes.end()});
+    d.format = eaw::synapse::variant_by_class(f, products, {"attn", "ffn"});
     d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
     d.input_shape = {n, s.d};
     // The products' FMAs: the four d x d projections and the two FFN products per token,
@@ -287,7 +295,8 @@ int main(int argc, char** argv) try {
     const dense ref = reference(f, s, tokens, n);
     const auto p = eaw::synapse::compare(y.first(n * s.d), ref.v, d.format,
                                          "normwise (Frobenius) over the seq x d_model output, against the "
-                                         "same blocks in double with GELU's tanh form; max_abs_error elementwise");
+                                         "same blocks in double with GELU's tanh form, on the file's weights "
+                                         "dequantized and unquantized activations; max_abs_error elementwise");
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
 } catch (const std::exception& e) {

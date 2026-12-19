@@ -17,12 +17,16 @@
 // and then the logits, Wout rms_norm(x) with Wout tied to the token embeddings. Every
 // update decodes at the same position, overwriting its own K and V, so each sees P + 1
 // positions. The activations are f32, as synapse computes; the KV cache is F16, its only
-// format; the weights are in the file's scheme, which names the result's variant.
+// format, which the result records as kv_cache; the weights are in the file's schemes,
+// which name the result's variant as the encoder's do (classes attn, ffn and embd, the
+// embeddings and the logits' projection).
 //
 // The precision compares the step's logits with the same model in double over the whole
 // sequence (the same weights dequantized, K and V unrounded): normwise, the largest
 // elementwise error, the cosine similarity, and the KL divergence of the reference's
-// next-token distribution from the step's.
+// next-token distribution from the step's. With quantized weights it is the arithmetic's
+// error, not the weights': synapse quantizes the activations to Q8_0 or Q8_K for its
+// integer dot products. The weights' own error against F32 is measured on released models.
 //
 // The memory is synapse's: the weights in their scheme (model_mb), and the session's arena
 // and states, the KV cache of P + 1 positions included (allocated_mb), in MB of 10^6 bytes.
@@ -52,7 +56,6 @@ namespace {
 
 namespace syn = branes::synapse;
 using eaw::synapse::decode;
-using eaw::synapse::scheme_name;
 using eaw::synapse::tensor;
 
 constexpr const char* usage =
@@ -243,22 +246,31 @@ int main(int argc, char** argv) try {
             throw std::logic_error("synapse refused the step");
     };
 
-    std::vector<std::string> schemes;
+    std::vector<eaw::synapse::product> products;
     for (std::size_t l = 0; l < c.n_layer; ++l) {
-        const std::pair<const char*, std::pair<std::size_t, std::size_t>> products[] = {
-            {"attn_q.weight", {c.n_head * hd, c.n_embd}}, {"attn_k.weight", {kvd, c.n_embd}},
-            {"attn_v.weight", {kvd, c.n_embd}},           {"attn_output.weight", {c.n_embd, c.n_head * hd}},
-            {"ffn_gate.weight", {c.n_ff, c.n_embd}},      {"ffn_up.weight", {c.n_ff, c.n_embd}},
-            {"ffn_down.weight", {c.n_embd, c.n_ff}}};
-        for (const auto& [name, rc] : products)
-            schemes.push_back(scheme_name(tensor(f, layer_tensor(l, name), rc.first, rc.second)));
+        const struct {
+            const char* name;
+            std::size_t rows, cols;
+            const char* cls;
+        } weights[] = {{"attn_q.weight", c.n_head * hd, c.n_embd, "attn"},
+                       {"attn_k.weight", kvd, c.n_embd, "attn"},
+                       {"attn_v.weight", kvd, c.n_embd, "attn"},
+                       {"attn_output.weight", c.n_embd, c.n_head * hd, "attn"},
+                       {"ffn_gate.weight", c.n_ff, c.n_embd, "ffn"},
+                       {"ffn_up.weight", c.n_ff, c.n_embd, "ffn"},
+                       {"ffn_down.weight", c.n_embd, c.n_ff, "ffn"}};
+        for (const auto& w : weights) products.push_back({&tensor(f, layer_tensor(l, w.name), w.rows, w.cols), w.cls});
     }
-    // The logits' projection too: output.weight if the model has one, else the embeddings.
-    const bool untied = f.find_tensor("output.weight") != nullptr;
-    schemes.push_back(scheme_name(tensor(f, untied ? "output.weight" : "token_embd.weight", c.n_vocab, c.n_embd)));
-    d.format = eaw::synapse::variant_of(schemes);
+    // The embeddings' class: the token embeddings, which every step looks its token up in,
+    // and the logits' projection, output.weight if the model has one (else the embeddings,
+    // which it is tied to).
+    products.push_back({&tensor(f, "token_embd.weight", c.n_vocab, c.n_embd), "embd"});
+    if (f.find_tensor("output.weight") != nullptr)
+        products.push_back({&tensor(f, "output.weight", c.n_vocab, c.n_embd), "embd"});
+    d.format = eaw::synapse::variant_by_class(f, products, {"attn", "ffn", "embd"});
+    // The KV cache's format: synapse's cache holds F16 (kernels::kv_layer), its only one.
     d.parameters = {{"d_model", c.n_embd}, {"heads", c.n_head}, {"kv_heads", c.n_head_kv}, {"ffn", c.n_ff},
-                    {"layers", c.n_layer},  {"vocab", c.n_vocab}, {"context", p}};
+                    {"layers", c.n_layer},  {"vocab", c.n_vocab}, {"context", p},      {"kv_cache", "f16"}};
     d.input_shape = {1, c.n_embd};
     // The products' FMAs for one token: Q, K, V and the output projection, the three FFN
     // products, the attention's q.k and its weighted sum of V over P + 1 positions per
@@ -278,7 +290,8 @@ int main(int argc, char** argv) try {
     const auto ref = reference(f, c, tokens);
     auto prec = eaw::synapse::compare(logits, ref, d.format,
                                       "normwise (Frobenius) over the step's n_vocab logits, against the same model "
-                                      "in double over the whole sequence; max_abs_error elementwise; "
+                                      "in double over the whole sequence, on the file's weights dequantized and "
+                                      "unquantized activations; max_abs_error elementwise; "
                                       "kl_divergence of the reference's next-token distribution from the step's");
     prec.kl_divergence = eaw::synapse::kl_divergence(logits, ref);
     eaw::emit(eaw::result(d, sched, t, prec), out);

@@ -96,23 +96,48 @@ jobs:
             --results "$RUNNER_TEMP/results" \
             -- build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder \
                --model "$RUNNER_TEMP/models/decoder-d64.gguf" --context 32 --updates 20 --threads 2
-          # synapse's graphs and the workloads' double references compute the same model.
+          # Quantized: a K-quant, which falls back where d_model 64 is not whole 256-value
+          # blocks; a legacy quant; and one weight class alone.
+          for spec in "decoder q4_k --scheme q4_k" "decoder attn --attn q8_0" "encoder q8_0 --scheme q8_0"; do
+            set -- $spec
+            kind=$1 tag=$2
+            shift 2
+            if [ "$kind" = decoder ]; then shape="--kv-heads 2 --vocab 256"; size="--context 32"; else shape=""; size="--seq 16"; fi
+            python models/synthetic.py $kind --d-model 64 --heads 4 $shape "$@" --out "$RUNNER_TEMP/models/$kind-d64-$tag.gguf"
+            python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \
+              --results "$RUNNER_TEMP/results" \
+              -- build/${{ matrix.compiler }}/workloads/$kind/eaw-$kind \
+                 --model "$RUNNER_TEMP/models/$kind-d64-$tag.gguf" $size --updates 20 --threads 2
+          done
+          # synapse's graphs and the workloads' double references compute the same model:
+          # to the f32 arithmetic's error in f32, and with quantized weights to the error of
+          # the activations' Q8 quantization (the reference has the same weights, dequantized).
           python - "$RUNNER_TEMP/results" <<'EOF'
           import json, pathlib, sys
-          for kind in ("encoder", "decoder"):
-              runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob(kind + "_*.json")]
-              assert runs, "no %s result" % kind
           runs = [json.loads(p.read_text()) for p in pathlib.Path(sys.argv[1]).rglob("*coder_*.json")]
+          got = sorted((r["model_id"], r["variant"]) for r in runs)
+          assert got == [("decoder", "attn q8_0, ffn f32, embd f32"), ("decoder", "f32"),
+                         ("decoder", "q4_k (q5_0 fallback)"), ("encoder", "f32"), ("encoder", "q8_0")], got
+          mb = {}
           for r in runs:
               p = r["precision"]
-              assert p["cosine_similarity"] > 0.99999 and p["max_rel_error"] < 1e-3, p
+              if r["variant"] == "f32":
+                  assert p["cosine_similarity"] > 0.99999 and p["max_rel_error"] < 1e-3, p
+              else:
+                  assert p["cosine_similarity"] > 0.9995 and p["max_rel_error"] < 3e-2, p
               if r["model_id"] == "decoder":
-                  assert 0 <= p["kl_divergence"] < 1e-6, p
+                  assert 0 <= p["kl_divergence"] < (1e-6 if r["variant"] == "f32" else 1e-3), p
+                  assert r["conditions"]["parameters"]["kv_cache"] == "f16", r["conditions"]["parameters"]
               assert r["memory"]["model_mb"] > 0 and r["memory"]["allocated_mb"] > 0, r["memory"]
               assert r["reproducibility"]["dependencies"]["synapse"], r["reproducibility"]
+              mb[r["model_id"], r["variant"]] = r["memory"]["model_mb"]
+          assert mb["decoder", "q4_k (q5_0 fallback)"] < mb["decoder", "attn q8_0, ffn f32, embd f32"] < mb["decoder", "f32"], mb
+          assert mb["encoder", "q8_0"] < mb["encoder", "f32"] / 3, mb
           EOF
           # The decoder refuses a model its double reference does not compute (YaRN RoPE
-          # here), and names the logits' scheme in its variant (an F16 embedding: mixed).
+          # here), and names the logits' scheme in its variant: an F16 embedding in a file
+          # without eaw.quant.* keys (as a released model is) is mixed. A file whose keys
+          # do not match its weights is refused.
           python - "$RUNNER_TEMP/models" <<'EOF'
           import sys
           sys.path.insert(0, "models")
@@ -120,10 +145,21 @@ jobs:
           d = sys.argv[1]
           synthetic.write_decoder(d + "/yarn.gguf", 64, 4, vocab=256, extra_keys=[
               ("add_string", "llama.rope.scaling.type", "yarn"), ("add_float32", "llama.rope.scaling.factor", 4.0)])
-          add = gguf.GGUFWriter.add_tensor
+          add, add_string = gguf.GGUFWriter.add_tensor, gguf.GGUFWriter.add_string
+          gguf.GGUFWriter.add_string = lambda w, key, v: (None if key.startswith("eaw.quant.") else
+                                                          add_string(w, key, v))
           gguf.GGUFWriter.add_tensor = lambda w, name, t, *a, **k: add(
               w, name, t.astype(np.float16) if name == "token_embd.weight" else t, *a, **k)
           synthetic.write_decoder(d + "/embd-f16.gguf", 64, 4, vocab=256)
+          gguf.GGUFWriter.add_string = lambda w, key, v: add_string(w, key, "q8_0" if key == "eaw.quant.attn" else v)
+          gguf.GGUFWriter.add_tensor = add
+          synthetic.write_decoder(d + "/mislabelled.gguf", 64, 4, vocab=256)
+          gguf.GGUFWriter.add_string = add_string
+          # Untied: an F32 output.weight, and token embeddings in F16 that the keys call f32.
+          gguf.GGUFWriter.add_tensor = lambda w, name, t, *a, **k: (
+              add(w, "output.weight", t, *a, **k), add(w, name, t.astype(np.float16)))[0] \
+              if name == "token_embd.weight" else add(w, name, t, *a, **k)
+          synthetic.write_decoder(d + "/untied-embd-f16.gguf", 64, 4, vocab=256)
           gguf.GGUFWriter.add_tensor = lambda w, name, t, *a, **k: add(
               w, name, np.full_like(t, np.nan) if name == "blk.0.ffn_down.weight" else t, *a, **k)
           synthetic.write_decoder(d + "/nan.gguf", 64, 4, vocab=256)
@@ -140,6 +176,22 @@ jobs:
             --model "$RUNNER_TEMP/models/embd-f16.gguf" --context 8 --updates 2 --out "$RUNNER_TEMP/embd-f16.json"
           python -c "import json, sys; v = json.load(open(sys.argv[1]))['variant']; assert v == 'mixed', v" \
             "$RUNNER_TEMP/embd-f16.json"
+          set +e
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/mislabelled.gguf" --context 8 --updates 2 2> "$RUNNER_TEMP/mislabelled.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/mislabelled.err"
+          test "$rc" -eq 2
+          grep -q "blk.0.attn_q.weight is f32, and the file asks q8_0 for its attn weights" "$RUNNER_TEMP/mislabelled.err"
+          set +e
+          build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \
+            --model "$RUNNER_TEMP/models/untied-embd-f16.gguf" --context 8 --updates 2 2> "$RUNNER_TEMP/untied.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/untied.err"
+          test "$rc" -eq 2
+          grep -q "token_embd.weight is f16, and the file asks f32 for its embd weights" "$RUNNER_TEMP/untied.err"
           # A step that computes NaN writes no result, rather than one with no error.
           set +e
           build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci \

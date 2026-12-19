@@ -407,7 +407,8 @@ SLICES = {"msckf": {"split": "eliminate",
                                  for d, h in ((256, 4), (384, 6), (768, 12))]},
           # Likewise per decoder shape (models/synthetic.py's), swept over the KV cache's
           # length; 256 is the middle of the plan's 64 to 512.
-          "decoder": {"split": None,
+          # The decoder's slices split by the KV cache's format (synapse has F16 only).
+          "decoder": {"split": "kv_cache",
                       "sweeps": [("context", {"d_model": d, "heads": h, "kv_heads": h, "ffn": f, "layers": 1,
                                               "vocab": 1024}, 256)
                                  for d, h, f in ((256, 4, 768), (384, 6, 1024), (768, 12, 2048))]}}
@@ -422,10 +423,13 @@ def _slice_name(workload, split, fixed):
 
 def _slices(workload, params):
     """[(slice name, swept key, nominal value)] holding a result with these parameters:
-    the workload itself where it has no slices."""
+    the workload itself where it has no slices. A result without its workload's split
+    parameter is in no slice."""
     spec = SLICES.get(workload)
     if not spec:
         return [(workload, None, None)]
+    if spec["split"] is not None and params.get(spec["split"]) is None:
+        return []
     split = None if spec["split"] is None else params.get(spec["split"])
     return [(_slice_name(workload, split, fixed), key, nominal)
             for key, fixed, nominal in spec["sweeps"]
