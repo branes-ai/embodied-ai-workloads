@@ -15,6 +15,7 @@
 #include <limits>
 #include <span>
 #include <stdexcept>
+#include <cstring>
 #include <set>
 #include <string>
 #include <string_view>
@@ -224,11 +225,22 @@ inline std::string variant_by_class(const syn::gguf::gguf_file& f, const std::ve
 /// files with the same type, shape and bytes. Those are what no scheme changes, so the two
 /// files compute the same operators and differ only in the products' schemes. Each product
 /// weight must be in both too, with the same shape (an untied output.weight in one file and
-/// not the other is a different model).
+/// not the other is a different model). RoPE's frequency factors (rope_freqs.weight) of all
+/// ones are the same as none, so one file may have them and the other not.
 inline void check_same_rest(const model_file& primary, const model_file& reference,
                             const std::vector<product>& products) {
     std::set<std::string, std::less<>> weights;
     for (const auto& p : products) weights.emplace(p.tensor->name);
+    const auto unit_factors = [](const model_file& x, const syn::gguf::tensor_info& t) {
+        if (t.name != std::string_view{"rope_freqs.weight"} || t.type != syn::gguf::tensor_type::f32) return false;
+        const auto bytes = x.gguf().tensor_data(t);
+        for (std::size_t i = 0; i + sizeof(float) <= bytes.size(); i += sizeof(float)) {
+            float v;
+            std::memcpy(&v, bytes.data() + i, sizeof v);
+            if (v != 1.0f) return false;
+        }
+        return true;
+    };
     const auto check = [&](const model_file& x, const model_file& y) {
         for (const auto& t : x.gguf().tensors()) {
             const syn::gguf::tensor_info* u = y.gguf().find_tensor(std::string(t.name));
@@ -238,6 +250,7 @@ inline void check_same_rest(const model_file& primary, const model_file& referen
                                              " differ in their weight " + std::string(t.name));
                 continue;
             }
+            if (u == nullptr && unit_factors(x, t)) continue;
             if (u == nullptr || u->type != t.type || u->ne != t.ne ||
                 !std::ranges::equal(x.gguf().tensor_data(t), y.gguf().tensor_data(*u)))
                 throw std::runtime_error("--reference " + reference.path() + " differs from " + primary.path() +
