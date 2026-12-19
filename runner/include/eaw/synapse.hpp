@@ -87,6 +87,20 @@ public:
                std::string(*sha) + ")";
     }
 
+    /// Throws unless reference, a --reference file, has this file's origin: the same release
+    /// (its SHA-256) or the same synthetic seed, so the two share their tokenizer and their
+    /// weights before the scheme. A file with neither (not written by models/) is not checked.
+    void check_same_origin(const model_file& reference) const {
+        const auto differs = [&](const char* key, auto tag) {
+            using T = decltype(tag);
+            const auto a = file_->get<T>(key), b = reference.file_->get<T>(key);
+            return (a || b) && !(a && b && *a == *b);
+        };
+        if (differs("eaw.released.sha256", std::string_view{}) || differs("eaw.synthetic.seed", std::uint32_t{}))
+            throw std::runtime_error("--reference " + reference.path() + " is not written from the same model as " +
+                                     path_ + " (models/released.py, models/synthetic.py)");
+    }
+
     /// The release's short name (eaw.released.slug, "smolvlm-256m"), or "" for a synthetic file.
     std::string slug() const {
         const auto s = file_->get<std::string_view>("eaw.released.slug");

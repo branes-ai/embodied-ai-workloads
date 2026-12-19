@@ -192,6 +192,29 @@ jobs:
           cat "$RUNNER_TEMP/clip.err"
           test "$rc" -eq 2
           grep -q "sequence is its 64 patches" "$RUNNER_TEMP/clip.err"
+          # A --reference that is missing, or not the same model (another seed), fails before
+          # the timed run: well inside the 10 minutes asked for.
+          python models/synthetic.py decoder --d-model 64 --heads 4 --kv-heads 2 --vocab 256 --seed 2 \
+            --out "$RUNNER_TEMP/models/decoder-d64-seed2.gguf"
+          for ref in missing.gguf decoder-d64-seed2.gguf; do
+            set +e
+            timeout 60 build/${{ matrix.compiler }}/workloads/decoder/eaw-decoder --machine ci --duration 600 \
+              --context 16 --model "$RUNNER_TEMP/models/decoder-d64-q4_k.gguf" \
+              --reference "$RUNNER_TEMP/models/$ref" 2> "$RUNNER_TEMP/ref.err"
+            rc=$?
+            set -e
+            cat "$RUNNER_TEMP/ref.err"
+            test "$rc" -eq 2
+          done
+          grep -q "is not written from the same model" "$RUNNER_TEMP/ref.err"
+          set +e
+          timeout 60 build/${{ matrix.compiler }}/workloads/encoder/eaw-encoder --machine ci --duration 600 \
+            --model "$RUNNER_TEMP/models/clip-tiny-q4_k.gguf" --reference "$RUNNER_TEMP/models/missing.gguf" \
+            2> "$RUNNER_TEMP/ref.err"
+          rc=$?
+          set -e
+          cat "$RUNNER_TEMP/ref.err"
+          test "$rc" -eq 2
           # The decoder refuses a model its double reference does not compute (YaRN RoPE
           # here), and names the logits' scheme in its variant: an F16 embedding in a file
           # without eaw.quant.* keys (as a released model is) is mixed. A file whose keys

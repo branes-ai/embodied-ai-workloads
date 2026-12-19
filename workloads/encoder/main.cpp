@@ -327,15 +327,18 @@ int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const st
     d.threads = static_cast<int>(sess.threads());
     eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
 
-    const auto t = eaw::run(sched, update);
-
+    // The reference, opened and checked before the run, so a bad file fails at once.
     const eaw::synapse::model_file rfile(reference);
+    file.check_same_origin(rfile);
     const syn::models::clip_model rm = load_clip_or_throw(rfile);
     const syn::models::clip_config& rc = rm.config;
     if (rc.image_size != c.image_size || rc.patch_size != c.patch_size || rc.n_embd != c.n_embd ||
-        rc.n_ff != c.n_ff || rc.n_layer != c.n_layer || rc.n_head != c.n_head ||
+        rc.n_ff != c.n_ff || rc.n_layer != c.n_layer || rc.n_head != c.n_head || rc.eps != c.eps ||
         rc.scale_factor != c.scale_factor || rc.n_embd_text != c.n_embd_text)
         throw std::runtime_error("--reference " + reference + " is not the same shape of encoder");
+
+    const auto t = eaw::run(sched, update);
+
     syn::graph::session rsess(rm.graph, threads);
     std::vector<float> remb(emb.size());
     if (!syn::models::encode(rsess, rm, image, remb)) throw std::logic_error("synapse refused the reference image");
@@ -413,6 +416,18 @@ int main(int argc, char** argv) try {
     d.threads = static_cast<int>(sess.threads());
     eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
 
+    // The --reference file, opened and checked before the run, so a bad one fails at once.
+    std::optional<eaw::synapse::model_file> rfile;
+    std::optional<blocks> rb;
+    if (!reference.empty()) {
+        rfile.emplace(reference);
+        file.check_same_origin(*rfile);
+        const shape rs = read_shape(rfile->gguf());
+        if (rs.d != s.d || rs.heads != s.heads || rs.ffn != s.ffn || rs.layers != s.layers || rs.eps != s.eps)
+            throw std::runtime_error("--reference " + reference + " is not the same shape of model");
+        rb.emplace(build_blocks(rfile->gguf(), rs, n));
+    }
+
     const auto t = eaw::run(sched, update);
 
     const std::span<const float> y = sess.tensor(bl.output).first(n * s.d);
@@ -426,21 +441,16 @@ int main(int argc, char** argv) try {
     } else {
         // The same blocks of the --reference file (its F32 weights, say), in synapse, on the
         // same tokens: the error of the weights' scheme as well as of the arithmetic.
-        const eaw::synapse::model_file rfile(reference);
-        const shape rs = read_shape(rfile.gguf());
-        if (rs.d != s.d || rs.heads != s.heads || rs.ffn != s.ffn || rs.layers != s.layers)
-            throw std::runtime_error("--reference " + reference + " is not the same shape of model");
-        const blocks rb = build_blocks(rfile.gguf(), rs, n);
-        syn::graph::session rsess(rb.graph, static_cast<unsigned>(threads));
-        std::copy(tokens.begin(), tokens.end(), rsess.tensor(rb.input).begin());
+        syn::graph::session rsess(rb->graph, static_cast<unsigned>(threads));
+        std::copy(tokens.begin(), tokens.end(), rsess.tensor(rb->input).begin());
         if (!rsess.run_rows(n)) throw std::logic_error("synapse refused the reference run");
-        const std::span<const float> ry = rsess.tensor(rb.output).first(n * s.d);
+        const std::span<const float> ry = rsess.tensor(rb->output).first(n * s.d);
         const std::vector<double> ref(ry.begin(), ry.end());
         p = eaw::synapse::compare(y, ref, d.format,
                                   "normwise (Frobenius) over the seq x d_model output, against the same "
                                   "blocks of the --reference model in synapse on the same tokens; "
                                   "max_abs_error elementwise",
-                                  eaw::synapse::variant_by_class(rfile.gguf(), rb.products, {"attn", "ffn"}));
+                                  eaw::synapse::variant_by_class(rfile->gguf(), rb->products, {"attn", "ffn"}));
         d.notes += "; reference " + std::filesystem::path(reference).filename().string();
     }
     eaw::emit(eaw::result(d, sched, t, p), out);

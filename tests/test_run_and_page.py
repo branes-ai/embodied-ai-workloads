@@ -1873,3 +1873,18 @@ def test_a_released_models_schemes_are_one_slice_with_a_precision_table(tmp_path
     # A synthetic decoder is in no table of schemes.
     assert results_page.render_schemes("decoder, f16, d_model = 256, ffn = 768, heads = 4, kv_heads = 4, "
                                        "layers = 1, vocab = 1024", {}) == []
+
+
+def test_a_schemes_runs_against_two_references_are_two_rows(tmp_path):
+    m = "intel_core_i7_12700k"
+    f32 = _released("decoder", "smolvlm-256m", "q8_0", 0.014, 0.9999, 1.0, "context", 256, 0.009)
+    f64 = copy.deepcopy(f32)
+    f64["precision"].update(reference_format="f64", max_rel_error=0.01)
+    f64["timestamp"] = "2026-12-19T13:00:00Z"   # newer: it must not hide the F32 row
+    for r in (f32, f64):
+        _write(tmp_path, m, "s1", r)
+    results = results_page.load(str(tmp_path))
+    cls = {c["workloads"][0]: c for c in results_page.classes(results)}
+    rows = [l for l in results_page.render_summary(cls["decoder"], results).splitlines()
+            if " | q8_0 | " in l and l.count(" | ") == 9]
+    assert [l.rsplit(" | ", 1)[1] for l in rows] == ["f32 |", "f64 |"], rows

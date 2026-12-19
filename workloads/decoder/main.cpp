@@ -37,6 +37,7 @@
 #include <cstdint>
 #include <exception>
 #include <filesystem>
+#include <optional>
 #include <iostream>
 #include <random>
 #include <span>
@@ -222,26 +223,48 @@ std::vector<eaw::synapse::product> decoder_products(const syn::gguf::gguf_file& 
     return products;
 }
 
-/// The next-token logits of the --reference model (the same model in another scheme, F32
-/// say) in synapse, after the same tokens at the same positions.
-std::vector<double> reference_logits(const std::string& path, const syn::models::llama_config& c,
-                                     const std::vector<std::uint32_t>& tokens, unsigned threads, std::string& format) {
-    const eaw::synapse::model_file rfile(path);
-    auto rm = syn::models::load_llama(rfile.gguf(), tokens.size(), 1);
-    if (!rm) throw std::runtime_error("synapse cannot build --reference " + path + ": " +
-                                      std::string(to_string(rm.error().code)));
-    const syn::models::llama_config& r = rm->config;
-    if (r.n_layer != c.n_layer || r.n_embd != c.n_embd || r.n_ff != c.n_ff || r.n_head != c.n_head ||
-        r.n_head_kv != c.n_head_kv || r.head_dim != c.head_dim || r.n_vocab != c.n_vocab)
-        throw std::runtime_error("--reference " + path + " is not the same shape of model");
-    syn::graph::session rs(rm->graph, threads);
-    for (std::size_t pos = 0; pos < tokens.size(); ++pos)
-        if (!rs.run(syn::graph::step{tokens[pos], static_cast<std::uint32_t>(pos)}))
-            throw std::logic_error("synapse refused a reference step");
-    format = eaw::synapse::variant_by_class(rfile.gguf(), decoder_products(rfile.gguf(), r), {"attn", "ffn", "embd"});
-    const std::span<const float> l = rs.tensor(rm->logits).first(c.n_vocab);
-    return {l.begin(), l.end()};
-}
+/// The --reference model (the same model in another scheme, F32 say), opened and checked
+/// before the timed run: the same shape and forward pass, from the same release or seed.
+struct reference_model {
+    eaw::synapse::model_file file;
+    syn::models::llama_model model;
+    std::string format;
+
+    reference_model(const std::string& path, const eaw::synapse::model_file& primary,
+                    const syn::models::llama_config& c, std::size_t context)
+        : file(path), model(load(file, context)) {
+        primary.check_same_origin(file);
+        const syn::models::llama_config& r = model.config;
+        const auto& a = r.rope_scaling;
+        const auto& b = c.rope_scaling;
+        if (r.arch != c.arch || r.rope != c.rope || r.n_layer != c.n_layer || r.n_embd != c.n_embd ||
+            r.n_ff != c.n_ff || r.n_head != c.n_head || r.n_head_kv != c.n_head_kv || r.head_dim != c.head_dim ||
+            r.n_vocab != c.n_vocab || r.rms_eps != c.rms_eps || r.rope_base != c.rope_base ||
+            r.n_ctx_orig != c.n_ctx_orig || r.attn_temp_scale != c.attn_temp_scale ||
+            a.freq_scale != b.freq_scale || a.ext_factor != b.ext_factor || a.attn_factor != b.attn_factor ||
+            a.corr_low != b.corr_low || a.corr_high != b.corr_high)
+            throw std::runtime_error("--reference " + path + " is not the same model: its shape or its forward "
+                                     "pass (RoPE, norm) differs");
+        format = eaw::synapse::variant_by_class(file.gguf(), decoder_products(file.gguf(), r), {"attn", "ffn", "embd"});
+    }
+
+    static syn::models::llama_model load(const eaw::synapse::model_file& f, std::size_t context) {
+        auto m = syn::models::load_llama(f.gguf(), context, 1);
+        if (!m) throw std::runtime_error("synapse cannot build --reference " + f.path() + ": " +
+                                         std::string(to_string(m.error().code)));
+        return std::move(*m);
+    }
+
+    /// The next-token logits after the same tokens at the same positions, in synapse.
+    std::vector<double> logits(const std::vector<std::uint32_t>& tokens, unsigned threads) const {
+        syn::graph::session rs(model.graph, threads);
+        for (std::size_t pos = 0; pos < tokens.size(); ++pos)
+            if (!rs.run(syn::graph::step{tokens[pos], static_cast<std::uint32_t>(pos)}))
+                throw std::logic_error("synapse refused a reference step");
+        const std::span<const float> l = rs.tensor(model.logits).first(model.config.n_vocab);
+        return {l.begin(), l.end()};
+    }
+};
 
 int main(int argc, char** argv) try {
     eaw::options o(argc, argv);
@@ -315,6 +338,9 @@ int main(int argc, char** argv) try {
     d.threads = static_cast<int>(sess.threads());
     eaw::synapse::describe(d, file, sess.memory().arena_bytes, sess.state_bytes());
 
+    std::optional<reference_model> rmodel;   // before the run, so a bad file fails at once
+    if (!reference.empty()) rmodel.emplace(reference, file, c, tokens.size());
+
     const auto t = eaw::run(sched, update);
 
     const std::span<const float> logits = sess.tensor(m->logits).first(c.n_vocab);
@@ -329,14 +355,13 @@ int main(int argc, char** argv) try {
                                      "kl_divergence of the reference's next-token distribution from the step's");
     } else {
         // The error of the weights' scheme as well as of the arithmetic.
-        std::string format;
-        ref = reference_logits(reference, c, tokens, static_cast<unsigned>(threads), format);
+        ref = rmodel->logits(tokens, static_cast<unsigned>(threads));
         prec = eaw::synapse::compare(logits, ref, d.format,
                                      "normwise (Frobenius) over the step's n_vocab logits, against the "
                                      "--reference model in synapse after the same tokens; max_abs_error "
                                      "elementwise; kl_divergence of the reference's next-token distribution "
                                      "from the step's",
-                                     format);
+                                     rmodel->format);
         d.notes += "; reference " + std::filesystem::path(reference).filename().string();
     }
     prec.kl_divergence = eaw::synapse::kl_divergence(logits, ref);

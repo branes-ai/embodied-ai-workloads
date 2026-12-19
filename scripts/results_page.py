@@ -612,10 +612,16 @@ def render_schemes(name, groups):
     if not rows:
         return []
     order = {s: i for i, s in enumerate(("f32", "f16", "bf16", "q8_0", "q5_0", "q4_k", "q4_0"))}
+    # The newest of each run and scheme per reference: a run against F32 and one against
+    # another reference are two rows.
+    by_ref = defaultdict(list)
+    for rel, r in rows:
+        by_ref[(r.get("precision") or {}).get("reference_format")].append((rel, r))
+    newest = [r for g in by_ref.values() for r in _newest(g)]
     table = []
-    for r in sorted(_newest(rows), key=lambda r: (_machine(r), _run_label(r),
+    for r in sorted(newest, key=lambda r: (_machine(r), _run_label(r),
                                                   order.get(r["variant"].split(" ")[0], len(order)),
-                                                  r["variant"])):
+                                                  r["variant"], (r.get("precision") or {}).get("reference_format") or "")):
         p, m = r.get("precision") or {}, r.get("memory") or {}
         num = lambda v, f: "—" if not isinstance(v, (int, float)) else f % v
         table.append("| %s | %s | %s | %s | %s | %s | %s | %s | %s | %s |" % (
