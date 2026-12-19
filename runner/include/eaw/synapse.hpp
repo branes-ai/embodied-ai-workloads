@@ -137,11 +137,22 @@ inline void describe(description& d, const model_file& m, std::size_t arena_byte
     d.notes = m.provenance();
 }
 
+/// Throws unless every value is finite: a NaN would pass every comparison below (std::max
+/// keeps the other operand) and read as no error at all.
+template <typename T>
+void check_finite(std::span<const T> v, const char* what) {
+    for (std::size_t i = 0; i < v.size(); ++i)
+        if (!std::isfinite(static_cast<double>(v[i])))
+            throw std::runtime_error(std::string(what) + " is not finite at element " + std::to_string(i));
+}
+
 /// The error of y against ref: normwise (Frobenius) in max_rel_error, elementwise in
-/// max_abs_error, and the cosine similarity of the two.
+/// max_abs_error, and the cosine similarity of the two. Throws if either is not finite.
 inline precision compare(std::span<const float> y, std::span<const double> ref, const std::string& format,
                          const std::string& norm) {
     if (y.size() != ref.size()) throw std::logic_error("output and reference differ in size");
+    check_finite(y, "the output");
+    check_finite(ref, "the double reference");
     precision p{format, "f64", 0.0, 0.0, norm};
     double err2 = 0, ref2 = 0, dot = 0, y2 = 0;
     for (std::size_t i = 0; i < ref.size(); ++i) {
@@ -157,9 +168,12 @@ inline precision compare(std::span<const float> y, std::span<const double> ref, 
     return p;
 }
 
-/// KL(P_ref || P_y) of the softmax distributions of two logit vectors, in nats.
+/// KL(P_ref || P_y) of the softmax distributions of two logit vectors, in nats. Throws if
+/// either, or the divergence, is not finite.
 inline double kl_divergence(std::span<const float> y, std::span<const double> ref) {
     if (y.size() != ref.size() || y.empty()) throw std::logic_error("logits differ in size");
+    check_finite(y, "the logits");
+    check_finite(ref, "the reference's logits");
     const auto log_softmax = [](auto&& at, std::size_t n) {
         double top = -std::numeric_limits<double>::infinity();
         for (std::size_t i = 0; i < n; ++i) top = std::max(top, at(i));
@@ -173,6 +187,7 @@ inline double kl_divergence(std::span<const float> y, std::span<const double> re
     const auto lq = log_softmax([&](std::size_t i) { return static_cast<double>(y[i]); }, y.size());
     double kl = 0;
     for (std::size_t i = 0; i < lp.size(); ++i) kl += std::exp(lp[i]) * (lp[i] - lq[i]);
+    if (!std::isfinite(kl)) throw std::runtime_error("the KL divergence is not finite");
     return std::max(kl, 0.0);
 }
 
