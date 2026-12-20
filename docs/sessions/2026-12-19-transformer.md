@@ -8,6 +8,7 @@
 | #76 | The decoder step (`eaw-decoder`): one token through a Llama model with a KV cache of P tokens |
 | #77 | Quantization: every synapse scheme per weight class, ggml's Q4_K and Q6_K quantizers ported bit for bit (`models/kquants.py`) |
 | #78 | A released model, SmolVLM-256M-Instruct (text model and image encoder) in every scheme, with `--reference` to measure each against its F32 |
+| #81 | The schemes table puts Q6_K after Q8_0, in bit order |
 | this PR | Data session `2026-12-19-transformer`: 1670 results, 334 on each of the five machines |
 
 The session, on the i7, the Jetson Orin Nano, the Mac mini M2, the Ventuno Q and the IQ-8275 EVK, all built from 3a524e7 (#78):
