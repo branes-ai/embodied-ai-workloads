@@ -1225,6 +1225,142 @@
  },
  {
   "compute_ms_per_s": {
+   "cpu": 71293.42809902632
+  },
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "id": "isr_quadrotor/arduino_ventuno_q_mcu/composed/cpu/latency",
+  "keeps_rates": false,
+  "method": "composed",
+  "not_measured": [
+   "detect",
+   "map"
+  ],
+  "notes": "Composed from each stage's stand-alone runs (the stages did not run at once); energy per update is above idle, with its monitor's scope.",
+  "picked_by": "latency",
+  "pipeline_id": "isr_quadrotor",
+  "placement": "cpu",
+  "reproducibility": {
+   "repository": "https://github.com/branes-ai/embodied-ai-workloads",
+   "script": "scripts/results_page.py"
+  },
+  "stages": [
+   {
+    "backend": "cpu",
+    "compute_ms_per_s": 18886.48986378205,
+    "deadline_ms": 5.0,
+    "key": "imu",
+    "latency": {
+     "max_ms": 94.44512916666667,
+     "mean_ms": 94.43244931891026,
+     "min_ms": 94.36719166666667,
+     "p50_ms": 94.44335000000001,
+     "p90_ms": 94.44389791666667,
+     "p95_ms": 94.44399833333334,
+     "p99_ms": 94.44417591666667,
+     "std_ms": 0.01939883756484687
+    },
+    "meets_deadline": false,
+    "parameters": {
+     "landmarks": 32
+    },
+    "placement": "cpu",
+    "rate_hz": 200.0,
+    "result_ids": [
+     "eskf/arduino_ventuno_q_mcu/cpu/host/f32/landmarks=32/2026-12-20T14:54:48Z"
+    ],
+    "variant": "f32",
+    "workload": "eskf"
+   },
+   {
+    "backend": "cpu",
+    "compute_ms_per_s": 50404.68009166667,
+    "deadline_ms": 50.0,
+    "key": "vio",
+    "latency": {
+     "max_ms": 2520.2624666666666,
+     "mean_ms": 2520.2340045833334,
+     "min_ms": 2520.200929166667,
+     "p50_ms": 2520.231422916667,
+     "p90_ms": 2520.260381666667,
+     "p95_ms": 2520.2614241666665,
+     "p99_ms": 2520.262258166667,
+     "std_ms": 0.01998493259593831
+    },
+    "meets_deadline": false,
+    "parameters": {
+     "eliminate": "qr",
+     "features": 100,
+     "window": 10
+    },
+    "placement": "cpu",
+    "rate_hz": 20.0,
+    "result_ids": [
+     "msckf/arduino_ventuno_q_mcu/cpu/host/f32/features=100/window=10/eliminate=qr/2026-12-20T23:18:21Z"
+    ],
+    "variant": "f32",
+    "workload": "msckf"
+   },
+   {
+    "backend": "cpu",
+    "compute_ms_per_s": 211.0117821771379,
+    "deadline_ms": 50.0,
+    "key": "track",
+    "latency": {
+     "max_ms": 10.5926875,
+     "mean_ms": 10.550589108856894,
+     "min_ms": 10.203791666666667,
+     "p50_ms": 10.579958333333334,
+     "p90_ms": 10.5866975,
+     "p95_ms": 10.587756458333333,
+     "p99_ms": 10.590437125000001,
+     "std_ms": 0.05643477013471235
+    },
+    "meets_deadline": true,
+    "parameters": {
+     "batch": "stacked",
+     "targets": 32
+    },
+    "placement": "cpu",
+    "rate_hz": 20.0,
+    "result_ids": [
+     "mtt/arduino_ventuno_q_mcu/cpu/host/f32/targets=32/batch=stacked/2026-12-20T15:12:51Z"
+    ],
+    "variant": "f32",
+    "workload": "mtt"
+   },
+   {
+    "backend": "cpu",
+    "compute_ms_per_s": 1791.246361400463,
+    "deadline_ms": 10.0,
+    "key": "control",
+    "latency": {
+     "max_ms": 17.9461125,
+     "mean_ms": 17.91246361400463,
+     "min_ms": 17.871791666666667,
+     "p50_ms": 17.90275,
+     "p90_ms": 17.943572916666668,
+     "p95_ms": 17.944474791666668,
+     "p99_ms": 17.945004333333333,
+     "std_ms": 0.018399981520441117
+    },
+    "meets_deadline": false,
+    "parameters": {
+     "horizon": 20,
+     "method": "riccati"
+    },
+    "placement": "cpu",
+    "rate_hz": 100.0,
+    "result_ids": [
+     "mpc/arduino_ventuno_q_mcu/cpu/host/f32/horizon=20/method=riccati/2026-12-20T16:02:17Z"
+    ],
+    "variant": "f32",
+    "workload": "mpc"
+   }
+  ],
+  "timestamp": "2026-12-20T23:18:21Z"
+ },
+ {
+  "compute_ms_per_s": {
    "cpu": 39.127726288154655
   },
   "hardware_id": "intel_core_i7_12700k",
