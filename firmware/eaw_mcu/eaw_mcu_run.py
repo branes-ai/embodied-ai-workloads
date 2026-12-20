@@ -4,9 +4,10 @@
     python3 firmware/eaw_mcu/eaw_mcu_run.py --machine arduino_ventuno_q_mcu \\
         --workload gemm --format f32 --n 64 [--warmup 10] [--updates U | --duration S]
 
-It is a workload binary as power/run.py expects one, so a powered run is
+It is a workload binary as power/run.py expects one, so a saved run is (with no
+power: the board's INA232 cannot resolve the MCU's draw, see the README)
 
-    python3 power/run.py --machine arduino_ventuno_q_mcu --session <s> --power ina232 -- \\
+    python3 power/run.py --machine arduino_ventuno_q_mcu --session <s> --power none -- \\
         python3 firmware/eaw_mcu/eaw_mcu_run.py --workload gemm --format f32 --n 64 --duration 20
 
 The firmware (eaw_mcu.ino, flashed with flash.sh) listens on the router's monitor,
