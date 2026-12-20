@@ -1899,3 +1899,20 @@ def test_a_schemes_table_is_in_order_of_bits_q6_k_after_q8_0(tmp_path):
     rows = [l for l in results_page.render_summary(cls["decoder"], results).splitlines()
             if l.startswith("| ") and l.count(" | ") == 9 and "Scheme" not in l]
     assert [l.split(" | ")[2] for l in rows] == ["f32", "q8_0", "q6_k (q8_0 fallback)", "q5_0", "q4_0"], rows
+
+
+def test_machine_conditions_fill_only_what_the_workload_left_out(monkeypatch):
+    monkeypatch.setattr(run, "os_version", lambda: "Ubuntu 24.04")
+    monkeypatch.setattr(run, "cpu_governor", lambda: "schedutil")
+    monkeypatch.setattr(run, "jetson_power_mode", lambda: None)
+    monkeypatch.setattr(run, "clocks", lambda: "dvfs")
+    host = {"conditions": {"backend": "cpu"}}
+    run.add_machine_conditions(host)
+    assert host["conditions"] == {"backend": "cpu", "os_version": "Ubuntu 24.04",
+                                  "cpu_governor": "schedutil", "power_mode": None, "clocks": "dvfs"}
+    # A workload on another processor (the MCU) states its own, None included.
+    mcu = {"conditions": {"os_version": "Zephyr", "cpu_governor": None, "power_mode": None,
+                          "clocks": None}}
+    run.add_machine_conditions(mcu, power_mode="25W", clock_policy="fixed")
+    assert mcu["conditions"] == {"os_version": "Zephyr", "cpu_governor": None, "power_mode": None,
+                                 "clocks": None}

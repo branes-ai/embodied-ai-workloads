@@ -290,6 +290,24 @@ def run_workload(cmd, gpu=None, device=None):
     return "".join(out), marks["begin"], marks["end"], marks["wall"]
 
 
+def add_machine_conditions(result, power_mode=None, clock_policy=None):
+    """Add what only this machine knows: its OS, CPU governor, power mode and clocks.
+
+    A key the workload already set is kept, None included: a workload that runs
+    on another processor than this one (the MCU firmware's runner, issue 79)
+    states its own, and this machine's would describe the wrong processor."""
+    cond = result["conditions"]
+    host = {
+        "os_version": os_version,
+        "cpu_governor": cpu_governor,
+        "power_mode": lambda: power_mode or jetson_power_mode(),
+        "clocks": lambda: clock_policy or clocks(),
+    }
+    for key, value in host.items():
+        if key not in cond:
+            cond[key] = value()
+
+
 def validate(result):
     """Validate against embodied_schemas.BenchmarkResult; raise on an invalid result."""
     from embodied_schemas import BenchmarkResult
@@ -346,11 +364,7 @@ def main(argv=None):
                                idle_error or sampler.error))
     result["notes"] = "; ".join(notes) or None
 
-    cond = result["conditions"]
-    cond["os_version"] = os_version()
-    cond["cpu_governor"] = cpu_governor()
-    cond["power_mode"] = args.power_mode or jetson_power_mode()
-    cond["clocks"] = args.clocks or clocks()
+    add_machine_conditions(result, args.power_mode, args.clocks)
     rep = result.setdefault("reproducibility", {})
     rep["commit"] = repo_commit()
     rep["repository"] = REPOSITORY
