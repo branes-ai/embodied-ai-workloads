@@ -123,6 +123,31 @@ def test_mpc_command_carries_the_method(tmp_path, monkeypatch):
     assert r["utilization"]["work_per_update"] == pytest.approx(eaw_mcu_run.mpc_work(10, "riccati"))
 
 
+def test_mtt_takes_its_work_from_the_firmware(tmp_path, monkeypatch):
+    line = firmware_line()
+    line.update(workload="mtt", parameters={"targets": 32, "batch": "stacked"}, work=123456.5)
+    fw = FakeFirmware(line)
+    monkeypatch.setattr(eaw_mcu_run, "MONITOR", fw.address)
+    info = tmp_path / "build_info.json"
+    info.write_text(json.dumps(INFO))
+    out = tmp_path / "r.json"
+    eaw_mcu_run.main(["--workload", "mtt", "--format", "f32", "--targets", "32", "--batch", "stacked",
+                      "--build-info", str(info), "--out", str(out)])
+    assert fw.commands[-1] == "run mtt f32 32 10 10 0.000 stacked"
+    r = json.loads(out.read_text())
+    assert r["conditions"]["input_shape"] == [192, 29 + 8]   # mtt.hpp's detections(32)
+    assert r["utilization"]["work_per_update"] == 123456.5
+
+
+def test_a_broken_run_line_fails_with_its_text(tmp_path, monkeypatch):
+    fw = FakeFirmware('{"eaw_mcu": 1, "norm": "cut')
+    monkeypatch.setattr(eaw_mcu_run, "MONITOR", fw.address)
+    info = tmp_path / "build_info.json"
+    info.write_text(json.dumps(INFO))
+    with pytest.raises(SystemExit, match="not JSON"):
+        eaw_mcu_run.main(["--workload", "gemm", "--format", "f32", "--n", "8", "--build-info", str(info)])
+
+
 class FakeFirmware(object):
     """The firmware's side of the monitor: answers hello, then one run command
     with its markers and run line."""
@@ -148,7 +173,8 @@ class FakeFirmware(object):
                 f.write(b"eaw_mcu timed begin\n")
                 f.write(b"eaw_mcu working precision step 100 of 2000\n")
                 f.write(b"eaw_mcu timed end 0.060006\n")
-                f.write((json.dumps(self.line) + "\n").encode())
+                text = self.line if isinstance(self.line, str) else json.dumps(self.line)
+                f.write((text + "\n").encode())
             f.flush()
         conn.close()
 

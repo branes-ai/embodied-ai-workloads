@@ -130,8 +130,10 @@ struct precision {
     const char* norm = "";
 };
 
+/// work, when given (> 0), is the run's mean flops per timed update, for a
+/// workload whose work depends on the run (the MTT's assigned tracks).
 void report(const char* workload, const char* params_json, const char* format,
-            const schedule& sched, const samples& s, const precision& p);
+            const schedule& sched, const samples& s, const precision& p, double work = 0.0);
 
 /// A run that could not be made (a size that does not fit in RAM), so the
 /// host records why instead of a missing result.

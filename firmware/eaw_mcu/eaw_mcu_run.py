@@ -51,6 +51,14 @@ WORKLOADS = {
         "shape": lambda n: [4 * n, 12 * n],
         "work": None,   # by method: mpc_work()
     },
+    # The tracker counts its own work (it depends on the tracks each frame
+    # assigns); the firmware reports it.
+    "mtt": {
+        "size": "targets",
+        # [6 N, detections], with mtt.hpp's detections: round(0.9 N) + ceil(N / 4).
+        "shape": lambda n: [6 * n, int(0.9 * n + 0.5) + (n + 3) // 4],
+        "work": None,
+    },
     "eskf": {
         "size": "landmarks",
         "shape": lambda k: [15, 3 * k],
@@ -149,6 +157,8 @@ def mpc_work(horizon, method):
 def work_of(args, run):
     w = WORKLOADS[args.workload]
     size = run["parameters"][w["size"]]
+    if "work" in run:
+        return run["work"]
     if args.workload == "mpc":
         return mpc_work(size, run["parameters"]["method"])
     return w["work"](size)
@@ -243,6 +253,8 @@ def main(argv=None):
     ap.add_argument("--landmarks", type=int, help="eskf: landmarks (3 measurement rows each)")
     ap.add_argument("--horizon", type=int, help="mpc: stages in the horizon")
     ap.add_argument("--method", choices=["condensed", "riccati"], help="mpc: the solve (default condensed)")
+    ap.add_argument("--targets", type=int, help="mtt: targets (and tracks)")
+    ap.add_argument("--batch", choices=["loop", "stacked"], help="mtt: how the filters run (default loop)")
     ap.add_argument("--warmup", type=int, default=10)
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--updates", type=int, help="timed updates (default 10)")
@@ -265,6 +277,8 @@ def main(argv=None):
                                             min_updates, duration)
     if args.workload == "mpc":
         command += " " + (args.method or "condensed")
+    elif args.workload == "mtt":
+        command += " " + (args.batch or "loop")
     mon.send(command)
     # A run can be long (one f64 gemm at n=128 is about 2 s): wait on silence.
     silence = max(120.0, duration + 60.0)
@@ -286,7 +300,10 @@ def main(argv=None):
         elif line.startswith("eaw_mcu error"):
             raise SystemExit(line)
         elif line.startswith('{"eaw_mcu"'):
-            run = json.loads(line)
+            try:
+                run = json.loads(line)
+            except ValueError as e:
+                raise SystemExit("the firmware's run line is not JSON (%s): %s" % (e, line[:200]))
         elif line:
             sys.stderr.write("mcu: %s\n" % line)
     if "skipped" in run:

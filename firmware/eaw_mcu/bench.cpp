@@ -9,6 +9,8 @@ extern "C" std::uint32_t SystemCoreClock;   // CMSIS, set by the clock setup
 
 namespace eaw_mcu {
 
+// Lines longer than the buffer are cut: callers keep strings of unknown length
+// (a precision's norm) out of the format and write() them.
 void writef(const char* fmt, ...) {
     char buf[256];
     va_list ap;
@@ -58,15 +60,19 @@ void head(const char* workload, const char* params_json, const char* format) {
 } // namespace
 
 void report(const char* workload, const char* params_json, const char* format,
-            const schedule& sched, const samples& s, const precision& p) {
+            const schedule& sched, const samples& s, const precision& p, double work) {
     head(workload, params_json, format);
     writef("\"warmup\": %u, \"min_updates\": %u, \"duration_s\": %.3f, \"clock_hz\": %lu, "
            "\"compiler\": \"GNU %s\", ",
            sched.warmup, sched.min_updates, sched.duration_s,
            static_cast<unsigned long>(clock_hz()), __VERSION__);
+    // The norm by write(), not writef: it can be longer than writef's line buffer.
     writef("\"precision\": {\"max_abs_error\": %.9g, \"max_rel_error\": %.9g, "
-           "\"reference_format\": \"%s\", \"norm\": \"%s\"}, ",
-           p.max_abs_error, p.max_rel_error, p.reference_format, p.norm);
+           "\"reference_format\": \"%s\", \"norm\": \"",
+           p.max_abs_error, p.max_rel_error, p.reference_format);
+    write(p.norm);
+    write("\"}, ");
+    if (work > 0) writef("\"work\": %.17g, ", work);
     writef("\"updates\": %llu, \"wall_s\": %.6f, \"total\": %llu, \"sum_sq\": %.17g, "
            "\"min\": %lu, \"max\": %lu, \"stride\": %lu, \"cycles\": [",
            static_cast<unsigned long long>(s.count), s.wall_s,
