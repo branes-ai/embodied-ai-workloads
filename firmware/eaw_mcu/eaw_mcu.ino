@@ -17,6 +17,7 @@ void write(const char* s) { Monitor.print(s); }
 static eaw_mcu::samples samples;   // 16 KB: static, not on the 32 KB system heap
 static char line[128];
 static unsigned used = 0;
+static bool overflowed = false;   // the line outgrew the buffer: refuse it whole
 
 void setup() {
   Bridge.begin();
@@ -29,6 +30,12 @@ void loop() {
     const int c = Monitor.read();
     if (c < 0) break;
     if (c == '\n' || c == '\r') {
+      if (overflowed) {
+        eaw_mcu::write("eaw_mcu error command longer than 127 characters\n");
+        overflowed = false;
+        used = 0;
+        continue;
+      }
       if (used == 0) continue;
       line[used] = '\0';
       used = 0;
@@ -38,6 +45,8 @@ void loop() {
         eaw_mcu::command(line, samples);
     } else if (used + 1 < sizeof line) {
       line[used++] = static_cast<char>(c);
+    } else {
+      overflowed = true;
     }
   }
   delay(1);
