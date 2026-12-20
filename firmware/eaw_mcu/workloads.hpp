@@ -1,0 +1,18 @@
+// eaw_mcu: the workloads the firmware runs (issue 79). Each runs one size and
+// format on a schedule and reports it (bench.hpp); false for a format it does
+// not offer.
+#pragma once
+
+#include "bench.hpp"
+
+#include <cstddef>
+
+namespace eaw_mcu {
+
+bool gemm(const char* format, std::size_t n, const schedule& sched, samples& s);
+
+/// Run one command line, "run <workload> <format> <size> <warmup> <min_updates>
+/// <duration_s>", and report it; anything else gets an "eaw_mcu error" line.
+void command(const char* line, samples& s);
+
+} // namespace eaw_mcu
