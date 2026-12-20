@@ -1,0 +1,62 @@
+{
+  "id": "mtt/arduino_ventuno_q_mcu/cpu/host/f32/targets=128/batch=stacked/2026-12-20T15:20:06Z",
+  "model_id": "mtt",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      768,
+      147
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 152,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 128,
+      "batch": "stacked"
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 56.19660249451755,
+    "std_ms": 0.0973372781205666,
+    "min_ms": 55.846608333333336,
+    "max_ms": 56.410445833333334,
+    "p50_ms": 56.23753125,
+    "p90_ms": 56.25815166666667,
+    "p95_ms": 56.27751166666667,
+    "p99_ms": 56.28209458333333
+  },
+  "precision": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 768878.5263157894,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 10.032024,
+    "busy_s": 8.541883579166667,
+    "utilization": 0.8514616371697942,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload mtt --format f32 --targets 128 --batch stacked --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T15:20:06Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 152 updates in 10.032024 s on the MCU's DWT cycle counter at 240 MHz; no precision: the double reference does not fit in RAM"
+}

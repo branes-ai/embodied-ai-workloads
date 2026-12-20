@@ -1,0 +1,61 @@
+{
+  "id": "eskf/arduino_ventuno_q_mcu/cpu/host/f32/landmarks=128/2026-12-20T15:08:00Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      384
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 10,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 128
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 3406.5001308333335,
+    "std_ms": 0.0167656321012089,
+    "min_ms": 3406.4660000000003,
+    "max_ms": 3406.5358708333333,
+    "p50_ms": 3406.499310416667,
+    "p90_ms": 3406.5086233333336,
+    "p95_ms": 3406.5222470833332,
+    "p99_ms": 3406.533146083333
+  },
+  "precision": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 28278648.0,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 34.138657,
+    "busy_s": 34.065001308333336,
+    "utilization": 0.9978424549135994,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload eskf --format f32 --landmarks 128 --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T15:08:00Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 10 updates in 34.138657 s on the MCU's DWT cycle counter at 240 MHz; no precision: the double reference does not fit in RAM"
+}

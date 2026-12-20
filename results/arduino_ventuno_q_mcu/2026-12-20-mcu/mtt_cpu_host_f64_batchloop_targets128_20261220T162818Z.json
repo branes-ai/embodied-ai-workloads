@@ -1,0 +1,62 @@
+{
+  "id": "mtt/arduino_ventuno_q_mcu/cpu/host/f64/targets=128/batch=loop/2026-12-20T16:28:18Z",
+  "model_id": "mtt",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      768,
+      147
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 30,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 128,
+      "batch": "loop"
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 325.00740874999997,
+    "std_ms": 0.1497695406500047,
+    "min_ms": 324.44525,
+    "max_ms": 325.13267916666666,
+    "p50_ms": 325.0254708333334,
+    "p90_ms": 325.10512250000005,
+    "p95_ms": 325.1213641666667,
+    "p99_ms": 325.1309790416667
+  },
+  "precision": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 664320,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 10.044441,
+    "busy_s": 9.7502222625,
+    "utilization": 0.9707083014873599,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload mtt --format f64 --targets 128 --batch loop --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T16:28:18Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 30 updates in 10.044441 s on the MCU's DWT cycle counter at 240 MHz; no precision: the MCU has no format wider than f64 for a reference"
+}

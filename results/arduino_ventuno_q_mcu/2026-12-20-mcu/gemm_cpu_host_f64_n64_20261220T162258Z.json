@@ -1,0 +1,67 @@
+{
+  "id": "gemm/arduino_ventuno_q_mcu/cpu/host/f64/n=64/2026-12-20T16:22:58Z",
+  "model_id": "gemm",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      64,
+      64
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 47,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "n": 64
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 215.54002065602836,
+    "std_ms": 0.020252929650307137,
+    "min_ms": 215.48125000000002,
+    "max_ms": 215.5558166666667,
+    "p50_ms": 215.55370000000002,
+    "p90_ms": 215.5553825,
+    "p95_ms": 215.5555654166667,
+    "p99_ms": 215.55579941666667
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "double-double",
+    "max_abs_error": 3.93750422e-15,
+    "max_rel_error": 3.23035123e-16,
+    "norm": "elementwise, relative to sum_k |a_ik b_kj|"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 524288.0,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 10.130725,
+    "busy_s": 10.130380970833333,
+    "utilization": 0.9999660410122012,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload gemm --format f64 --n 64 --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T16:22:58Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 47 updates in 10.130725 s on the MCU's DWT cycle counter at 240 MHz"
+}

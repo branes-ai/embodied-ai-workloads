@@ -1,0 +1,62 @@
+{
+  "id": "mpc/arduino_ventuno_q_mcu/cpu/host/f64/horizon=100/method=riccati/2026-12-20T16:30:47Z",
+  "model_id": "mpc",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      400,
+      1200
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 21,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 100,
+      "method": "riccati"
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 463.80203174603173,
+    "std_ms": 0.04053975792012358,
+    "min_ms": 463.7231666666667,
+    "max_ms": 463.8827791666667,
+    "p50_ms": 463.805625,
+    "p90_ms": 463.8476291666667,
+    "p95_ms": 463.8782875,
+    "p99_ms": 463.88188083333335
+  },
+  "precision": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1107765.3333333335,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 10.09457,
+    "busy_s": 9.739842666666666,
+    "utilization": 0.9648595895284957,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload mpc --format f64 --horizon 100 --method riccati --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T16:30:47Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 21 updates in 10.094570 s on the MCU's DWT cycle counter at 240 MHz; no precision: the MCU has no format wider than f64 for a reference"
+}

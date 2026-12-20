@@ -1,0 +1,61 @@
+{
+  "id": "eskf/arduino_ventuno_q_mcu/cpu/host/f64/landmarks=4/2026-12-20T16:24:41Z",
+  "model_id": "eskf",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      15,
+      12
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 482,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "landmarks": 4
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 20.195270591286306,
+    "std_ms": 0.023673611174044953,
+    "min_ms": 20.1401875,
+    "max_ms": 20.249737500000002,
+    "p50_ms": 20.187472916666668,
+    "p90_ms": 20.231280416666667,
+    "p95_ms": 20.235585000000004,
+    "p99_ms": 20.244324374999998
+  },
+  "precision": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 52776.0,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 10.010075,
+    "busy_s": 9.734120425,
+    "utilization": 0.9724323169406822,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload eskf --format f64 --landmarks 4 --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T16:24:41Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 482 updates in 10.010075 s on the MCU's DWT cycle counter at 240 MHz; no precision: the MCU has no format wider than f64 for a reference"
+}
