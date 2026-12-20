@@ -56,7 +56,7 @@ So an improvement made for the experiments, such as a new scheme or a faster ker
 | i7-12700K | Alder Lake, 8P + 4E | — | CPU (native, native-fast, BLAS) |
 | Jetson Orin | 6× Cortex-A78AE | Ampere GPU | CPU, CUDA |
 | Mac mini M2 | 4P + 4E | Apple GPU (no f64) | CPU, Metal |
-| Arduino Ventuno Q, IQ-8275 EVK | QCS8300 | Adreno 623 (no f64) | CPU, Vulkan |
+| Arduino Ventuno Q, IQ-8275 EVK | Dragonwing IQ-8275 (QCS8275) | Adreno 623 (no f64) | CPU, Vulkan |
 | Ryzen 9 8945HS | Zen 4, 8 cores | Radeon 780M | CPU (Windows); HIP when ROCm supports the part |
 | a cloud NVIDIA or AMD server | | discrete GPU | CUDA, HIP |
 | the KPU | | | once MTL5's `domain_flow` runtime exists |
