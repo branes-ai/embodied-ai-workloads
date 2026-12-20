@@ -118,8 +118,9 @@ void run_mtt(const char* format, std::size_t n, mt::batching b, const schedule& 
         const std::size_t frames = mt::reference_frames(n);
         double max_dp = 0.0, sq = 0.0;
         std::size_t differ = 0, off = 0;
+        heartbeat beat;
         for (std::size_t k = 0; k < frames; ++k) {
-            if (k % 100 == 0 && k > 0)
+            if (beat.due())
                 writef("eaw_mcu working precision frame %u of %u\n", static_cast<unsigned>(k),
                        static_cast<unsigned>(frames));
             in.next();

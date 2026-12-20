@@ -70,10 +70,11 @@ precision error_of(std::size_t k, std::size_t& steps_out) {
     filter<double> ref(in.tr.world());
     const std::size_t steps = em::reference_steps(3 * k);
     double max_dp = 0.0, sq = 0.0;
+    heartbeat beat;
     for (std::size_t i = 0; i < steps; ++i) {
         // The double reference is software on the M33: about 0.4 s a step at 96
-        // rows. A line every 100 steps tells the host the run is alive.
-        if (i % 100 == 0 && i > 0)
+        // rows, and seconds at 192. A line when due tells the host the run is alive.
+        if (beat.due())
             writef("eaw_mcu working precision step %u of %u\n", static_cast<unsigned>(i),
                    static_cast<unsigned>(steps));
         in.next();

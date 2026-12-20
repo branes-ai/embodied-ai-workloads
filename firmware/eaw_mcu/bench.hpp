@@ -76,6 +76,23 @@ struct schedule {
     double duration_s = 10.0;
 };
 
+/// Due every 10 s or so: a long loop calls due() between its steps and writes an
+/// "eaw_mcu working" line when it is, so the host (which gives up after 120 s of
+/// silence) knows the run is alive. The cycle counter wraps every 17.9 s at
+/// 240 MHz, so a loop must call due() more often than that.
+class heartbeat {
+public:
+    heartbeat() : beat_(clock_hz() * 10u), since_(cycles()) {}   // 2.4e9 at 240 MHz: fits 32 bits
+    bool due() {
+        if (cycles() - since_ < beat_) return false;
+        since_ = cycles();
+        return true;
+    }
+
+private:
+    std::uint32_t beat_, since_;
+};
+
 /// Run `update` on `sched`, recording the timed updates in `out`. The timed
 /// updates are framed by "eaw_mcu timed begin" and "eaw_mcu timed end
 /// <seconds>" lines, written outside the timed window, so the host can take the
@@ -89,13 +106,9 @@ struct schedule {
 /// run is alive however long it is: its time is in the window, not in an update.
 template <typename F, typename G>
 void run(const schedule& sched, samples& out, F&& update, G&& prepare) {
-    const std::uint32_t beat = clock_hz() * 10u;   // 2.4e9 at 240 MHz: fits 32 bits
-    std::uint32_t since = cycles();
+    heartbeat beat;
     auto alive = [&] {
-        if (cycles() - since >= beat) {
-            write("eaw_mcu working\n");
-            since = cycles();
-        }
+        if (beat.due()) write("eaw_mcu working\n");
     };
     for (unsigned i = 0; i < sched.warmup; ++i) {
         prepare();
