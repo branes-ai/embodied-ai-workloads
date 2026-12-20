@@ -11,9 +11,12 @@ namespace eaw_mcu {
 
 bool gemm(const char* format, std::size_t n, const schedule& sched, samples& s);
 bool eskf(const char* format, std::size_t landmarks, const schedule& sched, samples& s);
+bool mpc(const char* format, std::size_t horizon, const char* method, const schedule& sched,
+         samples& s);
 
 /// Run one command line, "run <workload> <format> <size> <warmup> <min_updates>
-/// <duration_s>", and report it; anything else gets an "eaw_mcu error" line.
+/// <duration_s> [<variant>]" (the variant: mpc's method), and report it;
+/// anything else gets an "eaw_mcu error" line.
 void command(const char* line, samples& s);
 
 } // namespace eaw_mcu

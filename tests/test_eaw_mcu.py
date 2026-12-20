@@ -92,11 +92,35 @@ def test_an_f64_eskf_has_no_precision():
 
     line = firmware_line()
     line.update(workload="eskf", parameters={"landmarks": 8}, format="f64")
-    line["precision"] = {"max_abs_error": 0.0, "max_rel_error": 0.0, "reference_format": "", "norm": ""}
+    line["precision"] = {"max_abs_error": 0.0, "max_rel_error": 0.0, "reference_format": "",
+                         "norm": "the MCU has no format wider than f64 for a reference"}
     r = eaw_mcu_run.result(args(workload="eskf", format="f64"), line, INFO, "x")
     BenchmarkResult.model_validate(r)
     assert r["precision"] is None and "no format wider than f64" in r["notes"]
     assert r["conditions"]["input_shape"] == [15, 24]
+
+
+def test_mpc_work_is_the_hosts_flops_per_step():
+    # mpc.hpp's static_asserts at N = 1.
+    assert eaw_mcu_run.mpc_work(1, "condensed") == pytest.approx(2.0 * 16 * 12 + 64.0 / 3 + 2.0 * 4 * 12 + 2.0 * 16)
+    assert eaw_mcu_run.mpc_work(1, "riccati") == pytest.approx(
+        2.0 * 4 * 144 + 2.0 * 16 * 12 + 2.0 * 4 * 144 + 64.0 / 3 + 2.0 * 12 * 16 + 2.0 * 4 * 12)
+
+
+def test_mpc_command_carries_the_method(tmp_path, monkeypatch):
+    line = firmware_line()
+    line.update(workload="mpc", parameters={"horizon": 10, "method": "riccati"})
+    fw = FakeFirmware(line)
+    monkeypatch.setattr(eaw_mcu_run, "MONITOR", fw.address)
+    info = tmp_path / "build_info.json"
+    info.write_text(json.dumps(INFO))
+    out = tmp_path / "r.json"
+    eaw_mcu_run.main(["--workload", "mpc", "--format", "f32", "--horizon", "10", "--method", "riccati",
+                      "--build-info", str(info), "--out", str(out)])
+    assert fw.commands[-1] == "run mpc f32 10 10 10 0.000 riccati"
+    r = json.loads(out.read_text())
+    assert r["conditions"]["input_shape"] == [40, 120]
+    assert r["utilization"]["work_per_update"] == pytest.approx(eaw_mcu_run.mpc_work(10, "riccati"))
 
 
 class FakeFirmware(object):

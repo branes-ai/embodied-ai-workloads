@@ -132,8 +132,8 @@ void run_eskf(const char* format, std::size_t k, const schedule& sched, samples&
                       "difference over those steps, m", static_cast<unsigned>(steps));
         p.norm = norm;
     } else {
-        p.reference_format = "";   // none: no format wider than f64 here
-        p.norm = "";
+        p.reference_format = "";   // none, and why
+        p.norm = "the MCU has no format wider than f64 for a reference";
     }
     report("eskf", params, format, sched, s, p);
 }
