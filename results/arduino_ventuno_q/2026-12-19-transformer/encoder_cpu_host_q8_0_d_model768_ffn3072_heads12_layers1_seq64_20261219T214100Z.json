@@ -1,0 +1,86 @@
+{
+  "id": "encoder/arduino_ventuno_q/cpu/host/q8_0/d_model=768/heads=12/ffn=3072/layers=1/seq=64/2026-12-19T21:41:00Z",
+  "model_id": "encoder",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "q8_0",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      64,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 445,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 64
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=armv8.2-a+dotprod+fp16+rcpc -mtune=cortex-a78c [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 22.476639332584266,
+    "std_ms": 0.601940187819083,
+    "min_ms": 21.31638,
+    "max_ms": 29.25816,
+    "p50_ms": 22.400444,
+    "p90_ms": 22.962371400000002,
+    "p95_ms": 23.299132,
+    "p99_ms": 24.57413776
+  },
+  "precision": {
+    "number_format": "q8_0",
+    "reference_format": "f64",
+    "max_abs_error": 0.008168170572357303,
+    "max_rel_error": 0.0018243608458662452,
+    "norm": "normwise (Frobenius) over the seq x d_model output, against the same blocks in double with GELU's tanh form, on the file's weights dequantized and unquantized activations; max_abs_error elementwise",
+    "cosine_similarity": 0.9999983358997718
+  },
+  "memory": {
+    "model_mb": 7.560192,
+    "allocated_mb": 1.96608
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 918552576,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.002347675,
+    "busy_s": 71.56447800000001,
+    "utilization": 0.8943460116227165,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/encoder/eaw-encoder --model /home/stillwater/eaw-models/synthetic/encoder-d768-q8_0.gguf --seq 64 --warmup 5 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T21:41:00Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 445 updates in 10.002348 s; model encoder-d768-q8_0.gguf: synthetic, seed 1, written by gguf-py 0.19.0; power: 500 samples of ina232 (board input) over 10.002 s",
+  "power": {
+    "mean_watts": 13.111600000000001,
+    "peak_watts": 14.719999999999999,
+    "idle_watts": 8.350179640718562,
+    "energy_per_inference_mj": 107.02281990930504,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

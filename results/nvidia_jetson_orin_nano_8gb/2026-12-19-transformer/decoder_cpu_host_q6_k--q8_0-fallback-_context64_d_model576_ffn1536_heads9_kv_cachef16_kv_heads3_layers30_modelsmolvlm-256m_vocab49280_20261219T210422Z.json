@@ -1,0 +1,92 @@
+{
+  "id": "decoder/nvidia_jetson_orin_nano_8gb/cpu/host/q6_k (q8_0 fallback)/d_model=576/heads=9/kv_heads=3/ffn=1536/layers=30/vocab=49280/context=64/kv_cache=f16/model=smolvlm-256m/2026-12-19T21:04:22Z",
+  "model_id": "decoder",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "q6_k (q8_0 fallback)",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      576
+    ],
+    "warmup_iterations": 3,
+    "test_iterations": 349,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 576,
+      "heads": 9,
+      "kv_heads": 3,
+      "ffn": 1536,
+      "layers": 30,
+      "vocab": 49280,
+      "context": 64,
+      "kv_cache": "f16",
+      "model": "smolvlm-256m"
+    },
+    "compiler": "GNU 13.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 28.70338009169055,
+    "std_ms": 1.2326689977796697,
+    "min_ms": 27.208307,
+    "max_ms": 36.379463,
+    "p50_ms": 28.4333,
+    "p90_ms": 29.6057718,
+    "p95_ms": 30.546597199999987,
+    "p99_ms": 34.22811804
+  },
+  "precision": {
+    "number_format": "q6_k (q8_0 fallback)",
+    "reference_format": "f32",
+    "max_abs_error": 1.0596818923950195,
+    "max_rel_error": 0.052897780452974094,
+    "norm": "normwise (Frobenius) over the step's n_vocab logits, against the --reference model in synapse after the same tokens; max_abs_error elementwise; kl_divergence of the reference's next-token distribution from the step's",
+    "cosine_similarity": 0.9993202138192996,
+    "kl_divergence": 0.001701359505151664
+  },
+  "memory": {
+    "model_mb": 166.834944,
+    "allocated_mb": 1.698944
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 273600000,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.017682761,
+    "busy_s": 58.197731,
+    "utilization": 0.9682500499112514,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd13/workloads/decoder/eaw-decoder --model /home/stillwater/eaw-models/smolvlm-256m-q6_k.gguf --reference /home/stillwater/eaw-models/smolvlm-256m-f32.gguf --context 64 --warmup 3 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e",
+      "model": "ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/SmolVLM-256M-Instruct-f16.gguf (sha256 2f0cf33ce293f1a17b094e13e57f7ebd660ad6c0467a5e567a753e333a0c2429)"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T21:04:22Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 349 updates in 10.017683 s; model smolvlm-256m-q6_k.gguf: written from ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/SmolVLM-256M-Instruct-f16.gguf (sha256 2f0cf33ce293f1a17b094e13e57f7ebd660ad6c0467a5e567a753e333a0c2429); reference smolvlm-256m-f32.gguf; power: 501 samples of jetson (VDD_IN) over 10.018 s",
+  "power": {
+    "mean_watts": 8.641560526946117,
+    "peak_watts": 8.666112,
+    "idle_watts": 5.420479105788365,
+    "energy_per_inference_mj": 92.45795803075076,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
