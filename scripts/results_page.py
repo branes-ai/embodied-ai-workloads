@@ -180,7 +180,7 @@ This page charts XUE across the sizes, and tabulates it at the workload's nomina
   - `matrix`: the CPU's matrix units, separate hardware beside the cores. Apple's AMX units, one per CPU cluster, run Accelerate's BLAS on the Mac.
   - `gpu`: the GPU, for a device run.
 - **X, throughput:** the FMA work per update in flops (an FMA counts two), times the updates, over the timed window, in GFLOP/s.
-- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On the matrix units: the CPU time of the cores that feed them, capped at the window times the units, over the window times the units. It is an upper bound, since no counter reads the units' own busy time. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac). Residency counts the GPU as busy while it is powered up between operations: a workload of small, host-synchronized dispatches (the ESKF on the Mac) reads near 100% while doing little work, and its low E says so.
+- **U, utilization:** the fraction of the window the server was busy. On the CPU: the process's CPU time over the window times the cores. On the Ventuno Q's microcontroller, the cycles inside the timed updates over the window's, from its DWT cycle counter. On the matrix units: the CPU time of the cores that feed them, capped at the window times the units, over the window times the units. It is an upper bound, since no counter reads the units' own busy time. On a GPU, the driver's busy time: DRM fdinfo engine time (Ventuno Q), the KGSL busy counters (IQ-8275 EVK), the sysfs load (Jetson) or powermetrics' active residency (Mac). Residency counts the GPU as busy while it is powered up between operations: a workload of small, host-synchronized dispatches (the ESKF on the Mac) reads near 100% while doing little work, and its low E says so.
 - **E, efficiency:** X over the server's peak throughput at 100% utilization, at its datasheet clock or measured by a [micro-benchmark](../../micro-benchmarks/README.md){peaks_link}. High U with low E means the server was occupied but not delivering work; low U means it was left idle. E cannot pass 100%. A measured peak is a lower bound, though, so a run can land a little above it: up to 105% that is reported for the peak to be measured again, and above it these pages are not generated, since the run was measured against another server's peak.
 
 - **The charts** plot X, U and E against the size, a panel per run configuration: X on the left axis, logarithmic since it spans decades across the sizes, as a solid line; U and E on the right axis, linear from 0 to 100%, as dashed lines; a value a little above 100% (U's measurement noise, or E within the 5% slack below) is drawn at 100%, and its tooltip has the value. The gridlines are the right axis' quarters. A dashed vertical line marks the nominal size where a chart's sizes include it; a chart whose sizes do not says so in its caption. The CPU builds and the devices have a chart each, per number format. Hover over a point for its three values.
@@ -249,7 +249,36 @@ MACHINES = {
     "apple_mac_mini_m2": "Mac mini M2",
     "qualcomm_iq8275_evk": "IQ-8275 EVK",
     "arduino_ventuno_q": "Ventuno Q",
+    "arduino_ventuno_q_mcu": "Ventuno Q MCU",
 }
+
+
+# Why a machine has no power in its results, where the reason is not just that no
+# monitor exists. The pages say it in place of "no power monitor was read there".
+NO_POWER = {
+    # The user's decision (issue 79): the MCU's results carry no power, rather than an
+    # estimate or a reading below the board monitor's resolution.
+    "arduino_ventuno_q_mcu": "the board's only power monitor, the INA232 on its supply input, "
+                             "cannot resolve the microcontroller's draw (on a 20 s gemm the board "
+                             "read 8.52 W, against 8.66 W idle), so its results carry no power",
+}
+
+
+def no_power_note(machines):
+    """The no-monitor sentence part for these machine names' hardware: the generic
+    reason for each without one in NO_POWER, then each NO_POWER reason."""
+    plain = [m for m in machines if _hardware_of_name(m) not in NO_POWER]
+    out = [", ".join(plain) + ": no power monitor was read there"] if plain else []
+    out += ["%s: %s" % (m, NO_POWER[_hardware_of_name(m)]) for m in machines if m not in plain]
+    return "; ".join(out)
+
+
+def _hardware_of_name(name):
+    """The hardware id a short machine name stands for (the name itself if unknown)."""
+    for hw, short in MACHINES.items():
+        if name in (short, short + " (fixed clocks)"):
+            return hw
+    return name
 
 
 # A run with its clocks fixed (conditions.clocks, jetson_clocks on a Jetson) is its own
@@ -954,8 +983,9 @@ def render_energy(cls, results, data_link="../data/README.md"):
     missing = sorted({machine_name(_machine(r)) for r in mine
                       if _machine(r) not in have})
     lines = [ENERGY_HEADER.format(label=_quote(cls["label"]), title=cls["title"],
-                                  missing=", ".join(missing) + ": no power monitor was read there, "
-                                  "so it has no energy charts" if missing else "every machine has one",
+                                  missing=no_power_note(missing) + (". It has" if len(missing) == 1
+                                                                    else ". They have") + " no energy charts"
+                                  if missing else "every machine has one",
                                   data_link=data_link, data_route=_route(cls, 2)),
              charts.style_block(), ""]
     several = _headed(by)
@@ -1550,8 +1580,12 @@ def _power_notes(pipe, results, machines, low):
         if why:
             gaps.append("%s has %s" % (machine_name(hw), " and ".join(why)))
     lines = []
-    if none:
-        lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(none), ""]
+    plain = [m for m in none if _hardware_of_name(m) not in NO_POWER]
+    if plain:
+        lines += ["No power monitor was read on %s, so it has no power here." % ", ".join(plain), ""]
+    for m in none:
+        if m not in plain:
+            lines += ["%s has no power here: %s." % (m, NO_POWER[_hardware_of_name(m)]), ""]
     if gaps:
         lines += ["%s: the pipeline's power needs, for every measured stage, a run with an energy "
                   "reading above idle, a p50 and a p99." % "; ".join(gaps), ""]

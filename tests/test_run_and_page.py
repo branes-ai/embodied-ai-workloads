@@ -1916,3 +1916,24 @@ def test_machine_conditions_fill_only_what_the_workload_left_out(monkeypatch):
     run.add_machine_conditions(mcu, power_mode="25W", clock_policy="fixed")
     assert mcu["conditions"] == {"os_version": "Zephyr", "cpu_governor": None, "power_mode": None,
                                  "clocks": None}
+
+
+def test_the_mcu_says_why_it_has_no_power(tmp_path):
+    """Issue 79: the MCU's results carry no power, and the pages say why instead of
+    "no power monitor was read there"."""
+    _write(tmp_path, "arduino_ventuno_q_mcu", "s1", _xue_result(hw="arduino_ventuno_q_mcu", units=1))
+    _write(tmp_path, "some_new_board", "s1", _xue_result(hw="some_new_board", units=1))
+    results = results_page.load(str(tmp_path))
+    energy = results_page.render_class(results_page.classes(results)[0], results)["energy.md"]
+    assert "some_new_board: no power monitor was read there" in energy
+    assert "Ventuno Q MCU: the board's only power monitor, the INA232" in energy
+    assert "Ventuno Q MCU: no power monitor" not in energy
+    assert "They have no energy charts" in energy
+
+
+def test_the_mcu_peak_is_one_fma_a_clock_and_f64_has_none():
+    gf, how = peaks.peak("arduino_ventuno_q_mcu", "cpu", "f32")
+    assert gf == 0.5 and "cortex-m33" in how
+    gf, how = peaks.peak("arduino_ventuno_q_mcu", "cpu", "f64")
+    assert gf is None and "software" in how
+    assert peaks.peak("intel_core_i7_12700k", "cpu", "f64")[0] == 716.8   # unchanged

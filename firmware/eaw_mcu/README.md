@@ -53,5 +53,6 @@ firmware/eaw_mcu/eaw_mcu_run.py ...` saves the result in `results/`.
   definite, tracks that lose their targets) prints an `eaw_mcu error` line and
   resets the MCU.
 - **Power:** the board's only sensor is the INA232 on its supply input. The MCU's
-  draw is below that input's idle drift, so a board-level energy for an MCU run is
-  not meaningful.
+  draw is below that input's idle drift (on a 20 s gemm the board read 8.52 W,
+  against 8.66 W idle), so MCU results carry no power: run them with
+  `power/run.py --power none`. The results pages say why.
