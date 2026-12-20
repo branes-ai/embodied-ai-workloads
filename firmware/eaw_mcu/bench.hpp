@@ -84,11 +84,23 @@ struct schedule {
 /// prepare() runs before each update, outside its timing, for the inputs the
 /// host workload makes before its timed loop and the MCU has no room to hold
 /// (the ESKF's trajectory). Its time counts in the window, not in the updates.
+///
+/// A line "eaw_mcu working" every 10 s or so, between updates, tells the host the
+/// run is alive however long it is: its time is in the window, not in an update.
 template <typename F, typename G>
 void run(const schedule& sched, samples& out, F&& update, G&& prepare) {
+    const std::uint32_t beat = clock_hz() * 10u;   // 2.4e9 at 240 MHz: fits 32 bits
+    std::uint32_t since = cycles();
+    auto alive = [&] {
+        if (cycles() - since >= beat) {
+            write("eaw_mcu working\n");
+            since = cycles();
+        }
+    };
     for (unsigned i = 0; i < sched.warmup; ++i) {
         prepare();
         update();
+        alive();
     }
     const std::uint64_t budget = static_cast<std::uint64_t>(sched.duration_s * clock_hz());
     out.clear();
@@ -103,6 +115,7 @@ void run(const schedule& sched, samples& out, F&& update, G&& prepare) {
         out.add(t1 - t0);     // modular: right across one wrap of the counter
         wall += t1 - last;    // the loop's own time included
         last = t1;
+        alive();
     }
     out.wall_s = static_cast<double>(wall) / clock_hz();
     writef("eaw_mcu timed end %.6f\n", out.wall_s);

@@ -148,6 +148,12 @@ def test_a_broken_run_line_fails_with_its_text(tmp_path, monkeypatch):
         eaw_mcu_run.main(["--workload", "gemm", "--format", "f32", "--n", "8", "--build-info", str(info)])
 
 
+@pytest.mark.parametrize("bad", [["--warmup", "-1"], ["--updates", "0"], ["--duration", "-2"]])
+def test_schedule_values_are_checked(bad):
+    with pytest.raises(SystemExit):
+        eaw_mcu_run.main(["--workload", "gemm", "--format", "f32", "--n", "8"] + bad)
+
+
 class FakeFirmware(object):
     """The firmware's side of the monitor: answers hello, then one run command
     with its markers and run line."""
@@ -172,6 +178,7 @@ class FakeFirmware(object):
             elif cmd.startswith("run "):
                 f.write(b"eaw_mcu timed begin\n")
                 f.write(b"eaw_mcu working precision step 100 of 2000\n")
+                f.write(b"eaw_mcu working\n")
                 f.write(b"eaw_mcu timed end 0.060006\n")
                 text = self.line if isinstance(self.line, str) else json.dumps(self.line)
                 f.write((text + "\n").encode())

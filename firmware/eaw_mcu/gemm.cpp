@@ -9,6 +9,7 @@
 #include <mtl/operation/mult.hpp>
 
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -54,8 +55,10 @@ void run_gemm(const char* format, std::size_t n, const schedule& sched, samples&
     std::snprintf(params, sizeof params, "\"n\": %u", static_cast<unsigned>(n));
     // Three n x n matrices plus the allocator's slack must fit: probe first, so
     // a size that does not fit is reported, not an abort.
-    const std::size_t need = 3 * n * n * sizeof(T) + 4096;
-    if (void* probe = std::malloc(need)) {
+    // In 64 bits: 3 n^2 sizeof(T) wraps a 32-bit size_t from n = 32768.
+    const std::uint64_t need64 = 3ull * n * n * sizeof(T) + 4096;
+    const std::size_t need = need64 > 0xFFFFFFFFull ? 0 : static_cast<std::size_t>(need64);
+    if (void* probe = need ? std::malloc(need) : nullptr) {
         std::free(probe);
     } else {
         report_skipped("gemm", params, format, "the three matrices do not fit in RAM");

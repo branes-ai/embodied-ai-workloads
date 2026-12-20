@@ -44,6 +44,13 @@ constexpr std::size_t filter_bytes(std::size_t m, std::size_t size) {
     return size * (m * m + 6 * em::NX * m + 8 * em::NX * em::NX + 3 * m + em::NX);
 }
 
+bool fits(std::size_t bytes) {
+    void* p = std::malloc(bytes + 8192);
+    if (!p) return false;
+    std::free(p);
+    return true;
+}
+
 /// One step's sample from the trajectory, restarting it at each period.
 struct feed {
     em::trajectory tr;
@@ -107,13 +114,9 @@ void run_eskf(const char* format, std::size_t k, const schedule& sched, samples&
     char params[48];
     std::snprintf(params, sizeof params, "\"landmarks\": %u", static_cast<unsigned>(k));
     const std::size_t m = 3 * k;
-    // The timed filter, then the precision's two (f32 and double), one at a time;
-    // the largest of them, with room for the trajectory and the allocator.
-    const std::size_t need =
-        (sizeof(T) == 4 ? filter_bytes(m, 4) + filter_bytes(m, 8) : filter_bytes(m, 8)) + 8192;
-    if (void* probe = std::malloc(need)) {
-        std::free(probe);
-    } else {
+    // The timed filter alone, with room for the trajectory and the allocator;
+    // the precision's pair (f32 and double) is checked when it is needed.
+    if (!fits(filter_bytes(m, sizeof(T)))) {
         report_skipped("eskf", params, format, "the filter does not fit in RAM");
         return;
     }
@@ -124,7 +127,10 @@ void run_eskf(const char* format, std::size_t k, const schedule& sched, samples&
     }
     precision p;
     char norm[160];
-    if (sizeof(T) == 4) {
+    if (sizeof(T) == 4 && !fits(filter_bytes(m, 4) + filter_bytes(m, 8))) {
+        p.reference_format = "";
+        p.norm = "the double reference does not fit in RAM";
+    } else if (sizeof(T) == 4) {
         std::size_t steps = 0;
         p = error_of(k, steps);
         std::snprintf(norm, sizeof norm,

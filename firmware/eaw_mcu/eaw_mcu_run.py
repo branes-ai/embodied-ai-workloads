@@ -267,6 +267,12 @@ def main(argv=None):
     size = getattr(args, w["size"])
     if size is None or size <= 0:
         ap.error("--%s is required for %s" % (w["size"], args.workload))
+    if args.warmup < 0:
+        ap.error("--warmup must be 0 or more")
+    if args.updates is not None and args.updates < 1:
+        ap.error("--updates must be 1 or more")
+    if args.duration is not None and not (0 <= args.duration <= 86400):
+        ap.error("--duration must be 0 to 86400 s")
     min_updates = args.updates if args.updates else 10
     duration = args.duration if args.duration else 0.0
     info = build_info(args.build_info)

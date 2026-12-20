@@ -23,6 +23,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 namespace eaw_mcu {
@@ -183,8 +184,9 @@ void run_mpc(const char* format, std::size_t N, mm::method m, const schedule& sc
         stream st(N);
         loop<T> run_(st, m, N);
         loop<double> ref(st, m, N);
-        // Built only when it fits: a 1 stage horizon of the same method stands in, unused.
-        loop<double> alt(st, check ? other : m, check ? N : 1);
+        // Built only when it fits.
+        std::unique_ptr<loop<double>> alt;
+        if (check) alt = std::make_unique<loop<double>>(st, other, N);
         double sq = 0, big = 0, err = 0, dis = 0, dp = 0;
         for (std::size_t k = 0; k < steps; ++k) {
             if (k % 50 == 0 && k > 0)
@@ -193,11 +195,11 @@ void run_mpc(const char* format, std::size_t N, mm::method m, const schedule& sc
             st.prepare();
             run_.step(st);
             ref.step(st);
-            if (k < cross) alt.step(st);
+            if (k < cross) alt->step(st);
             for (std::size_t j = 0; j < NU; ++j) {
                 big = std::fmax(big, std::fabs(ref.u[j]));
                 err = std::fmax(err, std::fabs(run_.u[j] - ref.u[j]));
-                if (k < cross) dis = std::fmax(dis, std::fabs(alt.u[j] - ref.u[j]));
+                if (k < cross) dis = std::fmax(dis, std::fabs(alt->u[j] - ref.u[j]));
             }
             for (std::size_t i = 0; i < 3; ++i) {
                 sq += run_.x[i] * run_.x[i];

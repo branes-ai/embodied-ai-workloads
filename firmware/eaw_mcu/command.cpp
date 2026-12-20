@@ -15,6 +15,18 @@ void command(const char* line, samples& s) {
         writef("eaw_mcu error unrecognized command: %s\n", line);
         return;
     }
+    // The host workloads' own limits on the size, and sane ones on the schedule:
+    // sscanf's %u takes "-1" as 4294967295.
+    unsigned max_size = 0;
+    if (std::strcmp(workload, "gemm") == 0) max_size = 1024;
+    else if (std::strcmp(workload, "eskf") == 0) max_size = 4096;
+    else if (std::strcmp(workload, "mpc") == 0) max_size = 500;
+    else if (std::strcmp(workload, "mtt") == 0) max_size = 4096;
+    if (size < 1 || size > max_size || warmup > 1000000u || min_updates > 100000000u ||
+        !(duration >= 0.0 && duration <= 86400.0)) {
+        writef("eaw_mcu error out of range: %s\n", line);
+        return;
+    }
     schedule sched;
     sched.warmup = warmup;
     sched.min_updates = min_updates < 1 ? 1 : min_updates;
