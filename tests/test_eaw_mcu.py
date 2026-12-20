@@ -54,6 +54,9 @@ def test_result_is_a_valid_benchmark_result():
     assert r["conditions"]["input_shape"] == [64, 64]
     assert r["conditions"]["test_iterations"] == 4
     assert r["reproducibility"]["dependencies"]["mtl5"] == "f" * 40
+    # The MCU's own conditions, which power/run.py keeps.
+    assert r["conditions"]["os_version"] == "Zephyr, Arduino zephyr core 1.1.0"
+    assert r["conditions"]["cpu_governor"] is None and r["conditions"]["clocks"] is None
 
 
 def test_latency_from_cycles():

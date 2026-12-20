@@ -229,6 +229,13 @@ def result(args, run, info, command):
             "backend": "cpu",
             "memory_space": "host",
             "parameters": params,
+            # The MCU's own, so power/run.py does not add the Linux side's: Zephyr
+            # under Arduino's core, and no governor, power mode or clock policy
+            # (the core sets 240 MHz at boot).
+            "os_version": "Zephyr, Arduino zephyr core %s" % info.get("core", "unknown"),
+            "cpu_governor": None,
+            "power_mode": None,
+            "clocks": None,
             "compiler": run["compiler"],
             "compiler_flags": info.get("flags", ""),
             "threads": 1,
