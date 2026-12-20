@@ -32,8 +32,13 @@ precision error_of(const mtl::mat::dense2D<T>& A, const mtl::mat::dense2D<T>& B,
                    const mtl::mat::dense2D<T>& C, std::size_t n) {
     precision p;
     p.norm = "elementwise, relative to sum_k |a_ik b_kj|";
+    // Software double-double: minutes at n = 256, so a line between rows when due.
+    heartbeat beat;
     for (std::size_t i = 0; i < n; ++i)
         for (std::size_t j = 0; j < n; ++j) {
+            if (j == 0 && beat.due())
+                writef("eaw_mcu working precision row %u of %u\n", static_cast<unsigned>(i),
+                       static_cast<unsigned>(n));
             dd ref;
             double mag = 0;
             for (std::size_t k = 0; k < n; ++k) {

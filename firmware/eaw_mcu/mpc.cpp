@@ -188,8 +188,9 @@ void run_mpc(const char* format, std::size_t N, mm::method m, const schedule& sc
         std::unique_ptr<loop<double>> alt;
         if (check) alt = std::make_unique<loop<double>>(st, other, N);
         double sq = 0, big = 0, err = 0, dis = 0, dp = 0;
+        heartbeat beat;
         for (std::size_t k = 0; k < steps; ++k) {
-            if (k % 50 == 0 && k > 0)
+            if (beat.due())
                 writef("eaw_mcu working precision step %u of %u\n", static_cast<unsigned>(k),
                        static_cast<unsigned>(steps));
             st.prepare();
