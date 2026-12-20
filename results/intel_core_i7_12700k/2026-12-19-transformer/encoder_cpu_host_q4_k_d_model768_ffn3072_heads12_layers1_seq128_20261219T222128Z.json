@@ -1,0 +1,86 @@
+{
+  "id": "encoder/intel_core_i7_12700k/cpu/host/q4_k/d_model=768/heads=12/ffn=3072/layers=1/seq=128/2026-12-19T22:21:28Z",
+  "model_id": "encoder",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "q4_k",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      128,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 2826,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 128
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 12,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 3.539464435951883,
+    "std_ms": 0.09408050285105987,
+    "min_ms": 3.433622,
+    "max_ms": 7.56919,
+    "p50_ms": 3.5373775,
+    "p90_ms": 3.5486295,
+    "p95_ms": 3.55331325,
+    "p99_ms": 3.56713125
+  },
+  "precision": {
+    "number_format": "q4_k",
+    "reference_format": "f64",
+    "max_abs_error": 0.011667137986327347,
+    "max_rel_error": 0.0025144763441534356,
+    "norm": "normwise (Frobenius) over the seq x d_model output, against the same blocks in double with GELU's tanh form, on the file's weights dequantized and unquantized activations; max_abs_error elementwise",
+    "cosine_similarity": 0.9999968387209413
+  },
+  "memory": {
+    "model_mb": 4.021248,
+    "allocated_mb": 3.93216
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1862270976,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.002725714,
+    "busy_s": 119.88961099999999,
+    "utilization": 0.9988078452139656,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/encoder/eaw-encoder --model /home/stillwater/eaw-models/synthetic/encoder-d768-q4_k.gguf --seq 128 --warmup 5 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T22:21:28Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2826 updates in 10.002726 s; model encoder-d768-q4_k.gguf: synthetic, seed 1, written by gguf-py 0.19.0; power: 500 samples of rapl (package-0) over 10.003 s",
+  "power": {
+    "mean_watts": 154.30022730962003,
+    "peak_watts": 168.43245623236086,
+    "idle_watts": 4.399749270921522,
+    "energy_per_inference_mj": 530.5766141817727,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

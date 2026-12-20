@@ -1,0 +1,90 @@
+{
+  "id": "decoder/intel_core_i7_12700k/cpu/host/attn f32, ffn f16, embd f32/d_model=256/heads=4/kv_heads=4/ffn=768/layers=1/vocab=1024/context=128/kv_cache=f16/2026-12-19T23:35:49Z",
+  "model_id": "decoder",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "attn f32, ffn f16, embd f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      256
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 64608,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 256,
+      "heads": 4,
+      "kv_heads": 4,
+      "ffn": 768,
+      "layers": 1,
+      "vocab": 1024,
+      "context": 128,
+      "kv_cache": "f16"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 12,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.154707706197376,
+    "std_ms": 0.004247651549878259,
+    "min_ms": 0.14212,
+    "max_ms": 0.688844,
+    "p50_ms": 0.154525,
+    "p90_ms": 0.158479,
+    "p95_ms": 0.159779,
+    "p99_ms": 0.16273779
+  },
+  "precision": {
+    "number_format": "attn f32, ffn f16, embd f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0006259743313403732,
+    "max_rel_error": 0.00013493983059967857,
+    "norm": "normwise (Frobenius) over the step's n_vocab logits, against the same model in double over the whole sequence, on the file's weights dequantized and unquantized activations; max_abs_error elementwise; kl_divergence of the reference's next-token distribution from the step's",
+    "cosine_similarity": 0.9999999908988981,
+    "kl_divergence": 6.512212200434783e-09
+  },
+  "memory": {
+    "model_mb": 3.279872,
+    "allocated_mb": 0.142336
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2360320,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.000125547,
+    "busy_s": 118.006685,
+    "utilization": 0.9833766956672656,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/decoder/eaw-decoder --model /home/stillwater/eaw-models/synthetic/decoder-d256-ffn_f16.gguf --context 128 --warmup 5 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T23:35:49Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 64608 updates in 10.000126 s; model decoder-d256-ffn_f16.gguf: synthetic, seed 1, written by gguf-py 0.19.0; power: 500 samples of rapl (package-0) over 10.000 s",
+  "power": {
+    "mean_watts": 106.40933981403252,
+    "peak_watts": 114.58875701862564,
+    "idle_watts": 4.339601344230922,
+    "energy_per_inference_mj": 15.798470648710111,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

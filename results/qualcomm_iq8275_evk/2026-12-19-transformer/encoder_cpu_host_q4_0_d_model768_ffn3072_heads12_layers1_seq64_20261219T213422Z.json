@@ -1,0 +1,76 @@
+{
+  "id": "encoder/qualcomm_iq8275_evk/cpu/host/q4_0/d_model=768/heads=12/ffn=3072/layers=1/seq=64/2026-12-19T21:34:22Z",
+  "model_id": "encoder",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "q4_0",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      64,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 480,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 64
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=armv8.2-a+dotprod+fp16+rcpc -mtune=cortex-a78c [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 20.847610141666642,
+    "std_ms": 0.7070736033516138,
+    "min_ms": 19.687223,
+    "max_ms": 24.989742,
+    "p50_ms": 20.698701,
+    "p90_ms": 21.5887419,
+    "p95_ms": 22.099882299999997,
+    "p99_ms": 23.27704836
+  },
+  "precision": {
+    "number_format": "q4_0",
+    "reference_format": "f64",
+    "max_abs_error": 0.008982782757740948,
+    "max_rel_error": 0.0017859282408958404,
+    "norm": "normwise (Frobenius) over the seq x d_model output, against the same blocks in double with GELU's tanh form, on the file's weights dequantized and unquantized activations; max_abs_error elementwise",
+    "cosine_similarity": 0.9999984052886841
+  },
+  "memory": {
+    "model_mb": 4.021248,
+    "allocated_mb": 1.96608
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 918552576,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.007006063,
+    "busy_s": 72.816627,
+    "utilization": 0.9095705866167215,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "bin/eaw-encoder --model /home/stillwater/eaw-models/synthetic/encoder-d768-q4_0.gguf --seq 64 --warmup 5 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T21:34:22Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 480 updates in 10.007006 s; model encoder-d768-q4_0.gguf: synthetic, seed 1, written by gguf-py 0.19.0"
+}

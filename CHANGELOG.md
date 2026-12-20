@@ -7,6 +7,12 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **Data session `2026-12-19-transformer`** (issue #5): 1670 results, 334 on each of the
+  five machines at one commit. They cover SmolVLM-256M's text model and image encoder in
+  every scheme against F32, and the synthetic encoder and decoder sweeps. The encoder and
+  decoder classes get their pages, and each released model a table of its schemes. The
+  running guide's SmolVLM timings now come from the session; the ones #78 quoted were
+  measured on a loaded i7.
 - **The transformer on a released model, SmolVLM-256M-Instruct** (issue #5): its text
   model in `eaw-decoder` and its image encoder in `eaw-encoder`, in every scheme.
   - **Model files:** `models/released.py` fetches the release pinned to its Hugging Face

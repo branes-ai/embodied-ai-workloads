@@ -1,0 +1,90 @@
+{
+  "id": "decoder/nvidia_jetson_orin_nano_8gb/cpu/host/attn f32, ffn f16, embd f32/d_model=256/heads=4/kv_heads=4/ffn=768/layers=1/vocab=1024/context=128/kv_cache=f16/2026-12-19T22:25:47Z",
+  "model_id": "decoder",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "attn f32, ffn f16, embd f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      256
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 17322,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 256,
+      "heads": 4,
+      "kv_heads": 4,
+      "ffn": 768,
+      "layers": 1,
+      "vocab": 1024,
+      "context": 128,
+      "kv_cache": "f16"
+    },
+    "compiler": "GNU 13.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.5769448073548097,
+    "std_ms": 0.12494485941303451,
+    "min_ms": 0.489412,
+    "max_ms": 4.580343,
+    "p50_ms": 0.533192,
+    "p90_ms": 0.7230909,
+    "p95_ms": 0.7487264,
+    "p99_ms": 0.9481428300000004
+  },
+  "precision": {
+    "number_format": "attn f32, ffn f16, embd f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0006198946575739495,
+    "max_rel_error": 0.00013790250224390697,
+    "norm": "normwise (Frobenius) over the step's n_vocab logits, against the same model in double over the whole sequence, on the file's weights dequantized and unquantized activations; max_abs_error elementwise; kl_divergence of the reference's next-token distribution from the step's",
+    "cosine_similarity": 0.9999999904953787,
+    "kl_divergence": 7.009758994555931e-09
+  },
+  "memory": {
+    "model_mb": 3.279872,
+    "allocated_mb": 0.142336
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2360320,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.000207888,
+    "busy_s": 57.825093,
+    "utilization": 0.9637315151782773,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd13/workloads/decoder/eaw-decoder --model /home/stillwater/eaw-models/synthetic/decoder-d256-ffn_f16.gguf --context 128 --warmup 5 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T22:25:47Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 17322 updates in 10.000208 s; model decoder-d256-ffn_f16.gguf: synthetic, seed 1, written by gguf-py 0.19.0; power: 500 samples of jetson (VDD_IN) over 10.000 s",
+  "power": {
+    "mean_watts": 7.951239168000056,
+    "peak_watts": 8.067072,
+    "idle_watts": 5.383576782435077,
+    "energy_per_inference_mj": 1.4823425348185486,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "id": "encoder/intel_core_i7_12700k/cpu/host/bf16/d_model=768/heads=12/ffn=3072/layers=12/seq=1024/image_size=512/patch_size=16/tokens=64/d_text=576/model=smolvlm-256m-mmproj/2026-12-19T20:47:03Z",
+  "model_id": "encoder",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "bf16",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      3,
+      512,
+      512
+    ],
+    "warmup_iterations": 1,
+    "test_iterations": 3,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 12,
+      "seq": 1024,
+      "image_size": 512,
+      "patch_size": 16,
+      "tokens": 64,
+      "d_text": 576,
+      "model": "smolvlm-256m-mmproj"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 12,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-48-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 1392.6706703333332,
+    "std_ms": 16.529829784484686,
+    "min_ms": 1378.072133,
+    "max_ms": 1410.618756,
+    "p50_ms": 1389.321122,
+    "p90_ms": 1406.3592292,
+    "p95_ms": 1408.4889926,
+    "p99_ms": 1410.1928033200002
+  },
+  "precision": {
+    "number_format": "bf16",
+    "reference_format": "f32",
+    "max_abs_error": 0,
+    "max_rel_error": 0,
+    "norm": "normwise (Frobenius) over the tokens x d_text image embeddings, against the --reference encoder in synapse on the same image; max_abs_error elementwise; cosine_similarity of the two",
+    "cosine_similarity": 1
+  },
+  "memory": {
+    "model_mb": 190.01856,
+    "allocated_mb": 28.311552
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 214714810368,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 4.178012595,
+    "busy_s": 47.555504,
+    "utilization": 0.9485272187569043,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/encoder/eaw-encoder --model /home/stillwater/eaw-models/smolvlm-256m-mmproj-bf16.gguf --reference /home/stillwater/eaw-models/smolvlm-256m-mmproj-f32.gguf --seq 1024 --warmup 1 --updates 3 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "synapse": "53a81d318fac5ab44e365273a108202ed823bc7e",
+      "model": "ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/mmproj-SmolVLM-256M-Instruct-f16.gguf (sha256 0802360aca1748f112ea510b8ff277c65b1361c8ef30ed89b83c9c7a60d08e96)"
+    },
+    "commit": "3a524e7a1798e07bd8f09da63d3a9870c0a89b1b",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-19T20:47:03Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3 updates in 4.178013 s; model smolvlm-256m-mmproj-bf16.gguf: written from ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/mmproj-SmolVLM-256M-Instruct-f16.gguf (sha256 0802360aca1748f112ea510b8ff277c65b1361c8ef30ed89b83c9c7a60d08e96); reference smolvlm-256m-mmproj-f32.gguf; power: 209 samples of rapl (package-0) over 4.178 s",
+  "power": {
+    "mean_watts": 145.92892119883874,
+    "peak_watts": 161.3681801638082,
+    "idle_watts": 4.639498275167,
+    "energy_per_inference_mj": 196769.5406231099,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
