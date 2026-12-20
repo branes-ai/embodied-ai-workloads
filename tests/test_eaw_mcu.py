@@ -308,3 +308,50 @@ def test_firmware_heartbeat_counts_across_the_counter_wrap(tmp_path):
     first, beats = map(int, subprocess.run([str(exe)], check=True, capture_output=True,
                                            text=True).stdout.split())
     assert first == 18 and beats == 10
+
+
+COMMAND = r"""
+#define EAW_MCU_HOST_TEST
+#include "workloads.hpp"
+#include <cstdarg>
+#include <cstdio>
+// command.cpp's world: write() prints, and each workload prints what it was asked.
+std::uint32_t eaw_mcu::cycles() { return 0; }
+std::uint32_t eaw_mcu::clock_hz() { return 240000000u; }
+void eaw_mcu::write(const char* s) { std::fputs(s, stdout); }
+void eaw_mcu::writef(const char* fmt, ...) { va_list a; va_start(a, fmt); std::vprintf(fmt, a); va_end(a); }
+namespace eaw_mcu {
+bool gemm(const char*, std::size_t, const schedule&, samples&) { return true; }
+bool eskf(const char*, std::size_t, const schedule&, samples&) { return true; }
+bool mpc(const char*, std::size_t, const char*, const schedule&, samples&) { return true; }
+bool mtt(const char*, std::size_t, const char*, const schedule&, samples&) { return true; }
+bool msckf(const char* f, std::size_t L, std::size_t W, const char* e, const schedule&, samples&) {
+    std::printf("msckf %s %zu %zu %s\n", f, L, W, e);
+    return true;
+}
+}
+int main(int argc, char** argv) {
+    static eaw_mcu::samples s;
+    for (int i = 1; i < argc; ++i) eaw_mcu::command(argv[i], s);
+    return 0;
+}
+"""
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="no g++")
+def test_firmware_msckf_command_takes_its_window_or_refuses_one_that_is_not_a_number(tmp_path):
+    src = tmp_path / "command_driver.cpp"
+    src.write_text(COMMAND)
+    exe = tmp_path / "command_driver"
+    subprocess.run(["g++", "-std=c++20", "-I", FIRMWARE, str(src),
+                    os.path.join(FIRMWARE, "command.cpp"), "-o", str(exe)], check=True)
+    out = subprocess.run([str(exe), "run msckf f32 100 2 5 0 qr 5", "run msckf f32 100 2 5 0 qr",
+                          "run msckf f32 100 2 5 0 qr nope", "run msckf f32 100 2 5 0 qr 5x",
+                          "run msckf f32 100 2 5 0 qr 1"],
+                         check=True, capture_output=True, text=True).stdout.splitlines()
+    assert out[0] == "msckf f32 100 5 qr"
+    assert out[1] == "msckf f32 100 10 qr"   # no window: 10
+    assert out[2].startswith("eaw_mcu error unrecognized command: ") and out[2].endswith("qr nope")
+    assert out[3].startswith("eaw_mcu error unrecognized command: ") and out[3].endswith("qr 5x")
+    assert out[4].startswith("eaw_mcu error out of range: ")
+    assert len(out) == 5

@@ -2,6 +2,7 @@
 #include "workloads.hpp"
 
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 
 namespace eaw_mcu {
@@ -10,8 +11,19 @@ void command(const char* line, samples& s) {
     char workload[16], format[8], variant[16] = "";
     unsigned size = 0, warmup = 0, min_updates = 0, size2 = 10;
     double duration = 0;
-    if (std::sscanf(line, "run %15s %7s %u %u %u %lf %15s %u", workload, format, &size, &warmup,
-                    &min_updates, &duration, variant, &size2) < 6) {
+    int rest = -1;   // where the text after the variant starts
+    const int got = std::sscanf(line, "run %15s %7s %u %u %u %lf %15s %n", workload, format, &size, &warmup,
+                                &min_updates, &duration, variant, &rest);
+    bool ok_line = got >= 6;
+    if (got == 7 && rest >= 0 && line[rest] != '\0') {
+        // size2, when given, is a whole number and the line's last token.
+        char* end = nullptr;
+        const unsigned long v = std::strtoul(line + rest, &end, 10);
+        while (end && (*end == ' ' || *end == '\t' || *end == '\r')) ++end;
+        if (end == line + rest || !end || *end != '\0' || line[rest] == '-' || v > 65535ul) ok_line = false;
+        else size2 = static_cast<unsigned>(v);
+    }
+    if (!ok_line) {
         writef("eaw_mcu error unrecognized command: %s\n", line);
         return;
     }

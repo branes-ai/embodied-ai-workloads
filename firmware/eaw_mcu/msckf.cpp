@@ -80,6 +80,14 @@ std::size_t snapshot_bytes(std::size_t W) {
     return (mk::states(W) * mk::states(W) + 7 * W + 16) * sizeof(long double) + 256;
 }
 
+/// What error_of() holds beside the double filter and its feed: the f32 replay's
+/// positions and covariance, and the reference's covariance copy.
+std::size_t replay_bytes(std::size_t W, std::size_t L, mk::elimination e) {
+    const std::size_t frames = mk::reference_frames(mk::flops_per_step(W, L, e, true));
+    const std::size_t N = mk::states(W);
+    return frames * 3 * sizeof(float) + N * N * (sizeof(float) + sizeof(double)) + 256;
+}
+
 bool fits(std::size_t bytes) {
     void* p = std::malloc(bytes + 8192);
     if (!p) return false;
@@ -190,7 +198,7 @@ void run_msckf(const char* format, std::size_t W, std::size_t L, mk::elimination
     if (sizeof(T) != 4) {
         p.reference_format = "";
         p.norm = "the MCU has no format wider than f64 for a reference";
-    } else if (!fits(base + filter_bytes(W, L, e, 8))) {
+    } else if (!fits(base + filter_bytes(W, L, e, 8) + replay_bytes(W, L, e))) {
         p.reference_format = "";
         p.norm = "the double reference does not fit in RAM";
     } else {
