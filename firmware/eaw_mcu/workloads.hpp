@@ -14,10 +14,13 @@ bool eskf(const char* format, std::size_t landmarks, const schedule& sched, samp
 bool mpc(const char* format, std::size_t horizon, const char* method, const schedule& sched,
          samples& s);
 bool mtt(const char* format, std::size_t targets, const char* batch, const schedule& sched, samples& s);
+bool msckf(const char* format, std::size_t features, std::size_t window, const char* eliminate,
+           const schedule& sched, samples& s);
 
 /// Run one command line, "run <workload> <format> <size> <warmup> <min_updates>
-/// <duration_s> [<variant>]" (the variant: mpc's method, mtt's batch), and report it;
-/// anything else gets an "eaw_mcu error" line.
+/// <duration_s> [<variant> [<size2>]]" (the variant: mpc's method, mtt's batch,
+/// msckf's elimination; size2: msckf's window, 10 when left out; msckf's size is
+/// its features), and report it; anything else gets an "eaw_mcu error" line.
 void command(const char* line, samples& s);
 
 } // namespace eaw_mcu
