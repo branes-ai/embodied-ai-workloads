@@ -39,6 +39,19 @@ jobs:
         run: cmake --preset ${{ matrix.compiler }}
       - name: Build
         run: cmake --build build/${{ matrix.compiler }} -j4
+      - name: The MCU's msckf inputs are the host's
+        # frame_feed and the flash's flattened start state against make_world and
+        # converged(), bit for bit (issue 79); and the firmware's start-state tool
+        # builds and writes a header.
+        run: |
+          build/${{ matrix.compiler }}/workloads/msckf/eaw-msckf-check
+          deps=build/${{ matrix.compiler }}/_deps
+          "$CXX_FOR_TOOL" -std=c++20 -O2 -I"$deps/mtl5-src/include" -I"$deps/mtl5-build/include" \
+            -Iworkloads firmware/eaw_mcu/host/msckf_snapshots.cpp -o "$RUNNER_TEMP/msckf_snapshots"
+          "$RUNNER_TEMP/msckf_snapshots" 4:3 > "$RUNNER_TEMP/msckf_snapshots.hpp"
+          grep -q "{4, 3, 24, state0, P0}" "$RUNNER_TEMP/msckf_snapshots.hpp"
+        env:
+          CXX_FOR_TOOL: ${{ matrix.compiler == 'gcc' && 'g++' || 'clang++' }}
       - name: Run each workload and validate its result
         run: |
           python power/run.py --machine github_ubuntu_24_04 --session ci --idle 0 \

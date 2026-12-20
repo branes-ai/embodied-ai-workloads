@@ -60,6 +60,13 @@ WORKLOADS = {
         "shape": lambda n: [6 * n, int(0.9 * n + 0.5) + (n + 3) // 4],
         "work": None,
     },
+    # workloads/msckf/msckf.hpp: the firmware reports flops_per_step for the
+    # window and the elimination; the shape is [15 + 6W states, 2WL rows].
+    "msckf": {
+        "size": "features",
+        "shape": None,   # by window: msckf_shape()
+        "work": None,
+    },
     "eskf": {
         "size": "landmarks",
         "shape": lambda k: [15, 3 * k],
@@ -155,6 +162,12 @@ def mpc_work(horizon, method):
     return N * stage + (N - 1) * above + 2 * nu * nx
 
 
+def msckf_shape(params):
+    """eaw-msckf's input shape: [states, measurement rows] = [15 + 6W, 2WL]."""
+    W, L = params["window"], params["features"]
+    return [15 + 6 * W, 2 * W * L]
+
+
 def work_of(args, run):
     w = WORKLOADS[args.workload]
     size = run["parameters"][w["size"]]
@@ -223,7 +236,7 @@ def result(args, run, info, command):
         "variant": args.format,
         "conditions": {
             "batch_size": 1,
-            "input_shape": w["shape"](size),
+            "input_shape": msckf_shape(params) if args.workload == "msckf" else w["shape"](size),
             "warmup_iterations": run["warmup"],
             "test_iterations": run["updates"],
             "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
@@ -263,6 +276,9 @@ def main(argv=None):
     ap.add_argument("--method", choices=["condensed", "riccati"], help="mpc: the solve (default condensed)")
     ap.add_argument("--targets", type=int, help="mtt: targets (and tracks)")
     ap.add_argument("--batch", choices=["loop", "stacked"], help="mtt: how the filters run (default loop)")
+    ap.add_argument("--features", type=int, help="msckf: features each frame")
+    ap.add_argument("--window", type=int, default=10, help="msckf: cloned poses (default 10)")
+    ap.add_argument("--eliminate", choices=["qr", "schur"], help="msckf: the feature elimination (default qr)")
     ap.add_argument("--warmup", type=int, default=10)
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--updates", type=int, help="timed updates (default 10)")
@@ -275,6 +291,8 @@ def main(argv=None):
     size = getattr(args, w["size"])
     if size is None or size <= 0:
         ap.error("--%s is required for %s" % (w["size"], args.workload))
+    if args.workload == "msckf" and not 2 <= args.window <= 64:
+        ap.error("--window must be 2 to 64")
     if args.warmup < 0:
         ap.error("--warmup must be 0 or more")
     if args.updates is not None and args.updates < 1:
@@ -293,6 +311,8 @@ def main(argv=None):
         command += " " + (args.method or "condensed")
     elif args.workload == "mtt":
         command += " " + (args.batch or "loop")
+    elif args.workload == "msckf":
+        command += " %s %d" % (args.eliminate or "qr", args.window)
     mon.send(command)
     # A run can be long (one f64 gemm at n=128 is about 2 s): wait on silence.
     silence = max(120.0, duration + 60.0)

@@ -142,6 +142,34 @@ def test_mtt_takes_its_work_from_the_firmware(tmp_path, monkeypatch):
     assert r["utilization"]["work_per_update"] == 123456.5
 
 
+def test_msckf_command_carries_the_elimination_and_the_window(tmp_path, monkeypatch):
+    line = firmware_line()
+    line.update(workload="msckf", parameters={"features": 100, "window": 10, "eliminate": "qr"},
+                work=6.5e6)
+    fw = FakeFirmware(line)
+    monkeypatch.setattr(eaw_mcu_run, "MONITOR", fw.address)
+    info = tmp_path / "build_info.json"
+    info.write_text(json.dumps(INFO))
+    out = tmp_path / "r.json"
+    eaw_mcu_run.main(["--workload", "msckf", "--format", "f32", "--features", "100",
+                      "--build-info", str(info), "--out", str(out)])
+    assert fw.commands[-1] == "run msckf f32 100 10 10 0.000 qr 10"   # the window's default, 10
+    r = json.loads(out.read_text())
+    assert r["conditions"]["input_shape"] == [75, 2000]   # eaw-msckf's [15 + 6W, 2WL]
+    assert r["conditions"]["parameters"] == {"features": 100, "window": 10, "eliminate": "qr"}
+    assert r["utilization"]["work_per_update"] == 6.5e6
+    line.update(parameters={"features": 25, "window": 5, "eliminate": "schur"})
+    fw = FakeFirmware(line)   # one connection each
+    monkeypatch.setattr(eaw_mcu_run, "MONITOR", fw.address)
+    eaw_mcu_run.main(["--workload", "msckf", "--format", "f64", "--features", "25", "--window", "5",
+                      "--eliminate", "schur", "--build-info", str(info), "--out", str(out)])
+    assert fw.commands[-1] == "run msckf f64 25 10 10 0.000 schur 5"
+    assert json.loads(out.read_text())["conditions"]["input_shape"] == [45, 250]
+    with pytest.raises(SystemExit):
+        eaw_mcu_run.main(["--workload", "msckf", "--format", "f32", "--features", "25", "--window", "1",
+                          "--build-info", str(info), "--out", str(out)])
+
+
 def test_a_broken_run_line_fails_with_its_text(tmp_path, monkeypatch):
     fw = FakeFirmware('{"eaw_mcu": 1, "norm": "cut')
     monkeypatch.setattr(eaw_mcu_run, "MONITOR", fw.address)
