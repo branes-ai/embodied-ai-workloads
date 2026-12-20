@@ -1,0 +1,63 @@
+{
+  "id": "msckf/arduino_ventuno_q_mcu/cpu/host/f64/features=100/window=5/eliminate=schur/2026-12-20T23:33:04Z",
+  "model_id": "msckf",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      45,
+      1000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 10,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 5,
+      "eliminate": "schur"
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 2144.2432454166665,
+    "std_ms": 0.5138816840335771,
+    "min_ms": 2143.6459583333335,
+    "max_ms": 2145.2198541666667,
+    "p50_ms": 2144.0521458333333,
+    "p90_ms": 2144.802756666667,
+    "p95_ms": 2145.011305416667,
+    "p99_ms": 2145.178144416667
+  },
+  "precision": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 6540300,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 21.683013,
+    "busy_s": 21.442432454166667,
+    "utilization": 0.988904653341612,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload msckf --format f64 --features 100 --window 5 --eliminate schur --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "96389a3c636ade7f33b7fb9b0aa35487ab479085",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T23:33:04Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 10 updates in 21.683013 s on the MCU's DWT cycle counter at 240 MHz; no precision: the MCU has no format wider than f64 for a reference"
+}
