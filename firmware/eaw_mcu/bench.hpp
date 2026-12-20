@@ -24,7 +24,11 @@ void start_cycle_counter();
 
 /// The DWT cycle counter: 32 bits, so it wraps every 2^32 cycles (17.9 s at
 /// 240 MHz). One update is far shorter; durations are summed in 64 bits.
+#ifdef EAW_MCU_HOST_TEST
+std::uint32_t cycles();   // the host tests' counter (tests/test_eaw_mcu.py)
+#else
 inline std::uint32_t cycles() { return *reinterpret_cast<volatile std::uint32_t*>(0xE0001004u); }
+#endif
 
 /// The timed updates of one run. count, total, sum of squares, min and max
 /// cover every update; c holds an evenly spaced subsample for the percentiles:
@@ -78,19 +82,25 @@ struct schedule {
 
 /// Due every 10 s or so: a long loop calls due() between its steps and writes an
 /// "eaw_mcu working" line when it is, so the host (which gives up after 120 s of
-/// silence) knows the run is alive. The cycle counter wraps every 17.9 s at
-/// 240 MHz, so a loop must call due() more often than that.
+/// silence) knows the run is alive. Each call adds the cycles since the last one
+/// to a 64-bit total, so the count is right however the calls fall against the
+/// counter's wrap (every 17.9 s at 240 MHz), as long as no gap between two calls
+/// is longer than one wrap.
 class heartbeat {
 public:
-    heartbeat() : beat_(clock_hz() * 10u), since_(cycles()) {}   // 2.4e9 at 240 MHz: fits 32 bits
+    heartbeat() : beat_(static_cast<std::uint64_t>(clock_hz()) * 10u), last_(cycles()) {}
     bool due() {
-        if (cycles() - since_ < beat_) return false;
-        since_ = cycles();
+        const std::uint32_t now = cycles();
+        elapsed_ += static_cast<std::uint32_t>(now - last_);   // modular: one wrap at most
+        last_ = now;
+        if (elapsed_ < beat_) return false;
+        elapsed_ = 0;
         return true;
     }
 
 private:
-    std::uint32_t beat_, since_;
+    std::uint64_t beat_, elapsed_ = 0;
+    std::uint32_t last_;
 };
 
 /// Run `update` on `sched`, recording the timed updates in `out`. The timed

@@ -246,3 +246,37 @@ def test_firmware_subsample_is_every_stride_th_update(tmp_path):
     assert (count, stride, lo, hi) == (10000, 4, 0, 9999)
     assert kept == 2500   # updates 0, 4, ..., 9996
     assert total == 9999 * 10000 // 2
+
+
+HEARTBEAT = r"""
+#define EAW_MCU_HOST_TEST
+#include "bench.hpp"
+#include <cstdio>
+static std::uint64_t now = 0;   // the true cycles; the counter is its low 32 bits
+std::uint32_t eaw_mcu::cycles() { return static_cast<std::uint32_t>(now); }
+std::uint32_t eaw_mcu::clock_hz() { return 240000000u; }
+int main() {
+    eaw_mcu::heartbeat beat;
+    int first = -1, beats = 0;
+    for (int s = 9; s <= 189; s += 9) {   // a poll every 9 s: two of them span a wrap
+        now = static_cast<std::uint64_t>(s) * 240000000u;
+        if (beat.due()) { ++beats; if (first < 0) first = s; }
+    }
+    std::printf("%d %d\n", first, beats);
+    return 0;
+}
+"""
+
+
+@pytest.mark.skipif(shutil.which("g++") is None, reason="no g++")
+def test_firmware_heartbeat_counts_across_the_counter_wrap(tmp_path):
+    """Polled every 9 s, the 32-bit counter's difference since the last beat wraps
+    before reaching 10 s: the beat must come from the summed deltas, at 18 s, not
+    at 189 s (past the host's 120 s silence limit)."""
+    src = tmp_path / "heartbeat.cpp"
+    src.write_text(HEARTBEAT)
+    exe = tmp_path / "heartbeat"
+    subprocess.run(["g++", "-std=c++20", "-I", FIRMWARE, str(src), "-o", str(exe)], check=True)
+    first, beats = map(int, subprocess.run([str(exe)], check=True, capture_output=True,
+                                           text=True).stdout.split())
+    assert first == 18 and beats == 10
