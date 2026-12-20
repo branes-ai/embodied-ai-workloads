@@ -611,7 +611,7 @@ def render_schemes(name, groups):
             if r["conditions"]["parameters"].get(key) == nominal]
     if not rows:
         return []
-    order = {s: i for i, s in enumerate(("f32", "f16", "bf16", "q8_0", "q5_0", "q4_k", "q4_0"))}
+    order = {s: i for i, s in enumerate(("f32", "f16", "bf16", "q8_0", "q6_k", "q5_0", "q4_k", "q4_0"))}
     # The newest of each run and scheme per reference: a run against F32 and one against
     # another reference are two rows.
     by_ref = defaultdict(list)

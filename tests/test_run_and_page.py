@@ -1888,3 +1888,14 @@ def test_a_schemes_runs_against_two_references_are_two_rows(tmp_path):
     rows = [l for l in results_page.render_summary(cls["decoder"], results).splitlines()
             if " | q8_0 | " in l and l.count(" | ") == 9]
     assert [l.rsplit(" | ", 1)[1] for l in rows] == ["f32 |", "f64 |"], rows
+
+
+def test_a_schemes_table_is_in_order_of_bits_q6_k_after_q8_0(tmp_path):
+    m = "intel_core_i7_12700k"
+    for v in ("q4_0", "q6_k (q8_0 fallback)", "q8_0", "f32", "q5_0"):
+        _write(tmp_path, m, "s1", _released("decoder", "smolvlm-256m", v, 0.01, 0.999, 1.0, "context", 256, 0.01))
+    results = results_page.load(str(tmp_path))
+    cls = {c["workloads"][0]: c for c in results_page.classes(results)}
+    rows = [l for l in results_page.render_summary(cls["decoder"], results).splitlines()
+            if l.startswith("| ") and l.count(" | ") == 9 and "Scheme" not in l]
+    assert [l.split(" | ")[2] for l in rows] == ["f32", "q8_0", "q6_k (q8_0 fallback)", "q5_0", "q4_0"], rows
