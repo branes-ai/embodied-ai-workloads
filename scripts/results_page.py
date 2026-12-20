@@ -1543,6 +1543,43 @@ def _timed(r):
     return lat.get("p50_ms") is not None and lat.get("p99_ms") is not None
 
 
+def _and(names):
+    """"IMU", "IMU and VIO", "IMU, VIO and Track"."""
+    return names[0] if len(names) == 1 else "%s and %s" % (", ".join(names[:-1]), names[-1])
+
+
+def _lacking(pipe, results):
+    """The machines with runs of some measured stages but not of every one, each with the
+    stages it has and those it lacks: they have no placement on the pipeline's pages."""
+    stages, have = _measured(pipe), defaultdict(set)
+    for s in stages:
+        for r in _stage_runs(s, results):
+            have[_machine(r)].add(s["key"])
+    out = {}
+    for hw, keys in have.items():
+        lacks = [s["short"] for s in stages if s["key"] not in keys]
+        if lacks:
+            out[hw] = ([s["short"] for s in stages if s["key"] in keys], lacks)
+    return out
+
+
+def _partial_notes(pipe, results):
+    """A note for each machine that lacks a measured stage, so a reader looking for it
+    sees why it has no row (the Ventuno Q's microcontroller has no VIO run, issue #79)."""
+    lines = []
+    for hw, (has, lacks) in sorted(_lacking(pipe, results).items(), key=lambda kv: machine_name(kv[0])):
+        lines += ["%s has no placement here: it has runs of %s at the stages' sizes, but none "
+                  "of %s." % (machine_name(hw), _and(has), _and(lacks)), ""]
+    return lines
+
+
+def _seen(pipe, results):
+    """The machines the power notes are about: those with a run of every measured stage
+    (one that lacks a stage has the note of _partial_notes instead)."""
+    return ({_machine(r) for s in _measured(pipe) for r in _stage_runs(s, results)}
+            - set(_lacking(pipe, results)))
+
+
 def _power_notes(pipe, results, machines, low):
     """The notes for machines with no power in the composed view, by the first thing
     each stage lacks there: a monitor read, an idle baseline under its readings (the
@@ -1703,7 +1740,6 @@ def render_pipeline_summary(pipe, results):
               "with each stage on its fastest run, and the power at the mission rate with each "
               "stage on its run of least energy. [Latency](latency.md) and [Energy](energy.md) "
               "break them down by stage.", ""]
-    seen = {_machine(r) for s in stages for r in _stage_runs(s, results)}
     if not fast and not low:
         lines += ["No machine has a run of every measured stage yet.", ""]
     else:
@@ -1733,7 +1769,8 @@ def render_pipeline_summary(pipe, results):
                     watts = "—"
                 lines.append("| %s | %s | %s | %s | %s |" % (machine_name(hw), place, duty, missed, watts))
         lines.append("")
-    lines += _power_notes(pipe, results, seen, low)
+    lines += _partial_notes(pipe, results)
+    lines += _power_notes(pipe, results, _seen(pipe, results), low)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
@@ -1747,7 +1784,8 @@ def render_pipeline_latency(pipe, results):
              charts.style_block(), ""]
     fast = _composed(pipe, results, "latency")
     if not fast:
-        lines += ["No machine has a run of every measured stage yet.", "", MARKER + "\n"]
+        lines += ["No machine has a run of every measured stage yet.", ""]
+        lines += _partial_notes(pipe, results) + [MARKER + "\n"]
         return "\n".join(lines)
     # The time budget: compute time per second, stacked by stage.
     groups = []
@@ -1783,6 +1821,7 @@ def render_pipeline_latency(pipe, results):
                     place, s["short"], _stage_run_label(r), _fmt_num(lat["p50_ms"]), p99,
                     _fmt_opt(lat.get("max_ms")), _fmt_num(_deadline_ms(s)), _fmt_num(_duty_ms(s, r))))
         lines.append("")
+    lines += _partial_notes(pipe, results)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
@@ -1795,7 +1834,6 @@ def render_pipeline_energy(pipe, results):
              "with a power reading, a p50 and a p99 (its deadline is checked). How the view is composed, and the stages not measured yet: "
              "[%s](README.md)." % pipe["title"], "", charts.style_block(), ""]
     low = _composed(pipe, results, "energy")
-    seen = {_machine(r) for s in stages for r in _stage_runs(s, results)}
     if not low:
         lines += ["No machine has, for every measured stage, a run with an energy reading, a p50 "
                   "and a p99 yet.", ""]
@@ -1833,7 +1871,8 @@ def render_pipeline_energy(pipe, results):
                         place, s["short"], _stage_run_label(r), _fmt_mj(_energy(r)), s["rate"],
                         _fmt_num(_watts(s, r))))
             lines.append("")
-    lines += _power_notes(pipe, results, seen, low)
+    lines += _partial_notes(pipe, results)
+    lines += _power_notes(pipe, results, _seen(pipe, results), low)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 

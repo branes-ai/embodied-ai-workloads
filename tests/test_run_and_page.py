@@ -1,6 +1,7 @@
 """power/run.py and scripts/results_page.py, without a workload binary."""
 
 import copy
+import shutil
 import glob
 import json
 import os
@@ -1503,6 +1504,29 @@ def test_the_isr_pipeline_measures_tracking_and_control(tmp_path):
                 _write(other, jet, "s1", r)
         _, pages = _isr_pages(other, ISR)
         assert "No machine has a run of every measured stage yet." in pages["README.md"], missing
+
+
+def test_a_machine_without_every_stage_says_why_it_has_no_placement(tmp_path):
+    # The Ventuno Q's microcontroller has no VIO run (issue #79): its pages said only that
+    # it had no power, with no row to say it of.
+    jet, mcu = "nvidia_jetson_orin_nano_8gb", "arduino_ventuno_q_mcu"
+    for r in (_imu(0.3), _vio(3.0), _track(1.0), _control(0.5)):
+        _write(tmp_path, jet, "s1", r)
+    for r in (_imu(94.0, hw=mcu, units=1), _track(10.6, hw=mcu, units=1),
+              _control(17.9, hw=mcu, units=1)):
+        _write(tmp_path, mcu, "s1", r)
+    _, pages = _isr_pages(tmp_path, ISR)
+    note = ("Ventuno Q MCU has no placement here: it has runs of IMU, Track and Control at the "
+            "stages' sizes, but none of VIO.")
+    for page in ("README.md", "latency.md", "energy.md"):
+        assert note in pages[page], page
+        assert "Ventuno Q MCU has no power here" not in pages[page], page
+    assert not any(l.startswith("| Ventuno Q MCU |") for l in pages["README.md"].splitlines())
+    # With no machine composed, the latency page still names what each one lacks.
+    shutil.rmtree(tmp_path / jet)
+    _, pages = _isr_pages(tmp_path, ISR)
+    assert "No machine has a run of every measured stage yet." in pages["latency.md"]
+    assert note in pages["latency.md"]
 
 
 # The pipeline views as embodied-ai-schemas records (PipelineResult, 0.60.0)
