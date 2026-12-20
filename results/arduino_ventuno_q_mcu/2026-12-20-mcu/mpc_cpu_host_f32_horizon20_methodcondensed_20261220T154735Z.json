@@ -1,0 +1,68 @@
+{
+  "id": "mpc/arduino_ventuno_q_mcu/cpu/host/f32/horizon=20/method=condensed/2026-12-20T15:47:35Z",
+  "model_id": "mpc",
+  "hardware_id": "arduino_ventuno_q_mcu",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      80,
+      240
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 63,
+    "runtime_version": "MTL5 generic, serial (MTL5_HAS_THREADS=0, no exceptions)",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "horizon": 20,
+      "method": "condensed"
+    },
+    "os_version": "Zephyr, Arduino zephyr core 1.1.0",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null,
+    "compiler": "GNU 14.3.0",
+    "compiler_flags": "arduino:zephyr 1.1.0, -std=gnu++20, -fno-exceptions -fno-rtti",
+    "threads": 1
+  },
+  "latency": {
+    "mean_ms": 144.21653075396827,
+    "std_ms": 0.012131781996417597,
+    "min_ms": 144.18379166666668,
+    "max_ms": 144.22340833333334,
+    "p50_ms": 144.22182083333334,
+    "p90_ms": 144.22260083333336,
+    "p95_ms": 144.22271375,
+    "p99_ms": 144.223057
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.41295473e-09,
+    "max_rel_error": 6.75140209e-07,
+    "norm": "over 416 steps of the closed loop: max |u - u_ref| / max |u_ref|; abs: max position difference, m"
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 3731626.6666666665,
+    "server": "cpu",
+    "server_units": 1,
+    "window_s": 10.149117,
+    "busy_s": 9.0856414375,
+    "utilization": 0.8952149667306032,
+    "source": "counters"
+  },
+  "reproducibility": {
+    "script": "firmware/eaw_mcu/eaw_mcu_run.py --workload mpc --format f32 --horizon 20 --method condensed --warmup 10 --duration 10 --machine arduino_ventuno_q_mcu",
+    "dependencies": {
+      "mtl5": "b8d577588d50131d939a9e24cc569dbc99fb1ab4",
+      "arduino_zephyr_core": "1.1.0"
+    },
+    "commit": "f1a0b6283ae12327875c5fa224124c646a4e36c9",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-20T15:47:35Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 63 updates in 10.149117 s on the MCU's DWT cycle counter at 240 MHz"
+}
