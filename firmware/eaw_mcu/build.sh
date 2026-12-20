@@ -25,7 +25,9 @@ COMMIT=${MTL5_COMMIT:-$(git -C "$MTL5" rev-parse HEAD 2>/dev/null || echo unknow
 CORE=$(arduino-cli core list 2>/dev/null | awk '$1 == "arduino:zephyr" { print $2 }')
 # The core compiles sketches with -std=gnu++17; this comes later on the line, so
 # C++20 wins. -O2 is the core's own optimization level for sketches.
-FLAGS="-std=gnu++20 -I$MTL5/include -I$GEN"
+# The workloads' shared headers (workloads/eskf/eskf.hpp), as <eskf/eskf.hpp>.
+WORKLOADS=$(cd "$HERE/../../workloads" && pwd)
+FLAGS="-std=gnu++20 -I$MTL5/include -I$GEN -I$WORKLOADS"
 
 arduino-cli compile -b "$FQBN" --build-property "compiler.cpp.extra_flags=$FLAGS" \
     --output-dir "$HERE/build" "$HERE"

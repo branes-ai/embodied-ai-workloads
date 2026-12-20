@@ -78,6 +78,13 @@ void report(const char* workload, const char* params_json, const char* format,
     write("]}\n");
 }
 
+void fail(const char* what) {
+    writef("eaw_mcu error %s\n", what);
+    for (volatile int i = 0; i < 2000000; ++i) {}   // let the monitor send the line
+    *reinterpret_cast<volatile std::uint32_t*>(0xE000ED0Cu) = 0x05FA0004u;   // SYSRESETREQ
+    for (;;) {}
+}
+
 void report_skipped(const char* workload, const char* params_json, const char* format,
                     const char* why) {
     head(workload, params_json, format);

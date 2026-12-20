@@ -44,6 +44,13 @@ WORKLOADS = {
         "shape": lambda n: [n, n],
         "work": lambda n: 2.0 * n ** 3,
     },
+    # workloads/eskf/eskf.hpp's flops_per_update, with m = 3k rows and NX = 15.
+    "eskf": {
+        "size": "landmarks",
+        "shape": lambda k: [15, 3 * k],
+        "work": lambda k: (4 * 2 * 15 ** 3 + (2 * 15 ** 2 * 3 + 2 * 15) * (3 * k)
+                           + (4 * 15) * (3 * k) ** 2 + (3 * k) ** 3 / 3),
+    },
 }
 
 
@@ -122,6 +129,16 @@ def utilization(run, work):
             "source": "counters"}
 
 
+def precision(args, run):
+    """The run's precision; None when the MCU had no wider reference (an f64 ESKF)."""
+    p = run["precision"]
+    if not p["reference_format"]:
+        return None
+    return {"number_format": args.format, "reference_format": p["reference_format"],
+            "max_abs_error": p["max_abs_error"], "max_rel_error": p["max_rel_error"],
+            "norm": p["norm"]}
+
+
 def eaw_version():
     try:
         with open(VERSION_FILE, encoding="utf-8") as f:
@@ -156,6 +173,8 @@ def result(args, run, info, command):
                    ["%s=%s" % (k, v) for k, v in params.items()] + [ts])
     notes = ("timed %d updates in %.6f s on the MCU's DWT cycle counter at %.0f MHz"
              % (run["updates"], run["wall_s"], run["clock_hz"] / 1e6))
+    if not run["precision"]["reference_format"]:
+        notes += "; no precision: the MCU has no format wider than f64 for a reference"
     if run["stride"] > 1:
         notes += ("; percentiles from every %d-th update (%d of %d), mean, std, min "
                   "and max from all" % (run["stride"], len(run["cycles"]), run["updates"]))
@@ -180,13 +199,7 @@ def result(args, run, info, command):
             "threads": 1,
         },
         "latency": latency(run),
-        "precision": {
-            "number_format": args.format,
-            "reference_format": run["precision"]["reference_format"],
-            "max_abs_error": run["precision"]["max_abs_error"],
-            "max_rel_error": run["precision"]["max_rel_error"],
-            "norm": run["precision"]["norm"],
-        },
+        "precision": precision(args, run),
         "utilization": utilization(run, w["work"](size)),
         # power/run.py adds this repository's commit and URL.
         "reproducibility": {"script": command, "dependencies": deps},
@@ -202,6 +215,7 @@ def main(argv=None):
     ap.add_argument("--workload", required=True, choices=sorted(WORKLOADS))
     ap.add_argument("--format", required=True, choices=["f32", "f64"])
     ap.add_argument("--n", type=int, help="gemm: the matrices' order")
+    ap.add_argument("--landmarks", type=int, help="eskf: landmarks (3 measurement rows each)")
     ap.add_argument("--warmup", type=int, default=10)
     group = ap.add_mutually_exclusive_group()
     group.add_argument("--updates", type=int, help="timed updates (default 10)")
@@ -238,6 +252,8 @@ def main(argv=None):
             sys.stderr.write("eaw: timed end %s\n" % line.split()[3])
             sys.stderr.flush()
             wait_ack()
+        elif line.startswith("eaw_mcu working"):
+            pass   # progress: only its arrival matters, it resets the silence
         elif line.startswith("eaw_mcu error"):
             raise SystemExit(line)
         elif line.startswith('{"eaw_mcu"'):

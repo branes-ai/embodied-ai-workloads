@@ -79,6 +79,26 @@ def test_a_subsampled_run_says_so():
     assert "every 4-th update (4 of 16)" in r["notes"]
 
 
+def test_eskf_work_is_the_hosts_flops_per_update():
+    # workloads/eskf/eskf.hpp: 27000 + 1380 m + 60 m^2 + m^3 / 3 for m rows.
+    work = eaw_mcu_run.WORKLOADS["eskf"]["work"]
+    for k in (1, 8, 32):
+        m = 3 * k
+        assert work(k) == pytest.approx(27000 + 1380 * m + 60 * m * m + m ** 3 / 3)
+
+
+def test_an_f64_eskf_has_no_precision():
+    from embodied_schemas import BenchmarkResult
+
+    line = firmware_line()
+    line.update(workload="eskf", parameters={"landmarks": 8}, format="f64")
+    line["precision"] = {"max_abs_error": 0.0, "max_rel_error": 0.0, "reference_format": "", "norm": ""}
+    r = eaw_mcu_run.result(args(workload="eskf", format="f64"), line, INFO, "x")
+    BenchmarkResult.model_validate(r)
+    assert r["precision"] is None and "no format wider than f64" in r["notes"]
+    assert r["conditions"]["input_shape"] == [15, 24]
+
+
 class FakeFirmware(object):
     """The firmware's side of the monitor: answers hello, then one run command
     with its markers and run line."""
@@ -102,6 +122,7 @@ class FakeFirmware(object):
                 f.write(b"eaw_mcu ready clock_hz=240000000\n")
             elif cmd.startswith("run "):
                 f.write(b"eaw_mcu timed begin\n")
+                f.write(b"eaw_mcu working precision step 100 of 2000\n")
                 f.write(b"eaw_mcu timed end 0.060006\n")
                 f.write((json.dumps(self.line) + "\n").encode())
             f.flush()
@@ -120,6 +141,7 @@ def test_main_relays_the_markers_and_writes_the_result(tmp_path, monkeypatch, ca
     assert fw.commands[-1] == "run gemm f32 64 10 4 0.000"
     err = capsys.readouterr().err
     assert "eaw: timed begin\n" in err and "eaw: timed end 0.060006\n" in err
+    assert "working" not in err   # progress lines are not relayed
     assert json.loads(out.read_text())["latency"]["mean_ms"] == pytest.approx(15.0)
 
 

@@ -80,15 +80,23 @@ struct schedule {
 /// updates are framed by "eaw_mcu timed begin" and "eaw_mcu timed end
 /// <seconds>" lines, written outside the timed window, so the host can take the
 /// power samples of that window (power/run.py's markers).
-template <typename F>
-void run(const schedule& sched, samples& out, F&& update) {
-    for (unsigned i = 0; i < sched.warmup; ++i) update();
+///
+/// prepare() runs before each update, outside its timing, for the inputs the
+/// host workload makes before its timed loop and the MCU has no room to hold
+/// (the ESKF's trajectory). Its time counts in the window, not in the updates.
+template <typename F, typename G>
+void run(const schedule& sched, samples& out, F&& update, G&& prepare) {
+    for (unsigned i = 0; i < sched.warmup; ++i) {
+        prepare();
+        update();
+    }
     const std::uint64_t budget = static_cast<std::uint64_t>(sched.duration_s * clock_hz());
     out.clear();
     write("eaw_mcu timed begin\n");
     std::uint64_t wall = 0;
     std::uint32_t last = cycles();
     while (out.count < sched.min_updates || wall < budget) {
+        prepare();
         const std::uint32_t t0 = cycles();
         update();
         const std::uint32_t t1 = cycles();
@@ -99,6 +107,16 @@ void run(const schedule& sched, samples& out, F&& update) {
     out.wall_s = static_cast<double>(wall) / clock_hz();
     writef("eaw_mcu timed end %.6f\n", out.wall_s);
 }
+
+template <typename F>
+void run(const schedule& sched, samples& out, F&& update) {
+    run(sched, out, static_cast<F&&>(update), [] {});
+}
+
+/// Report a failure the run cannot continue from ("eaw_mcu error ..."), and
+/// reset the MCU: without exceptions there is no way back to the command loop
+/// that frees what the run allocated.
+[[noreturn]] void fail(const char* what);
 
 /// One run's result, written as a single line of JSON that starts with
 /// {"eaw_mcu": 1, ... and ends with a newline: the workload, its parameters,

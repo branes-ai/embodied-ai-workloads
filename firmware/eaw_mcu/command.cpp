@@ -21,6 +21,7 @@ void command(const char* line, samples& s) {
     sched.duration_s = duration;
     bool ok = false;
     if (std::strcmp(workload, "gemm") == 0) ok = gemm(format, size, sched, s);
+    else if (std::strcmp(workload, "eskf") == 0) ok = eskf(format, size, sched, s);
     if (!ok) writef("eaw_mcu error no such workload or format: %s %s\n", workload, format);
 }
 
