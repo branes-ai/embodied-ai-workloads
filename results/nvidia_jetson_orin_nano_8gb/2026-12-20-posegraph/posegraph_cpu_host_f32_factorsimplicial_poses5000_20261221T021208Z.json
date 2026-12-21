@@ -1,0 +1,78 @@
+{
+  "id": "posegraph/nvidia_jetson_orin_nano_8gb/cpu/host/f32/poses=5000/factor=simplicial/2026-12-21T02:12:08Z",
+  "model_id": "posegraph",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      29994,
+      29994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 3,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 5000,
+      "factor": "simplicial"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 1,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 3656.6929436666665,
+    "std_ms": 2.973599807697211,
+    "min_ms": 3654.143428,
+    "max_ms": 3659.959503,
+    "p50_ms": 3655.9759,
+    "p90_ms": 3659.1627824,
+    "p95_ms": 3659.5611427,
+    "p99_ms": 3659.87983094
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.03511675578325746,
+    "max_rel_error": 0.0068665043980909906,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 5028 to 2.933 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1271355646,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.970087023,
+    "busy_s": 10.946982,
+    "utilization": 0.1663156359812589,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/posegraph/eaw-posegraph --poses 5000 --factor simplicial --format f32 --warmup 2 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "70b1f7f8958a8bb7acc29486d354f0f2345a3601",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-21T02:12:08Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3 updates in 10.970087 s; 29994 unknowns, 9640 edges (4641 loop closures), nnz(H) 873828, nnz(L) 3543003 at nested dissection's ordering (less work than the other of AMD and nested dissection); the ordering and the symbolic analysis once, before the timed steps; power: 549 samples of jetson (VDD_IN) over 10.970 s",
+  "power": {
+    "mean_watts": 6.261526615664824,
+    "peak_watts": 6.459264,
+    "idle_watts": 5.324966962075846,
+    "energy_per_inference_mj": 3424.7176852788143,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "id": "posegraph/arduino_ventuno_q/cpu/host/f32/poses=10000/factor=supernodal/2026-12-21T02:21:07Z",
+  "model_id": "posegraph",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      59994,
+      59994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 5,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 10000,
+      "factor": "supernodal"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK] [MTL5_WITH_SUITESPARSE_CHOLMOD]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 2417.5443322,
+    "std_ms": 9.143973264937966,
+    "min_ms": 2405.854344,
+    "max_ms": 2430.331718,
+    "p50_ms": 2415.138961,
+    "p90_ms": 2426.9652268,
+    "p95_ms": 2428.6484723999997,
+    "p99_ms": 2429.99506888
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.20415080039370237,
+    "max_rel_error": 0.02008386555617561,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 2.343e+04 to 2.852 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 4949421576,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 12.087733484,
+    "busy_s": 12.631469,
+    "utilization": 0.13062280261969417,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/posegraph/eaw-posegraph --poses 10000 --factor supernodal --format f32 --warmup 2 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "70b1f7f8958a8bb7acc29486d354f0f2345a3601-dirty",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-21T02:21:07Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 5 updates in 12.087733 s; 59994 unknowns, 18978 edges (8979 loop closures), nnz(H) 1726236, nnz(L) 8616129 at nested dissection's ordering (less work than the other of AMD and nested dissection); the ordering and the symbolic analysis once, before the timed steps; power: 604 samples of ina232 (board input) over 12.088 s",
+  "power": {
+    "mean_watts": 11.27774834437086,
+    "peak_watts": 13.2,
+    "idle_watts": 8.967824351297406,
+    "energy_per_inference_mj": 5584.333650214799,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
