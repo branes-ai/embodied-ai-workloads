@@ -1,0 +1,78 @@
+{
+  "id": "posegraph/apple_mac_mini_m2/cpu/host/f32/poses=20000/factor=supernodal/2026-12-21T02:16:22Z",
+  "model_id": "posegraph",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      119994,
+      119994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 4,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 20000,
+      "factor": "supernodal"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -mcpu=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 2791.5539375000003,
+    "std_ms": 1.514179834448665,
+    "min_ms": 2789.88425,
+    "max_ms": 2793.14075,
+    "p50_ms": 2791.595375,
+    "p90_ms": 2792.9428499,
+    "p95_ms": 2793.04179995,
+    "p99_ms": 2793.12095999
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 1.385792217249202,
+    "max_rel_error": 0.0425269723059029,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 1.43e+05 to 2.969 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 13447743574,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 11.166218459,
+    "busy_s": 11.280609000000002,
+    "utilization": 0.12628054252901308,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/simd/workloads/posegraph/eaw-posegraph --poses 20000 --factor supernodal --format f32 --warmup 2 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "70b1f7f8958a8bb7acc29486d354f0f2345a3601",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-21T02:16:22Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 4 updates in 11.166218 s; 119994 unknowns, 38142 edges (18143 loop closures), nnz(H) 3465684, nnz(L) 19645827 at nested dissection's ordering (less work than the other of AMD and nested dissection); the ordering and the symbolic analysis once, before the timed steps; power: 106 samples of powermetrics (CPU + GPU + ANE) over 11.166 s",
+  "power": {
+    "mean_watts": 7.173103773584906,
+    "peak_watts": 7.4830000000000005,
+    "idle_watts": 0.032397727272727224,
+    "energy_per_inference_mj": 19933.63796358276,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

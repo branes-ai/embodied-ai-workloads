@@ -1,0 +1,69 @@
+{
+  "id": "posegraph/qualcomm_iq8275_evk/cpu/host/f64/poses=10000/factor=cholmod/2026-12-21T02:24:00Z",
+  "model_id": "posegraph",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      59994,
+      59994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 25,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 10000,
+      "factor": "cholmod"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK] [MTL5_WITH_SUITESPARSE_CHOLMOD]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 404.50525544000004,
+    "std_ms": 0.5666696221220314,
+    "min_ms": 403.785775,
+    "max_ms": 406.086403,
+    "p50_ms": 404.400357,
+    "p90_ms": 405.1400382,
+    "p95_ms": 405.5612054,
+    "p99_ms": 405.98415316
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 7.625994520381635e-12,
+    "max_rel_error": 7.502270301373488e-13,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 2.343e+04 to 2.852 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 4949421576,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.11264701,
+    "busy_s": 80.282667,
+    "utilization": 0.9923547578667042,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/posegraph/eaw-posegraph --poses 10000 --factor cholmod --format f64 --warmup 2 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "cholmod": "5.2.0"
+    },
+    "commit": "70b1f7f8958a8bb7acc29486d354f0f2345a3601",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-21T02:24:00Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 25 updates in 10.112647 s; 59994 unknowns, 18978 edges (8979 loop closures), nnz(H) 1726236, nnz(L) 8616129 at nested dissection's ordering (less work than the other of AMD and nested dissection); CHOLMOD orders it itself, and the work is counted at nested dissection's; the ordering and the symbolic analysis once, before the timed steps"
+}

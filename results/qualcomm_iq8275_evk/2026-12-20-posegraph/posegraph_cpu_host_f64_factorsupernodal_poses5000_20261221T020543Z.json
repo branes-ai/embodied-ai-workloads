@@ -1,0 +1,68 @@
+{
+  "id": "posegraph/qualcomm_iq8275_evk/cpu/host/f64/poses=5000/factor=supernodal/2026-12-21T02:05:43Z",
+  "model_id": "posegraph",
+  "hardware_id": "qualcomm_iq8275_evk",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      29994,
+      29994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 15,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 5000,
+      "factor": "supernodal"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK] [MTL5_WITH_SUITESPARSE_CHOLMOD]",
+    "threads": 8,
+    "os_version": "Qualcomm Linux Reference Distro 2.1, Linux 6.18.44-g8d0ad3756ce7-dirty",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 713.1625917999999,
+    "std_ms": 1.6646321496955911,
+    "min_ms": 709.71439,
+    "max_ms": 715.630994,
+    "p50_ms": 713.177757,
+    "p90_ms": 715.389193,
+    "p95_ms": 715.5820731,
+    "p99_ms": 715.62120982
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.995871130958795e-12,
+    "max_rel_error": 3.9025979459312684e-13,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 5028 to 2.933 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1271355646,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.697452886,
+    "busy_s": 11.139479000000001,
+    "utilization": 0.13016508601055035,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/posegraph/eaw-posegraph --poses 5000 --factor supernodal --format f64 --warmup 2 --duration 10 --machine qualcomm_iq8275_evk",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f"
+    },
+    "commit": "70b1f7f8958a8bb7acc29486d354f0f2345a3601",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-21T02:05:43Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 15 updates in 10.697453 s; 29994 unknowns, 9640 edges (4641 loop closures), nnz(H) 873828, nnz(L) 3543003 at nested dissection's ordering (less work than the other of AMD and nested dissection); the ordering and the symbolic analysis once, before the timed steps"
+}

@@ -1,0 +1,79 @@
+{
+  "id": "posegraph/nvidia_jetson_orin_nano_8gb/cpu/host/f64/poses=20000/factor=cholmod/2026-12-21T03:52:00Z",
+  "model_id": "posegraph",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      119994,
+      119994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 2,
+    "runtime_version": "MTL5 over openblas",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 20000,
+      "factor": "cholmod"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK] [MTL5_WITH_SUITESPARSE_CHOLMOD]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 5394.053833,
+    "std_ms": 169.67667570472227,
+    "min_ms": 5274.074305,
+    "max_ms": 5514.033361,
+    "p50_ms": 5394.053833,
+    "p90_ms": 5490.0374554,
+    "p95_ms": 5502.035408199999,
+    "p99_ms": 5511.633770439999
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f128",
+    "max_abs_error": 1.1630201981910792e-11,
+    "max_rel_error": 3.5690579831576893e-13,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 1.43e+05 to 2.869 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 13447743574,
+    "server": "cpu",
+    "server_units": 6,
+    "window_s": 10.788115251,
+    "busy_s": 61.82386100000001,
+    "utilization": 0.9551229842838591,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/blas/workloads/posegraph/eaw-posegraph --poses 20000 --factor cholmod --format f64 --warmup 2 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f",
+      "cholmod": "3.0.14"
+    },
+    "commit": "70b1f7f8958a8bb7acc29486d354f0f2345a3601",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-21T03:52:00Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2 updates in 10.788115 s; 119994 unknowns, 38142 edges (18143 loop closures), nnz(H) 3465684, nnz(L) 19645827 at nested dissection's ordering (less work than the other of AMD and nested dissection); CHOLMOD orders it itself, and the work is counted at nested dissection's; the ordering and the symbolic analysis once, before the timed steps; power: 540 samples of jetson (VDD_IN) over 10.788 s",
+  "power": {
+    "mean_watts": 7.599968711111107,
+    "peak_watts": 7.9872,
+    "idle_watts": 5.301416878243547,
+    "energy_per_inference_mj": 12398.503514079264,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
