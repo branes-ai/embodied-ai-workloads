@@ -44,7 +44,8 @@ set(EAW_MTL5_COMMIT "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f" CACHE STRING "MTL
 
 # The backends are MTL5's own options; set them on the command line
 # (-DMTL5_WITH_CUDA=ON, MTL5_WITH_METAL, MTL5_WITH_VULKAN, MTL5_WITH_HIP),
-# and MTL5_WITH_BLAS / MTL5_WITH_LAPACK for the host's BLAS.
+# MTL5_WITH_BLAS / MTL5_WITH_LAPACK for the host's BLAS, and
+# MTL5_WITH_SUITESPARSE_CHOLMOD for eaw-posegraph's --factor cholmod.
 set(MTL5_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(MTL5_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
 set(MTL5_BUILD_BENCHMARKS OFF CACHE BOOL "" FORCE)
@@ -103,7 +104,7 @@ if(MTL5_NATIVE_ARCH)
     string(APPEND _eaw_flags " ${MTL5_NATIVE_ARCH_FLAGS}")
 endif()
 # The MTL5 options that choose the host path, so a result names its CPU build.
-foreach(_opt MTL5_WITH_BLAS MTL5_WITH_LAPACK MTL5_WITH_HIGHWAY MTL5_NATIVE_FAST_GEMM)
+foreach(_opt MTL5_WITH_BLAS MTL5_WITH_LAPACK MTL5_WITH_HIGHWAY MTL5_NATIVE_FAST_GEMM MTL5_WITH_SUITESPARSE_CHOLMOD)
     if(${_opt})
         string(APPEND _eaw_flags " [${_opt}]")
     endif()

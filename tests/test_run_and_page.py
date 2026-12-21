@@ -1961,3 +1961,29 @@ def test_the_mcu_peak_is_one_fma_a_clock_and_f64_has_none():
     gf, how = peaks.peak("arduino_ventuno_q_mcu", "cpu", "f64")
     assert gf is None and "software" in how
     assert peaks.peak("intel_core_i7_12700k", "cpu", "f64")[0] == 716.8   # unchanged
+
+
+def _posegraph(poses, factor, p50=100.0):
+    r = _xue_result(n=poses)
+    r["model_id"] = "posegraph"
+    r["conditions"]["parameters"] = {"poses": poses, "factor": factor}
+    r["latency"] = {"mean_ms": p50, "p50_ms": p50, "p99_ms": p50 * 1.1, "max_ms": p50 * 1.2}
+    r["timestamp"] = "2026-12-21T10:%02d:%02dZ" % (poses % 60, len(factor))
+    return r
+
+
+def test_the_pose_graph_is_drawn_in_one_slice_per_factorization_against_a_10_hz_budget(tmp_path):
+    for factor in ("supernodal", "simplicial", "cholmod"):
+        for n in (1000, 5000, 10000):
+            _write(tmp_path, "intel_core_i7_12700k", "s1", _posegraph(n, factor))
+    results = results_page.load(str(tmp_path))
+    cls, = results_page.classes(results)
+    assert cls["name"] == "posegraph" and cls["title"] == "SLAM back end: pose-graph solve"
+    assert sorted(results_page._by_workload(cls, results)) == [
+        "posegraph, cholmod", "posegraph, simplicial", "posegraph, supernodal"]
+    assert results_page._slice_info("posegraph, supernodal") == ("posegraph", "poses", 5000)
+    pages = results_page.render_class(cls, results)
+    for name in ("README.md", "latency.md"):
+        for factor in ("supernodal", "simplicial", "cholmod"):
+            assert "\n## posegraph, %s\n" % factor in pages[name], (name, factor)
+    assert "dashed: the 100 ms budget of a back end&#x27;s 10 Hz loop" in pages["latency.md"]
