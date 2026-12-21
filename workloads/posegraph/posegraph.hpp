@@ -466,7 +466,13 @@ class cholmod_solver {
     static_assert(std::is_same_v<T, double>, "CHOLMOD's binding computes in double");
 
 public:
-    cholmod_solver(const mtl::mat::compressed2D<T>& H, const ordering&) { s_.analyze(H); }   // its own ordering
+    // Its own ordering; the supernodal L L^T always (CHOLMOD's default, CHOLMOD_AUTO,
+    // would pick the simplicial one for a small or sparse factor).
+    cholmod_solver(const mtl::mat::compressed2D<T>& H, const ordering&) {
+        s_.common().supernodal = CHOLMOD_SUPERNODAL;
+        s_.analyze(H);
+        if (!s_.is_supernodal()) Policy::fail("CHOLMOD did not take the supernodal factorization");
+    }
     void solve(const mtl::mat::compressed2D<T>& H, mtl::vec::dense_vector<T>& x, const mtl::vec::dense_vector<T>& b) {
         s_.factorize(H);   // throws std::runtime_error when H is not positive definite
         s_.solve(x, b);

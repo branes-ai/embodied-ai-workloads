@@ -57,6 +57,9 @@ jobs:
           assert "cholmod" in r["reproducibility"]["dependencies"], r["reproducibility"]
           assert r["precision"]["max_rel_error"] < 1e-10, r["precision"]
           EOF
+          # At 10 poses CHOLMOD's own choice (CHOLMOD_AUTO) is its simplicial factorization;
+          # --factor cholmod is the supernodal one, and the run fails if CHOLMOD takes the other.
+          build/cholmod/workloads/posegraph/eaw-posegraph --machine ci --poses 10 --updates 2 --factor cholmod > /dev/null
       - name: The MCU's msckf inputs are the host's
         # frame_feed and the flash's flattened start state against make_world and
         # converged(), bit for bit (issue 79); and the firmware's start-state tool
