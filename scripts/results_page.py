@@ -91,6 +91,17 @@ CLASSES = [
      "4 × 4 products, factorizations and solves (work as N); both give the same input (mpc, "
      "riccati is its sweep over N). On a GPU the products, the factorizations and the solves go "
      "to the device backend; the transposes, the additions and the plant run on the host."),
+    ("posegraph", "SLAM back end: pose-graph solve", "SLAM: pose graph", ("posegraph",),
+     "One Gauss-Newton step of a 6-DoF pose graph, a SLAM back end's solve, on the CPU: N poses "
+     "of a robot walking a lattice of 1 m cells on 4 floors, with odometry between consecutive "
+     "poses and loop closures where it revisits a cell, from the odometry's drifting estimate. "
+     "The step linearizes every edge, assembles the 6(N - 1) unknowns' sparse normal equations, "
+     "factors them after a fill-reducing ordering made once (AMD's or nested dissection's, "
+     "whichever leaves less work), solves and retracts, swept over N. Each "
+     "factorization is a slice: supernodal is MTL5's supernodal LDLᵀ, simplicial its up-looking "
+     "LLᵀ, cholmod CHOLMOD's supernodal LLᵀ in f64 (posegraph, supernodal is its sweep over N). "
+     "MTL5's factorizations run on one core and its triangular solves on its threads; "
+     "CHOLMOD's run on the BLAS, in the blas build, with the BLAS's threads."),
     ("encoder", "Transformer: ViT encoder block", "Transformer: encoder block", ("encoder",),
      "The transformer stage's encoder on synapse, on the CPU: one run of a ViT encoder block "
      "(SigLIP's, as llama.cpp's clip.cpp runs it) over N tokens of d_model floats, with "
@@ -432,6 +443,7 @@ SLICES = {"msckf": {"split": "eliminate",
                     "sweeps": [("features", {"window": 10}, 100), ("window", {"features": 100}, 10)]},
           "mtt": {"split": "batch", "sweeps": [("targets", {}, 32)]},
           "mpc": {"split": "method", "sweeps": [("horizon", {}, 20)]},
+          "posegraph": {"split": "factor", "sweeps": [("poses", {}, 5000)]},
           # A slice per model shape, every size of it fixed, swept over the sequence; 197
           # is ViT's (a 224 x 224 image in 16 x 16 patches, plus the class token).
           # A released model's image encoder (models/released.py) is one slice, at its one
@@ -751,13 +763,14 @@ def render_xue_sweeps(workload, groups):
 # Loop budgets, for the sweep charts' reference line: (ms, label).
 BUDGETS = {"eskf": (5.0, "the 5 ms budget of a 200 Hz loop"),
            "msckf": (50.0, "the 50 ms budget of a 20 Hz camera frame"),
-           "mpc": (1.0, "the 1 ms budget of the plan's fastest control loop, 1 kHz (the simulated loop moves 10 ms a step)")}
+           "mpc": (1.0, "the 1 ms budget of the plan's fastest control loop, 1 kHz (the simulated loop moves 10 ms a step)"),
+           "posegraph": (100.0, "the 100 ms budget of a back end's 10 Hz loop (1 Hz is 1000 ms)")}
 
 # For a swept workload, the sizes that get bar charts: the sweep chart covers the
 # rest, and the data page every number. A workload not listed gets them all.
 BAR_SIZES = {"eskf": (8, 64, 256), "gemm": (64, 256, 1024),
              "msckf": {"features": (25, 100, 800), "window": (5, 40)},   # by swept parameter
-             "mpc": (10, 50, 200)}
+             "mpc": (10, 50, 200), "posegraph": (1000, 5000, 10000)}
 
 
 def _bar_groups(workload, groups):
