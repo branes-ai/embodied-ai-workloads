@@ -116,7 +116,7 @@ eaw::precision error_of(const world& W, const pattern& P, const ordering& O, con
 
     // The run's own format converges; its first step's solution is the one measured.
     double c0 = 0, c1 = 0;
-    std::vector<double> x;
+    std::vector<R> x;   // in R, exactly: the error is taken there
     {
         solver_t<T, F> gn(W, P, O);
         poses<T> X = start_in<T>(W);
@@ -125,7 +125,7 @@ eaw::precision error_of(const world& W, const pattern& P, const ordering& O, con
             if (k == 0) {
                 c0 = c;
                 for (std::size_t i = 0; i < gn.last_solution().size(); ++i)
-                    x.push_back(static_cast<double>(gn.last_solution()[i]));
+                    x.push_back(static_cast<R>(gn.last_solution()[i]));
             }
         }
         c1 = gn.cost(X);
@@ -141,13 +141,10 @@ eaw::precision error_of(const world& W, const pattern& P, const ordering& O, con
         ref.step(X);
     }
     const auto& xr = ref.last_solution();
-    double big = 0, err = 0, dt = 0;
-    for (std::size_t i = 0; i < x.size(); ++i) {
-        const double r = static_cast<double>(xr[i]), d = std::fabs(x[i] - r);
-        big = std::max(big, std::fabs(r));
-        err = std::max(err, d);
-        if (i % 6 < 3) dt = std::max(dt, d);
-    }
+    std::vector<R> r(xr.size());
+    for (std::size_t i = 0; i < r.size(); ++i) r[i] = xr[i];
+    const step_error e = step_error_of(x, r);
+    const double big = e.big, err = e.all, dt = e.translation;
 
     // A simplicial or cholmod run checks its factorization against MTL5's supernodal
     // one: one step in double. (A supernodal run's partner is the simplicial run of

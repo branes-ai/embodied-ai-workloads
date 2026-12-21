@@ -617,6 +617,27 @@ private:
     Solver solver_;
 };
 
+/// The largest differences of a step's solution x from the reference's r, both in
+/// the reference's format R: each difference is taken in R and only then rounded to
+/// double, so a difference below double's spacing still counts. big is the largest
+/// |r|; translation is over the translation entries (0..2 of each pose's 6).
+struct step_error {
+    double big = 0, all = 0, translation = 0;
+};
+
+template <typename R>
+step_error step_error_of(const std::vector<R>& x, const std::vector<R>& r) {
+    using std::fabs;
+    step_error e;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double d = static_cast<double>(fabs(x[i] - r[i]));
+        e.big = std::max(e.big, static_cast<double>(fabs(r[i])));
+        e.all = std::max(e.all, d);
+        if (i % 6 < 3) e.translation = std::max(e.translation, d);
+    }
+    return e;
+}
+
 template <typename T>
 poses<T> start_in(const world& W) {
     poses<T> X;

@@ -63,6 +63,8 @@ jobs:
         # builds and writes a header.
         run: |
           build/${{ matrix.compiler }}/workloads/msckf/eaw-msckf-check
+          # eaw-posegraph's step error is taken in the reference's format (issue 8).
+          build/${{ matrix.compiler }}/workloads/posegraph/eaw-posegraph-check
           deps=build/${{ matrix.compiler }}/_deps
           "$CXX_FOR_TOOL" -std=c++20 -O2 -I"$deps/mtl5-src/include" -I"$deps/mtl5-build/include" \
             -Iworkloads firmware/eaw_mcu/host/msckf_snapshots.cpp -o "$RUNNER_TEMP/msckf_snapshots"
