@@ -1,0 +1,86 @@
+{
+  "id": "encoder/nvidia_jetson_orin_nano_8gb/cuda/shared/f32/d_model=768/heads=12/ffn=3072/layers=1/seq=64/2026-12-22T06:50:49Z",
+  "model_id": "encoder",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      64,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 964,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "shared",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 64
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 6,
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 10.379641906639014,
+    "std_ms": 0.43973955696297,
+    "min_ms": 9.088722,
+    "max_ms": 13.08868,
+    "p50_ms": 10.301048000000002,
+    "p90_ms": 11.0507807,
+    "p95_ms": 11.25427275,
+    "p99_ms": 11.6695223
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 8.597777976238064e-07,
+    "max_rel_error": 1.3567925962064515e-07,
+    "norm": "normwise (Frobenius) over the seq x d_model output, against the same blocks in double with GELU's tanh form, on the file's weights dequantized and unquantized activations; max_abs_error elementwise",
+    "cosine_similarity": 0.9999999999999643
+  },
+  "memory": {
+    "model_mb": 28.351488,
+    "allocated_mb": 1.769472
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 905969664.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0064,
+    "busy_s": 4.1398195070707065,
+    "utilization": 0.4137171717171717,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/encoder/eaw-encoder --space shared --model /home/stillwater/eaw-models/synthetic/encoder-d768.gguf --seq 64 --warmup 5 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361",
+      "synapse": "adb0591f4d97e784636f5436ac45fc6ab5f29655"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:50:49Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 964 updates in 10.006431 s; model encoder-d768.gguf: synthetic, seed 1, written by gguf-py 0.19.0; GPU nodes 17 of 18 (the rest on the host, in shared memory); host CPU time 13.893 s over 6 cores; power: 501 samples of jetson (VDD_IN) over 10.006 s",
+  "power": {
+    "mean_watts": 6.6962618762474575,
+    "peak_watts": 6.78912,
+    "idle_watts": 4.816787544910202,
+    "energy_per_inference_mj": 19.509099532254265,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

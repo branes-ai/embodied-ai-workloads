@@ -1,0 +1,97 @@
+{
+  "id": "decoder/arduino_ventuno_q/vulkan/shared/q8_0/d_model=576/heads=9/kv_heads=3/ffn=1536/layers=30/vocab=49280/context=256/kv_cache=f16/model=smolvlm-256m/2026-12-22T06:45:45Z",
+  "model_id": "decoder",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "q8_0",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      576
+    ],
+    "warmup_iterations": 3,
+    "test_iterations": 8,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "shared",
+    "parameters": {
+      "d_model": 576,
+      "heads": 9,
+      "kv_heads": 3,
+      "ffn": 1536,
+      "layers": 30,
+      "vocab": 49280,
+      "context": 256,
+      "kv_cache": "f16",
+      "model": "smolvlm-256m"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 1348.41371775,
+    "std_ms": 144.26857979161767,
+    "min_ms": 1114.919531,
+    "max_ms": 1537.998183,
+    "p50_ms": 1355.8030669999998,
+    "p90_ms": 1513.1378425999999,
+    "p95_ms": 1525.5680128,
+    "p99_ms": 1535.5121489599999
+  },
+  "precision": {
+    "number_format": "q8_0",
+    "reference_format": "f32",
+    "max_abs_error": 0.40897655487060547,
+    "max_rel_error": 0.010112122683902727,
+    "norm": "normwise (Frobenius) over the step's n_vocab logits, against the --reference model in synapse after the same tokens; max_abs_error elementwise; kl_divergence of the reference's next-token distribution from the step's",
+    "cosine_similarity": 0.9999600387037532,
+    "kl_divergence": 0.003546260245615909
+  },
+  "memory": {
+    "model_mb": 173.263104,
+    "allocated_mb": 6.122624
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 269107200,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.787332712,
+    "busy_s": 4.256555104413522,
+    "utilization": 0.3945882840601053,
+    "source": "gpu_timestamps",
+    "busy_by_kernel": {
+      "srownorm": 0.010444062245018012,
+      "sepilogue": 0.008636718539142604,
+      "sblockgemm": 4.237474323629361
+    }
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/decoder/eaw-decoder --space shared --model /home/stillwater/eaw-models/smolvlm-256m-q8_0.gguf --reference /home/stillwater/eaw-models/smolvlm-256m-f32.gguf --context 256 --warmup 3 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361",
+      "synapse": "adb0591f4d97e784636f5436ac45fc6ab5f29655",
+      "model": "ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/SmolVLM-256M-Instruct-f16.gguf (sha256 2f0cf33ce293f1a17b094e13e57f7ebd660ad6c0467a5e567a753e333a0c2429)"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507-dirty",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:45:45Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 8 updates in 10.787333 s; model smolvlm-256m-q8_0.gguf: written from ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/SmolVLM-256M-Instruct-f16.gguf (sha256 2f0cf33ce293f1a17b094e13e57f7ebd660ad6c0467a5e567a753e333a0c2429); GPU nodes 363 of 484 (the rest on the host, in shared memory); reference smolvlm-256m-f32.gguf; host CPU time 6.842 s over 8 cores; the driver's GPU busy time 4.270 s (drm_fdinfo); power: 539 samples of ina232 (board input) over 10.787 s",
+  "power": {
+    "mean_watts": 9.77899814471243,
+    "peak_watts": 11.44,
+    "idle_watts": 8.846706586826347,
+    "energy_per_inference_mj": 1257.1135902980684,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

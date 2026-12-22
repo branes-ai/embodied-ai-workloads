@@ -1,0 +1,85 @@
+{
+  "id": "decoder/nvidia_jetson_orin_nano_8gb/cuda/device/f32/d_model=256/heads=4/kv_heads=4/ffn=768/layers=1/vocab=1024/context=512/kv_cache=f16/part=gemms/2026-12-22T07:27:30Z",
+  "model_id": "decoder",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      256
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 18901,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "device",
+    "parameters": {
+      "d_model": 256,
+      "heads": 4,
+      "kv_heads": 4,
+      "ffn": 768,
+      "layers": 1,
+      "vocab": 1024,
+      "context": 512,
+      "kv_cache": "f16",
+      "part": "gemms"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.5287960880376733,
+    "std_ms": 0.021769817151192958,
+    "min_ms": 0.492506,
+    "max_ms": 1.701143,
+    "p50_ms": 0.525691,
+    "p90_ms": 0.54454,
+    "p95_ms": 0.55446,
+    "p99_ms": 0.57843
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 5.098202069397928e-07,
+    "max_rel_error": 1.043689620731743e-07,
+    "norm": "normwise (Frobenius) over the last product's out x n output, against the same product in double on the host; max_abs_error elementwise",
+    "cosine_similarity": 0.999999999999993
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2228224.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0002,
+    "busy_s": 6.726599175757584,
+    "utilization": 0.6726464646464655,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/decoder/eaw-decoder --space device --part gemms --model /home/stillwater/eaw-models/synthetic/decoder-d256.gguf --context 512 --warmup 5 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T07:27:30Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 18901 updates in 10.000162 s; the step's 8 products only (no attention over the cache), as f32 products of one column in device memory through cuBLAS on Orin: the vendor library's ceiling for the step, not a competitor; host CPU time 9.276 s over 6 cores; power: 500 samples of jetson (VDD_IN) over 10.000 s",
+  "power": {
+    "mean_watts": 6.785288703999996,
+    "peak_watts": 7.268351999999999,
+    "idle_watts": 4.820944479041925,
+    "energy_per_inference_mj": 1.0393013659819954,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "id": "encoder/apple_mac_mini_m2/metal/device/f32/d_model=768/heads=12/ffn=3072/layers=1/seq=197/part=gemms/2026-12-22T06:34:42Z",
+  "model_id": "encoder",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      197,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 3260,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "device",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 197,
+      "part": "gemms"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 3.068180793865034,
+    "std_ms": 0.16132709763553996,
+    "min_ms": 2.713209,
+    "max_ms": 4.697916,
+    "p50_ms": 3.06425,
+    "p90_ms": 3.1329211,
+    "p95_ms": 3.1576691,
+    "p99_ms": 4.15039374999999
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 9.295690165611603e-06,
+    "max_rel_error": 9.882389690369363e-07,
+    "norm": "normwise (Frobenius) over the last product's out x n output, against the same product in double on the host; max_abs_error elementwise",
+    "cosine_similarity": 0.9999999999994732
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2788687872.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0029,
+    "busy_s": 9.980514562736841,
+    "utilization": 0.9977621052631578,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/encoder/eaw-encoder --space device --part gemms --model /Users/stillwater/eaw-models/synthetic/encoder-d768.gguf --seq 197 --warmup 5 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:34:42Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3260 updates in 10.002890 s; the blocks' 6 products only, as f32 gemms in device memory through MPS on Apple M2: the vendor library's ceiling for the blocks, not a competitor; host CPU time 1.169 s over 8 cores; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.003 s",
+  "power": {
+    "mean_watts": 5.419284210526316,
+    "peak_watts": 6.396,
+    "idle_watts": 0.0338965517241379,
+    "energy_per_inference_mj": 16.524384727678623,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

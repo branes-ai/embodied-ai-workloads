@@ -1,0 +1,86 @@
+{
+  "id": "encoder/apple_mac_mini_m2/cpu/host/f32/d_model=768/heads=12/ffn=3072/layers=1/seq=128/2026-12-22T05:59:09Z",
+  "model_id": "encoder",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      128,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 491,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 128
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 20.40742913034624,
+    "std_ms": 0.419484052428587,
+    "min_ms": 19.241584,
+    "max_ms": 22.264958,
+    "p50_ms": 20.377625,
+    "p90_ms": 20.937917,
+    "p95_ms": 21.1294585,
+    "p99_ms": 21.530324399999998
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.00027592445130453225,
+    "max_rel_error": 6.323493713987345e-05,
+    "norm": "normwise (Frobenius) over the seq x d_model output, against the same blocks in double with GELU's tanh form, on the file's weights dequantized and unquantized activations; max_abs_error elementwise",
+    "cosine_similarity": 0.999999998000638
+  },
+  "memory": {
+    "model_mb": 28.351488,
+    "allocated_mb": 3.538944
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1862270976,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.020097708,
+    "busy_s": 77.39630400000001,
+    "utilization": 0.9655133394832962,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/encoder/eaw-encoder --space host --model /Users/stillwater/eaw-models/synthetic/encoder-d768.gguf --seq 128 --warmup 5 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361",
+      "synapse": "adb0591f4d97e784636f5436ac45fc6ab5f29655"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T05:59:09Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 491 updates in 10.020098 s; model encoder-d768.gguf: synthetic, seed 1, written by gguf-py 0.19.0; power: 96 samples of powermetrics (CPU + GPU + ANE) over 10.020 s",
+  "power": {
+    "mean_watts": 25.806270833333333,
+    "peak_watts": 26.156,
+    "idle_watts": 0.08464367816091971,
+    "energy_per_inference_mj": 524.9150229277864,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

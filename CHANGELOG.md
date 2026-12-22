@@ -7,6 +7,21 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **Data session `2026-12-22-transformer-gpu`** (issue #7): 362 results, 107 on each of the Jetson,
+  the Mac mini M2 and the Ventuno Q (host, shared memory, and the vendor ceiling) and 41 on the
+  i7 (host), all from 67c7042. The image encoder is 5 to 12 times faster on the GPU path in f32;
+  a decoder token is slower there than on the host on every machine, since each node waits for
+  the GPU. Session log: `docs/sessions/2026-12-22-transformer-gpu.md`.
+- **The transformer's pages draw the vendor ceiling and the GPU time by kernel** (#96, issue #7):
+  a `--part gemms` result is its own series ("ceiling (the products alone)"), never a device run,
+  and no pipeline stage or summary figure places it; the class summary has a "GPU time by
+  kernel" table from the runs that timed their own dispatches.
+- **The encoder and decoder on the GPUs** (#95, issue #7): `--space shared` runs synapse's session
+  in the backend's shared memory (the nodes MTL5 has GPU operations for on the GPU, the rest on
+  the host); `--part gemms --space device` times the same products alone in the device's library,
+  the vendor ceiling. On Vulkan the result's utilization is the GPU's own time by shader
+  (`gpu_timestamps`, embodied-ai-schemas 0.71.0), which `power/run.py` now keeps. Pins MTL5
+  v5.30.0 and synapse `adb0591`.
 - **Data session `2026-12-19-transformer`** (issue #5): 1670 results, 334 on each of the
   five machines at one commit. They cover SmolVLM-256M's text model and image encoder in
   every scheme against F32, and the synthetic encoder and decoder sweeps. The encoder and
