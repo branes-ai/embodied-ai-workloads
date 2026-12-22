@@ -7,6 +7,12 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The ISR pipeline measures all six stages** (issue #98):
+  - **Detection** is SmolVLM-256M's image encoder in f32, at a 30 Hz target. It takes the faster of the host run and the shared-memory GPU run. A section shows it across its 10–30 Hz range, beside the synthetic ViT-S/16-size encoder (the baseline) and the ViT-B/16 size (the scaling experiment); their rate columns take 12 blocks, an estimate. The pages give the caveat: SmolVLM's vision tower is SigLIP-based, so the stage is the cost of a detection-class backbone, with no detection head.
+  - **Mapping** is the pose graph at 5000 poses, at 1 Hz.
+  - **The device placement** keeps a stage on the CPU when its workload has no device run on the machine (the pose graph). The record names that stage in `cpu_fallback` (embodied-ai-schemas 0.72.0).
+  - **The charts:** detection takes far more than the rest, so the latency page also draws the other stages without it. Six stages take six colours, checked as a set in both modes, and the timeline's legend wraps when it is too wide. Large axis ticks are written out in full.
+  - **The results:** detection misses its deadline on every machine at 30 Hz, and at 10 Hz. On the Jetson, the pose graph alone also misses its 1 s period on the CPU.
 - **Data session `2026-12-22-transformer-gpu`** (issue #7): 362 results, 107 on each of the Jetson,
   the Mac mini M2 and the Ventuno Q (host, shared memory, and the vendor ceiling) and 41 on the
   i7 (host), all from 67c7042. The image encoder is 5 to 12 times faster on the GPU path in f32;
