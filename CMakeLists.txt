@@ -40,7 +40,7 @@ endif()
 # MTL5 at a pinned commit, so a result names exactly the library it measured.
 # Move the pin in its own PR; every result records it (Reproducibility.dependencies).
 set(EAW_MTL5_REPOSITORY "https://github.com/stillwater-sc/mtl5.git" CACHE STRING "MTL5 repository")
-set(EAW_MTL5_COMMIT "f7fe667d33c9d480f9ababfccd02ed45a2d9bc9f" CACHE STRING "MTL5 commit")
+set(EAW_MTL5_COMMIT "06e75c97ace2bd7af33ffbb67f537ef98c0fb361" CACHE STRING "MTL5 commit")
 
 # The backends are MTL5's own options; set them on the command line
 # (-DMTL5_WITH_CUDA=ON, MTL5_WITH_METAL, MTL5_WITH_VULKAN, MTL5_WITH_HIP),
@@ -63,7 +63,7 @@ FetchContent_MakeAvailable(mtl5)
 # include path, so its own build (tests, Catch2, CMake 4) never runs here. A machine
 # without network access sets -DFETCHCONTENT_SOURCE_DIR_SYNAPSE to a checkout of the pin.
 set(EAW_SYNAPSE_REPOSITORY "https://github.com/branes-ai/synapse.git" CACHE STRING "synapse repository")
-set(EAW_SYNAPSE_COMMIT "53a81d318fac5ab44e365273a108202ed823bc7e" CACHE STRING "synapse commit")
+set(EAW_SYNAPSE_COMMIT "adb0591f4d97e784636f5436ac45fc6ab5f29655" CACHE STRING "synapse commit")
 FetchContent_Declare(synapse
     GIT_REPOSITORY ${EAW_SYNAPSE_REPOSITORY}
     GIT_TAG ${EAW_SYNAPSE_COMMIT}

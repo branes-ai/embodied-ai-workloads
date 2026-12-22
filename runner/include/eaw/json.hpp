@@ -33,6 +33,8 @@ struct value {
     value(std::string s) : v(std::move(s)) {}
     value(object o) : v(std::make_shared<object>(std::move(o))) {}
     value(array a) : v(std::make_shared<array>(std::move(a))) {}
+
+    bool is_null() const noexcept { return std::holds_alternative<std::nullptr_t>(v); }
 };
 
 inline std::string escape(const std::string& s) {

@@ -2,8 +2,20 @@
 // sequence of N tokens, read from a GGUF file (models/synthetic.py writes them).
 //
 //   eaw-encoder --machine intel_core_i7_12700k --model models/cache/encoder-d256.gguf
-//               --seq 197 [--threads T (default: the physical cores)] [--warmup 100] [--updates 1000 | --duration S]
+//               --seq 197 [--threads T (default: the physical cores)] [--space host|shared]
+//               [--part blocks|gemms] [--warmup 100] [--updates 1000 | --duration S]
 //               [--rate HZ] [--seed 1] [--out result.json]
+//
+// --space shared runs synapse's session in the device backend's shared memory, which runs
+// each node MTL5 has a GPU operation for on the GPU (the products, the layer norms, the
+// biases, GELU and the residual adds) and the self-attention on the host (#7; synapse
+// #100). device and copy are not offered: a device-memory session needs a GPU operation
+// for every node (graph/gpu.hpp). On Vulkan the result's utilization is the GPU's own
+// time in the timed updates, by shader, from MTL5's timestamps.
+//
+// --part gemms is the vendor library's ceiling for the same blocks: their six products
+// per layer and nothing else, as f32 gemms in device memory (cuBLAS, rocBLAS, MPS, or
+// MTL5's Vulkan shader), with --space device. A lower bound on the blocks' time.
 //
 // One update is one run of the blocks, as clip.cpp's SigLIP encoder computes each
 // (synapse's models/clip.hpp builds the same graph):
@@ -66,7 +78,8 @@ using syn::graph::tensor_id;
 
 constexpr const char* usage =
     "eaw-encoder --machine ID --model FILE.gguf --seq N [--threads T] [--reference FILE.gguf]\n"
-    "            [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
+    "            [--space host|shared] [--part blocks|gemms] [--warmup W] [--updates U | --duration S]\n"
+    "            [--rate HZ] [--seed K] [--out FILE]\n";
 
 constexpr const char* arch = "eaw.encoder";
 
@@ -283,6 +296,7 @@ syn::models::clip_model load_clip_or_throw(const eaw::synapse::model_file& m) {
 /// does. It has no double reference: its precision is against --reference, the same
 /// encoder in another scheme (F32), in synapse, on the same image.
 /// seq: the --seq given, or 0; an image encoder's sequence is its image's patches.
+template <typename Space>
 int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const std::string& reference,
              std::size_t seq, unsigned threads, std::uint64_t seed, const eaw::schedule& sched,
              const std::string& out) {
@@ -292,7 +306,7 @@ int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const st
     const syn::gguf::gguf_file& f = file.gguf();
     const syn::models::clip_model m = load_clip_or_throw(file);
     const syn::models::clip_config& c = m.config;
-    syn::graph::session sess(m.graph, threads);
+    syn::graph::session<Space> sess(m.graph, threads);
 
     // An image already normalized (clip.cpp's clip_image_f32): N(0, 1) per channel value.
     std::mt19937_64 gen(seed);
@@ -340,7 +354,10 @@ int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const st
         eaw::synapse::variant_by_class(rfile.gguf(), clip_products(rfile.gguf(), rc), {"attn", "ffn", "proj"});
     eaw::synapse::check_same_rest(file, rfile, products);
 
-    const auto t = eaw::run(sched, update);
+    const eaw::synapse::gpu_profile profile(d.where, eaw::synapse::gpu_matmul_work(sess, m.graph, patches));
+    const auto t = eaw::run(sched, update, profile.starter());
+    profile.finish(d, t);
+    if constexpr (syn::graph::session<Space>::gpu) d.notes += "; " + eaw::synapse::gpu_nodes_note(sess, m.graph);
 
     syn::graph::session rsess(rm.graph, threads);
     std::vector<float> remb(emb.size());
@@ -354,6 +371,34 @@ int run_clip(eaw::description& d, const eaw::synapse::model_file& file, const st
     d.notes += "; reference " + std::filesystem::path(reference).filename().string();
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
+}
+
+/// --part gemms: the blocks' products alone, as f32 gemms in device memory through the
+/// backend's library (eaw::synapse::gemm_ceiling), the vendor's ceiling for the blocks.
+int run_gemms(eaw::description& d, const std::vector<eaw::synapse::product>& products, std::size_t n,
+              std::uint64_t seed, const eaw::schedule& sched, const std::string& out) {
+#if defined(MTL5_HAS_DEVICE_BACKEND)
+    if (d.where != eaw::space::device)
+        throw std::invalid_argument("--part gemms runs in device memory: give --space device");
+    std::vector<std::pair<std::size_t, std::size_t>> shapes;
+    for (const auto& pr : products) shapes.emplace_back(pr.tensor->ne[1], pr.tensor->ne[0]);
+    eaw::synapse::gemm_ceiling ceiling(shapes, n, seed);
+    d.format = "f32";   // the id's part=gemms tells it from the blocks' f32 run
+    d.parameters.emplace_back("part", "gemms");
+    d.work_per_update = ceiling.work();
+    d.notes = "the blocks' " + std::to_string(shapes.size()) +
+              " products only, as f32 gemms in device memory through " + eaw::synapse::gemm_library() + " on " +
+              eaw::runtime_of(d.where) +
+              ": the vendor library's ceiling for the blocks, not a competitor";
+    const eaw::synapse::gpu_profile profile(d.where, ceiling.work());
+    const auto t = eaw::run(sched, [&] { ceiling.update(); }, profile.starter());
+    profile.finish(d, t);
+    eaw::emit(eaw::result(d, sched, t, ceiling.check()), out);
+    return 0;
+#else
+    (void)d, (void)products, (void)n, (void)seed, (void)sched, (void)out;
+    throw std::invalid_argument("--part gemms: this build has no device backend");
+#endif
 }
 
 }  // namespace
@@ -378,6 +423,9 @@ int main(int argc, char** argv) try {
     if (threads < 1 || threads > 4096) throw std::invalid_argument("--threads: 1 to 4096");
     const auto seed = static_cast<std::uint64_t>(o.integer("seed", 1));
     const std::string reference = o.str("reference", "");
+    d.where = eaw::parse_space(o.str("space", "host"));
+    const std::string part = o.str("part", "blocks");
+    if (part != "blocks" && part != "gemms") throw std::invalid_argument("--part: blocks or gemms, not '" + part + "'");
     const auto sched = eaw::schedule::from(o);
     const std::string out = o.str("out", "");
     o.check_all_used();
@@ -386,15 +434,23 @@ int main(int argc, char** argv) try {
     // synapse's session runs on a team of MTL5's process-wide pool, which is one thread
     // unless sized before its first use: size it to --threads (clamped to the hardware).
     mtl::parallel::configure(static_cast<unsigned>(threads));
-    if (file.gguf().get<std::string_view>("general.architecture") == std::string_view{"clip"})
-        return run_clip(d, file, reference, seq_given ? static_cast<std::size_t>(seq) : 0,
-                        static_cast<unsigned>(threads), seed, sched, out);
+    if (file.gguf().get<std::string_view>("general.architecture") == std::string_view{"clip"}) {
+        if (part == "gemms") throw std::invalid_argument("--part gemms: the synthetic encoder's blocks only");
+        return eaw::synapse::with_session_space(d.where, [&]<typename Space>() {
+            return run_clip<Space>(d, file, reference, seq_given ? static_cast<std::size_t>(seq) : 0,
+                                   static_cast<unsigned>(threads), seed, sched, out);
+        });
+    }
 
     const syn::gguf::gguf_file& f = file.gguf();
     const shape s = read_shape(f);
     const auto n = static_cast<std::size_t>(seq);
     const blocks bl = build_blocks(f, s, n);
-    syn::graph::session sess(bl.graph, static_cast<unsigned>(threads));
+    d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
+    d.input_shape = {n, s.d};
+    if (part == "gemms") return run_gemms(d, bl.products, n, seed, sched, out);
+    return eaw::synapse::with_session_space(d.where, [&]<typename Space>() {
+    syn::graph::session<Space> sess(bl.graph, static_cast<unsigned>(threads));
 
     std::mt19937_64 gen(seed);
     std::normal_distribution<float> normal(0.0f, 1.0f);
@@ -409,8 +465,6 @@ int main(int argc, char** argv) try {
     };
 
     d.format = eaw::synapse::variant_by_class(f, bl.products, {"attn", "ffn"});
-    d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
-    d.input_shape = {n, s.d};
     // The products' FMAs: the four d x d projections and the two FFN products per token,
     // and the attention's Q K^T and its weighted sum of V (n^2 d each).
     const auto dn = static_cast<double>(n), dd = static_cast<double>(s.d), df = static_cast<double>(s.ffn);
@@ -433,7 +487,10 @@ int main(int argc, char** argv) try {
         eaw::synapse::check_same_rest(file, *rfile, bl.products);
     }
 
-    const auto t = eaw::run(sched, update);
+    const eaw::synapse::gpu_profile profile(d.where, eaw::synapse::gpu_matmul_work(sess, bl.graph, n));
+    const auto t = eaw::run(sched, update, profile.starter());
+    profile.finish(d, t);
+    if constexpr (syn::graph::session<Space>::gpu) d.notes += "; " + eaw::synapse::gpu_nodes_note(sess, bl.graph);
 
     const std::span<const float> y = sess.tensor(bl.output).first(n * s.d);
     eaw::precision p;
@@ -460,6 +517,7 @@ int main(int argc, char** argv) try {
     }
     eaw::emit(eaw::result(d, sched, t, p), out);
     return 0;
+    });
 } catch (const std::exception& e) {
     std::cerr << "eaw-encoder: " << e.what() << '\n' << usage;
     return 2;
