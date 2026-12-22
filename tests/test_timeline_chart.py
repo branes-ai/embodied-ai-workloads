@@ -58,6 +58,7 @@ def test_a_legend_wider_than_the_chart_wraps_and_moves_the_plot_down():
                                 axis_max=10, tick=2)
     items = re.findall(r'<rect class="s\d" x="([0-9.]+)" y="(\d+)"', six)
     texts = re.findall(r'<text x="([0-9.]+)" y="(\d+)">([^<]*\(\d+ Hz\))</text>', six)
+    assert len(items) == 6 and [t for _, _, t in texts] == names   # every entry, in order
     assert len({y for _, y in items}) == 2                       # two lines
     assert all(float(x) + len(t) * charts.FONT_W <= charts.WIDTH for x, _, t in texts)
     assert 'y1="66"' in six and 'y1="50"' in one                 # the grid starts a line lower
