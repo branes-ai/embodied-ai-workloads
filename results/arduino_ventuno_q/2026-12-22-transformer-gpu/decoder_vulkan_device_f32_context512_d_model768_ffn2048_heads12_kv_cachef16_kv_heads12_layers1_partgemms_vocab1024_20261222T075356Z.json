@@ -1,0 +1,88 @@
+{
+  "id": "decoder/arduino_ventuno_q/vulkan/device/f32/d_model=768/heads=12/kv_heads=12/ffn=2048/layers=1/vocab=1024/context=512/kv_cache=f16/part=gemms/2026-12-22T07:53:56Z",
+  "model_id": "decoder",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 307,
+    "runtime_version": "Adreno623",
+    "backend": "vulkan",
+    "memory_space": "device",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "kv_heads": 12,
+      "ffn": 2048,
+      "layers": 1,
+      "vocab": 1024,
+      "context": 512,
+      "kv_cache": "f16",
+      "part": "gemms"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 32.60341758631923,
+    "std_ms": 0.9603830528906052,
+    "min_ms": 29.679366,
+    "max_ms": 38.006031,
+    "p50_ms": 32.625407,
+    "p90_ms": 33.6968752,
+    "p95_ms": 34.1116928,
+    "p99_ms": 35.35977816
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.2880914977440057e-06,
+    "max_rel_error": 5.00678568921222e-07,
+    "norm": "normwise (Frobenius) over the last product's out x n output, against the same product in double on the host; max_abs_error elementwise",
+    "cosine_similarity": 0.9999999999998787
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 15728640,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.009843888,
+    "busy_s": 6.741472074996611,
+    "utilization": 0.6734842371596246,
+    "source": "gpu_timestamps",
+    "busy_by_kernel": {
+      "sgemm_staged": 6.741472074996611
+    }
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/decoder/eaw-decoder --space device --part gemms --model /home/stillwater/eaw-models/synthetic/decoder-d768.gguf --context 512 --warmup 5 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507-dirty",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T07:53:56Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 307 updates in 10.009844 s; the step's 8 products only (no attention over the cache), as f32 products of one column in device memory through MTL5's own Vulkan shader (no vendor BLAS) on Adreno623: the vendor library's ceiling for the step, not a competitor; host CPU time 1.253 s over 8 cores; the driver's GPU busy time 6.749 s (drm_fdinfo); power: 501 samples of ina232 (board input) over 10.010 s",
+  "power": {
+    "mean_watts": 11.000319361277445,
+    "peak_watts": 11.52,
+    "idle_watts": 8.862834331337325,
+    "energy_per_inference_mj": 69.69315196317463,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -1,0 +1,86 @@
+{
+  "id": "decoder/apple_mac_mini_m2/metal/device/f32/d_model=576/heads=9/kv_heads=3/ffn=1536/layers=30/vocab=49280/context=256/kv_cache=f16/model=smolvlm-256m/part=gemms/2026-12-22T06:45:11Z",
+  "model_id": "decoder",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      576
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 97,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "device",
+    "parameters": {
+      "d_model": 576,
+      "heads": 9,
+      "kv_heads": 3,
+      "ffn": 1536,
+      "layers": 30,
+      "vocab": 49280,
+      "context": 256,
+      "kv_cache": "f16",
+      "model": "smolvlm-256m",
+      "part": "gemms"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 104.16637026804125,
+    "std_ms": 3.2728767547625166,
+    "min_ms": 89.913667,
+    "max_ms": 106.466542,
+    "p50_ms": 105.445083,
+    "p90_ms": 106.1146586,
+    "p95_ms": 106.148967,
+    "p99_ms": 106.35390136000001
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.809983469160727e-06,
+    "max_rel_error": 4.126989569093051e-07,
+    "norm": "normwise (Frobenius) over the last product's out x n output, against the same product in double on the host; max_abs_error elementwise",
+    "cosine_similarity": 0.9999999999998936
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 269107200.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.1042,
+    "busy_s": 10.1042,
+    "utilization": 1.0,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/decoder/eaw-decoder --space device --part gemms --model /Users/stillwater/eaw-models/smolvlm-256m-f32.gguf --context 256 --warmup 5 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:45:11Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 97 updates in 10.104171 s; the step's 211 products only (no attention over the cache), as f32 products of one column in device memory through MPS on Apple M2: the vendor library's ceiling for the step, not a competitor; host CPU time 1.097 s over 8 cores; power: 96 samples of powermetrics (CPU + GPU + ANE) over 10.104 s",
+  "power": {
+    "mean_watts": 1.6651979166666673,
+    "peak_watts": 6.018,
+    "idle_watts": 0.027272727272727216,
+    "energy_per_inference_mj": 170.61777008942528,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

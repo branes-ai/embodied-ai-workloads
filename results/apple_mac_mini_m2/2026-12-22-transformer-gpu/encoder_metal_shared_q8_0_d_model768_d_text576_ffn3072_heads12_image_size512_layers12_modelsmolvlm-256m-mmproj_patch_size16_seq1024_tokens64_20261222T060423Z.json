@@ -1,0 +1,93 @@
+{
+  "id": "encoder/apple_mac_mini_m2/metal/shared/q8_0/d_model=768/heads=12/ffn=3072/layers=12/seq=1024/image_size=512/patch_size=16/tokens=64/d_text=576/model=smolvlm-256m-mmproj/2026-12-22T06:04:23Z",
+  "model_id": "encoder",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "q8_0",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      3,
+      512,
+      512
+    ],
+    "warmup_iterations": 1,
+    "test_iterations": 3,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "shared",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 12,
+      "seq": 1024,
+      "image_size": 512,
+      "patch_size": 16,
+      "tokens": 64,
+      "d_text": 576,
+      "model": "smolvlm-256m-mmproj"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 685.9697636666666,
+    "std_ms": 1.3906382494816352,
+    "min_ms": 684.485833,
+    "max_ms": 687.243083,
+    "p50_ms": 686.180375,
+    "p90_ms": 687.0305414,
+    "p95_ms": 687.1368122,
+    "p99_ms": 687.22182884
+  },
+  "precision": {
+    "number_format": "q8_0",
+    "reference_format": "f32",
+    "max_abs_error": 1.1679801940917969,
+    "max_rel_error": 0.02318752414460646,
+    "norm": "normwise (Frobenius) over the tokens x d_text image embeddings, against the --reference encoder in synapse on the same image; max_abs_error elementwise; cosine_similarity of the two",
+    "cosine_similarity": 0.9997320350025376
+  },
+  "memory": {
+    "model_mb": 103.7568,
+    "allocated_mb": 31.45728
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 176060104704.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 2.05791,
+    "busy_s": 1.45744273065,
+    "utilization": 0.7082149999999999,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/encoder/eaw-encoder --space shared --model /Users/stillwater/eaw-models/smolvlm-256m-mmproj-q8_0.gguf --reference /Users/stillwater/eaw-models/smolvlm-256m-mmproj-f32.gguf --seq 1024 --warmup 1 --updates 3 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361",
+      "synapse": "adb0591f4d97e784636f5436ac45fc6ab5f29655",
+      "model": "ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/mmproj-SmolVLM-256M-Instruct-f16.gguf (sha256 0802360aca1748f112ea510b8ff277c65b1361c8ef30ed89b83c9c7a60d08e96)"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:04:23Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 3 updates in 2.057910 s; model smolvlm-256m-mmproj-q8_0.gguf: written from ggml-org/SmolVLM-256M-Instruct-GGUF@b9e4379657e1450d04d02eec8e345667265b0a00/mmproj-SmolVLM-256M-Instruct-f16.gguf (sha256 0802360aca1748f112ea510b8ff277c65b1361c8ef30ed89b83c9c7a60d08e96); GPU nodes 208 of 222 (the rest on the host, in shared memory); reference smolvlm-256m-mmproj-f32.gguf; host CPU time 5.022 s over 8 cores; power: 20 samples of powermetrics (CPU + GPU + ANE) over 2.058 s",
+  "power": {
+    "mean_watts": 16.972150000000003,
+    "peak_watts": 18.795,
+    "idle_watts": 0.041551724137930963,
+    "energy_per_inference_mj": 11613.882499293104,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

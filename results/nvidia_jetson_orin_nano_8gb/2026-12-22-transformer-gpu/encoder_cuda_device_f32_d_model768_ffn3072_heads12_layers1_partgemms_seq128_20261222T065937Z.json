@@ -1,0 +1,82 @@
+{
+  "id": "encoder/nvidia_jetson_orin_nano_8gb/cuda/device/f32/d_model=768/heads=12/ffn=3072/layers=1/seq=128/part=gemms/2026-12-22T06:59:37Z",
+  "model_id": "encoder",
+  "hardware_id": "nvidia_jetson_orin_nano_8gb",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      128,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 4117,
+    "runtime_version": "Orin",
+    "backend": "cuda",
+    "memory_space": "device",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "ffn": 3072,
+      "layers": 1,
+      "seq": 128,
+      "part": "gemms"
+    },
+    "compiler": "GNU 11.4.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "os_version": "Ubuntu 22.04.5 LTS, Linux 5.15.148-tegra",
+    "cpu_governor": "schedutil",
+    "power_mode": "25W",
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 2.4289323587563842,
+    "std_ms": 0.3924042548058315,
+    "min_ms": 2.147012,
+    "max_ms": 6.526701,
+    "p50_ms": 2.335247,
+    "p90_ms": 2.5609176,
+    "p95_ms": 2.915441999999999,
+    "p99_ms": 4.56375576
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 3.490073436862584e-06,
+    "max_rel_error": 5.745201556675601e-07,
+    "norm": "normwise (Frobenius) over the last product's out x n output, against the same product in double on the host; max_abs_error elementwise",
+    "cosine_similarity": 0.9999999999997924
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 1811939328.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.0018,
+    "busy_s": 8.126589426395949,
+    "utilization": 0.812512690355331,
+    "source": "tegra_gpu_load"
+  },
+  "reproducibility": {
+    "script": "build/cuda/workloads/encoder/eaw-encoder --space device --part gemms --model /home/stillwater/eaw-models/synthetic/encoder-d768.gguf --seq 128 --warmup 5 --duration 10 --machine nvidia_jetson_orin_nano_8gb",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:59:37Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 4117 updates in 10.001836 s; the blocks' 6 products only, as f32 gemms in device memory through cuBLAS on Orin: the vendor library's ceiling for the blocks, not a competitor; host CPU time 3.503 s over 6 cores; power: 500 samples of jetson (VDD_IN) over 10.002 s",
+  "power": {
+    "mean_watts": 13.558566399999984,
+    "peak_watts": 14.522879999999999,
+    "idle_watts": 4.984121485029955,
+    "energy_per_inference_mj": 20.83067358526773,
+    "source": "ina3221",
+    "scope": "module",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

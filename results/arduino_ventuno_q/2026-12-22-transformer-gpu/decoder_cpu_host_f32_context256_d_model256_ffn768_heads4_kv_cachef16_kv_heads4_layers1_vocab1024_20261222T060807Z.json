@@ -1,0 +1,90 @@
+{
+  "id": "decoder/arduino_ventuno_q/cpu/host/f32/d_model=256/heads=4/kv_heads=4/ffn=768/layers=1/vocab=1024/context=256/kv_cache=f16/2026-12-22T06:08:07Z",
+  "model_id": "decoder",
+  "hardware_id": "arduino_ventuno_q",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      256
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 11459,
+    "runtime_version": "MTL5 native SIMD",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "d_model": 256,
+      "heads": 4,
+      "kv_heads": 4,
+      "ffn": 768,
+      "layers": 1,
+      "vocab": 1024,
+      "context": 256,
+      "kv_cache": "f16"
+    },
+    "compiler": "GNU 13.3.0",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "threads": 8,
+    "os_version": "Ubuntu 24.04.5 LTS, Linux 6.8.0-1093-qcom",
+    "cpu_governor": "schedutil",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 0.8726161458242445,
+    "std_ms": 0.17001833599058946,
+    "min_ms": 0.384009,
+    "max_ms": 3.147015,
+    "p50_ms": 0.843642,
+    "p90_ms": 1.0644732000000001,
+    "p95_ms": 1.1694314000000003,
+    "p99_ms": 1.44839984
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0005002303587787749,
+    "max_rel_error": 0.00015680984380503327,
+    "norm": "normwise (Frobenius) over the step's n_vocab logits, against the same model in double over the whole sequence, on the file's weights dequantized and unquantized activations; max_abs_error elementwise; kl_divergence of the reference's next-token distribution from the step's",
+    "cosine_similarity": 0.9999999877063459,
+    "kl_divergence": 3.691413650422679e-09
+  },
+  "memory": {
+    "model_mb": 4.45952,
+    "allocated_mb": 0.273472
+  },
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 2491392,
+    "server": "cpu",
+    "server_units": 8,
+    "window_s": 10.001838085,
+    "busy_s": 74.410691,
+    "utilization": 0.9299627024506066,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/vulkan/workloads/decoder/eaw-decoder --space host --model /home/stillwater/eaw-models/synthetic/decoder-d256.gguf --context 256 --warmup 5 --duration 10 --machine arduino_ventuno_q",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361",
+      "synapse": "adb0591f4d97e784636f5436ac45fc6ab5f29655"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507-dirty",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:08:07Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 11459 updates in 10.001838 s; model decoder-d256.gguf: synthetic, seed 1, written by gguf-py 0.19.0; power: 500 samples of ina232 (board input) over 10.002 s",
+  "power": {
+    "mean_watts": 13.653759999999998,
+    "peak_watts": 14.08,
+    "idle_watts": 8.89061876247505,
+    "energy_per_inference_mj": 4.157429621212761,
+    "source": "ina232",
+    "scope": "board",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

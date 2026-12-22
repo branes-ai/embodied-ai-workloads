@@ -1,0 +1,85 @@
+{
+  "id": "decoder/apple_mac_mini_m2/metal/device/f32/d_model=768/heads=12/kv_heads=12/ffn=2048/layers=1/vocab=1024/context=128/kv_cache=f16/part=gemms/2026-12-22T06:48:01Z",
+  "model_id": "decoder",
+  "hardware_id": "apple_mac_mini_m2",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      1,
+      768
+    ],
+    "warmup_iterations": 5,
+    "test_iterations": 2290,
+    "runtime_version": "Apple M2",
+    "backend": "metal",
+    "memory_space": "device",
+    "parameters": {
+      "d_model": 768,
+      "heads": 12,
+      "kv_heads": 12,
+      "ffn": 2048,
+      "layers": 1,
+      "vocab": 1024,
+      "context": 128,
+      "kv_cache": "f16",
+      "part": "gemms"
+    },
+    "compiler": "AppleClang 21.0.0.21000099",
+    "compiler_flags": "-O3 -DNDEBUG -march=native [MTL5_WITH_HIGHWAY] [MTL5_NATIVE_FAST_GEMM]",
+    "os_version": "macOS 26.4.1",
+    "cpu_governor": null,
+    "power_mode": null,
+    "clocks": null
+  },
+  "latency": {
+    "mean_ms": 4.367632649781667,
+    "std_ms": 0.24406419121268647,
+    "min_ms": 3.767708,
+    "max_ms": 6.811292,
+    "p50_ms": 4.342209,
+    "p90_ms": 4.5,
+    "p95_ms": 4.54721265,
+    "p99_ms": 5.831871740000003
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 2.829607044230187e-06,
+    "max_rel_error": 5.103051101670534e-07,
+    "norm": "normwise (Frobenius) over the last product's out x n output, against the same product in double on the host; max_abs_error elementwise",
+    "cosine_similarity": 0.9999999999998723
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 15728640.0,
+    "server": "gpu",
+    "server_units": 1,
+    "window_s": 10.002,
+    "busy_s": 9.988186711578948,
+    "utilization": 0.998618947368421,
+    "source": "powermetrics"
+  },
+  "reproducibility": {
+    "script": "build/metal/workloads/decoder/eaw-decoder --space device --part gemms --model /Users/stillwater/eaw-models/synthetic/decoder-d768.gguf --context 128 --warmup 5 --duration 10 --machine apple_mac_mini_m2",
+    "dependencies": {
+      "mtl5": "06e75c97ace2bd7af33ffbb67f537ef98c0fb361"
+    },
+    "commit": "67c70423eadd9e51acbe159505f49e7d315c2507",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-22T06:48:01Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 2290 updates in 10.002019 s; the step's 8 products only (no attention over the cache), as f32 products of one column in device memory through MPS on Apple M2: the vendor library's ceiling for the step, not a competitor; host CPU time 0.984 s over 8 cores; power: 95 samples of powermetrics (CPU + GPU + ANE) over 10.002 s",
+  "power": {
+    "mean_watts": 1.7194736842105263,
+    "peak_watts": 2.219,
+    "idle_watts": 0.024701149425287325,
+    "energy_per_inference_mj": 7.4022335776951795,
+    "source": "powermetrics",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}
