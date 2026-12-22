@@ -264,14 +264,17 @@ def latency_chart(title, groups, series=SERIES, scale="log", unit="ms", caption=
 # multiples, one panel per machine, on shared log axes. A line per memory space
 # (the host's CPU path, and a device backend's device, shared and copy spaces),
 # its color the same in every panel, its name at its end. A dashed reference
-# line marks the loop's budget where the workload has one.
+# line marks the loop's budget where the workload has one. A workload's vendor
+# ceiling (its products alone in the device's library, --part gemms) is a bound,
+# not a memory space: a dashed line in the neutral ink, so it takes no hue.
 
-SPACE_ORDER = ("host", "device", "shared", "copy")
-SPACE_CLASS = {"host": "s1", "device": "s2", "shared": "s3", "copy": "s4"}
+SPACE_ORDER = ("host", "device", "shared", "copy", "ceiling")
+SPACE_CLASS = {"host": "s1", "device": "s2", "shared": "s3", "copy": "s4", "ceiling": "s5"}
 
 SWEEP_STYLE = (
     ".eaw-chart{--c4:#f2a600}:root[data-theme='dark'] .eaw-chart{--c4:#d28e05}"
     ".eaw-chart .s4{fill:var(--c4)}"
+    ".eaw-chart .s5{fill:var(--ink2)}.eaw-chart .l5{stroke:var(--ink2);stroke-dasharray:6 3}"
     ".eaw-chart .l1{stroke:var(--c1)}.eaw-chart .l2{stroke:var(--c2)}"
     ".eaw-chart .l3{stroke:var(--c3)}.eaw-chart .l4{stroke:var(--c4)}"
     ".eaw-chart .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}"
@@ -288,6 +291,8 @@ P_LEFT, P_RIGHT, P_TOP, P_BOTTOM = 40, 50, 22, 30   # inside a panel; P_RIGHT: t
 
 
 def _space_label(space, backend):
+    if space == "ceiling":
+        return "ceiling (the products alone)"
     return "host (cpu)" if space == "host" else space
 
 

@@ -154,6 +154,8 @@ def configurations(workload, results, rp, fixed=None, split=None, size_key=None,
             continue
         if admissible is not None and not admissible(r):
             continue
+        if rp.is_ceiling(r):   # a vendor ceiling is a bound, not a run of the workload
+            continue
         p = r["conditions"].get("parameters") or {}
         if any(p.get(k) != v for k, v in (fixed or {}).items()) or p.get(size_key) is None:
             continue
