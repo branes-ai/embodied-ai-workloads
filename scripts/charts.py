@@ -275,6 +275,12 @@ SWEEP_STYLE = (
     ".eaw-chart{--c4:#f2a600}:root[data-theme='dark'] .eaw-chart{--c4:#d28e05}"
     ".eaw-chart .s4{fill:var(--c4)}"
     ".eaw-chart .s5{fill:var(--ink2)}.eaw-chart .l5{stroke:var(--ink2);stroke-dasharray:6 3}"
+    # A pipeline's fifth and sixth stage colours: the reference palette's magenta and
+    # violet. With slots 1-4, in the ISR stages' stacking order (IMU 1, VIO 2, Detect 7,
+    # Track 3, Map 4, Control 6) they pass validate_palette.js in both modes: CVD worst
+    # adjacent dE 11.8 light, 11.1 dark; normal-vision floor 20.5 and 21.1.
+    ".eaw-chart{--c6:#ee7fac;--c7:#6a4ce2}:root[data-theme='dark'] .eaw-chart{--c6:#e24d8b;--c7:#9887ef}"
+    ".eaw-chart .s6{fill:var(--c6)}.eaw-chart .s7{fill:var(--c7)}"
     ".eaw-chart .l1{stroke:var(--c1)}.eaw-chart .l2{stroke:var(--c2)}"
     ".eaw-chart .l3{stroke:var(--c3)}.eaw-chart .l4{stroke:var(--c4)}"
     ".eaw-chart .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}"
@@ -460,8 +466,9 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
                    unit="µs"):
     """A phase timeline chart.
 
-    phases: [(key, legend name, slot)]: slot 1 to 4 of the palette, fixed per
-    phase so that a phase keeps its color from chart to chart.
+    phases: [(key, legend name, slot)]: slot 1 to 4, 6 or 7 of the palette, fixed
+    per phase so that a phase keeps its color from chart to chart (slot 5 is the
+    ceiling's neutral ink).
     groups: [(group name or None, [row])]; a row is (label, [(phase key,
     microseconds, segment label)], note) where the note, if any, follows the
     total. axis_max and tick: the time axis in microseconds. The segments are a
@@ -477,8 +484,17 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
     plot_x = TL_LABEL_W
     plot_w = WIDTH - TL_LABEL_W - TL_RIGHT
     sx = plot_w / axis_max
+    # The legend, wrapped to as many lines as it needs (six stages do not fit on one).
+    legend, lx, ly = [], 0.0, 0
+    for k, n, _ in phases:
+        w = 14 + len(n) * FONT_W
+        if lx and lx + w > WIDTH:
+            lx, ly = 0.0, ly + 1
+        legend.append((k, n, lx, ly))
+        lx += w + 18
+    dy = ly * 16
     out_rows = []
-    y = 58
+    y = 58 + dy
     for g, rows in groups:
         if g:
             out_rows.append('<text class="machine" x="0" y="%.1f">%s</text>' % (y + 11, escape(g)))
@@ -539,16 +555,18 @@ def timeline_chart(title, phases, groups, axis_max, tick, axis_label="cumulative
            'xmlns="http://www.w3.org/2000/svg" aria-label="%s">'
            % (WIDTH, height, WIDTH, escape(title))]
     out.append('<text class="title" x="0" y="16">%s</text>' % escape(title))
-    lx = 0
-    for k, n, _ in phases:
-        out.append('<rect class="%s" x="%.1f" y="28" width="10" height="10" rx="2"/>' % (slot[k], lx))
-        out.append('<text x="%.1f" y="37">%s</text>' % (lx + 14, escape(n)))
-        lx += 14 + len(n) * FONT_W + 18
+    for k, n, lx, ly in legend:
+        out.append('<rect class="%s" x="%.1f" y="%d" width="10" height="10" rx="2"/>'
+                   % (slot[k], lx, 28 + 16 * ly))
+        out.append('<text x="%.1f" y="%d">%s</text>' % (lx + 14, 37 + 16 * ly, escape(n)))
     t = 0.0
     while t <= axis_max + 1e-9:
         gx = plot_x + t * sx
-        out.append('<line class="grid" x1="%.1f" x2="%.1f" y1="50" y2="%.1f"/>' % (gx, gx, axis_y))
-        out.append('<text x="%.1f" y="%.1f" text-anchor="middle">%g</text>' % (gx, axis_y + 14, t))
+        out.append('<line class="grid" x1="%.1f" x2="%.1f" y1="%d" y2="%.1f"/>'
+                   % (gx, gx, 50 + dy, axis_y))
+        # %g writes 1,000,000 as 1e+06: a large tick is written in full, with separators.
+        label = "{:,.0f}".format(t) if t >= 1e5 else "%g" % t
+        out.append('<text x="%.1f" y="%.1f" text-anchor="middle">%s</text>' % (gx, axis_y + 14, label))
         t += tick
     out.append('<line class="axis" x1="%.1f" x2="%.1f" y1="%.1f" y2="%.1f"/>'
                % (plot_x, plot_x + plot_w, axis_y, axis_y))

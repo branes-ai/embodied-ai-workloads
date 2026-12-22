@@ -159,15 +159,27 @@ PIPELINES = [
                                        and r["variant"] == "f32"),
           "admissible_text": "qr in any format, schur in f64 only: schur in f32 can stop with "
                              "P no longer positive definite"},
-         {"key": "detect", "name": "Detection", "rate": "10–30", "size": "synapse's ViT encoder block",
-          "status": "not measured yet: phase 2 ([#5](%s/issues/5)), on the GPUs in phase 4 "
-                    "([#7](%s/issues/7))" % (REPO, REPO)},
+         {"key": "detect", "name": "Detection", "short": "Detect", "rate": 30, "rate_range": (10, 30),
+          "workload": "encoder", "params": {"model": "smolvlm-256m-mmproj"}, "class": "encoder",
+          "size": "SmolVLM-256M's image encoder, 12 blocks of d_model 768 over 1024 patches, f32",
+          # The stage's size is f32: a quantized scheme changes the model's weights, so
+          # whether its accuracy is enough to fly is a choice the results do not make.
+          "admissible": lambda r: r["variant"] == "f32",
+          "admissible_text": "f32 only: a quantized scheme changes the model's weights",
+          # Detection runs at 10-30 Hz: the stage's encoder, and the synthetic ViT sizes
+          # beside it (one block each, as measured), at each rate (issue #98).
+          "sensitivity": [
+              ("SmolVLM-256M image encoder (the stage)", {"model": "smolvlm-256m-mmproj"}, 1),
+              ("ViT-S/16 size, the baseline: d_model 384, seq 197", {"d_model": 384, "seq": 197, "layers": 1}, 12),
+              ("ViT-B/16 size, the scaling experiment: d_model 768, seq 197", {"d_model": 768, "seq": 197, "layers": 1}, 12),
+          ],
+          "sensitivity_rates": (10, 20, 30), "sensitivity_format": "f32"},
          {"key": "track", "name": "Multi-target tracking", "short": "Track", "rate": 20,
           "workload": "mtt", "params": {"targets": 32}, "class": "mtt",
           "size": "32 tracks, a 6-state constant-velocity KF each, Mahalanobis gating, greedy GNN"},
-         {"key": "map", "name": "Mapping and loop closure", "rate": 1,
-          "size": "a pose-graph Gauss-Newton step",
-          "status": "not measured yet: phase 5 ([#8](%s/issues/8))" % REPO},
+         {"key": "map", "name": "Mapping and loop closure", "short": "Map", "rate": 1,
+          "workload": "posegraph", "params": {"poses": 5000}, "class": "posegraph",
+          "size": "a pose-graph Gauss-Newton step, 5000 poses"},
          {"key": "control", "name": "Control", "short": "Control", "rate": 100,
           "workload": "mpc", "params": {"horizon": 20}, "class": "mpc",
           "size": "MPC step, 12 states and 4 inputs, horizon 20, condensed QP or Riccati recursion"},
@@ -1502,7 +1514,7 @@ sidebar:
 PIPELINE_METHOD = """## How the view is composed
 
 - **The stages run stand-alone.** Each measured stage comes from its own workload's results at the stage's size: the newest run of each configuration (backend, CPU build, memory space, number format), in f64 or f32. The half formats are left out: the estimators fail in them, and whether control may run in f16 while the rest runs in f32 is a design choice not yet made. A run of the whole pipeline at once, with the stages contending for memory bandwidth, caches and clocks, is not measured yet ([#47]({repo}/issues/47)).
-- **Placements.** `CPU`: each stage on its best CPU run. `device`: each stage on its best device run (a GPU backend; the host glue of a hybrid run is in its time). `best per stage`: each stage where it does best, shown only where it differs from both. The latency pages pick each stage's run of least median latency, the energy page its run of least energy, so the two can pick different runs.
+- **Placements.** `CPU`: each stage on its best CPU run. `device`: each stage on its best device run (a GPU backend; the host glue of a hybrid run is in its time, and so are the host nodes of a shared-memory run), or on its CPU run where its workload has no device run on the machine (the pose graph runs on the CPU only). `best per stage`: each stage where it does best, shown only where it differs from both. The latency pages pick each stage's run of least median latency, the energy page its run of least energy, so the two can pick different runs.
 - **The deadline** of a stage is its period, 1 / rate. A stage meets it when its p99 latency is within it.
 - **Compute time per second** is each stage's mean latency times its rate: the time its executor is busy each second. Stages on one executor add up, so a total above 1000 ms per second cannot keep up on it.
 - **Power at the mission rate** is each stage's energy per update above idle times its rate: what running it costs above standing still. It takes the energy of an update as independent of the rate, which a stand-alone run at full pace measures; idle time between updates, and the clocks a governor picks at a lower duty, can change it. It is labelled with its monitor's scope: `package`, `module` or `board`.
@@ -1567,15 +1579,26 @@ def _composed(pipe, results, by):
     only where every measured stage has a run in it."""
     stages = _measured(pipe)
     picks = {s["key"]: _stage_picks(s, results, by) for s in stages}
+    on_device = {(_machine(r), s["key"]) for s in stages for r in _stage_runs(s, results)
+                 if _placement(r) == "device"}
 
     def value(r):
         return _energy(r) if by == "energy" else r["latency"]["p50_ms"]
     out = {}
     for hw in sorted({k[0] for p in picks.values() for k in p}):
         rows = []
-        for place in ("CPU", "device"):
-            if all((hw, place) in picks[s["key"]] for s in stages):
-                rows.append((place, {s["key"]: picks[s["key"]][(hw, place)] for s in stages}))
+        if all((hw, "CPU") in picks[s["key"]] for s in stages):
+            rows.append(("CPU", {s["key"]: picks[s["key"]][(hw, "CPU")] for s in stages}))
+        # device: each stage on its device run, or on the CPU where its workload has no
+        # device run on the machine at all (the pose graph is CPU only); listed where some
+        # stage has a device run. A stage with a device run the view cannot pick (no
+        # energy reading, no p99) has no device placement here, not a CPU fallback.
+        on = {s["key"]: (picks[s["key"]].get((hw, "device")) if (hw, s["key"]) in on_device
+                         else picks[s["key"]].get((hw, "CPU")))
+              for s in stages}
+        if (any((hw, "device") in picks[s["key"]] for s in stages)
+                and all(on[s["key"]] is not None for s in stages)):
+            rows.append(("device", on))
         best = {}
         for s in stages:
             have = [picks[s["key"]][(hw, p)] for p in ("CPU", "device") if (hw, p) in picks[s["key"]]]
@@ -1768,6 +1791,8 @@ def _stage_table(pipe, results, link_depth):
     for s in pipe["stages"]:
         hz = _rate_hz(s)
         rate = "%s Hz" % s["rate"]
+        if s.get("rate_range"):
+            rate += " (of %s–%s)" % s["rate_range"]
         if s.get("workload"):
             dl = "%s ms" % _fmt_num(_deadline_ms(s))
             # A stage with a run has its workload's class pages; one without has no link.
@@ -1790,13 +1815,85 @@ def _stage_table(pipe, results, link_depth):
     return lines
 
 
+# Each stage's chart colour, fixed so that a stage keeps it from chart to chart: the
+# slots charts.py validated as a set in the stages' stacking order (slot 5 is the
+# ceiling's neutral ink, not a stage's).
+STAGE_SLOT = {"imu": 1, "vio": 2, "detect": 7, "track": 3, "map": 4, "control": 6}
+
+
 def _phases(pipe):
     stages = _measured(pipe)
-    if len(stages) > 4:   # the palette's validated set has four slots (charts.py)
-        raise ValueError("pipeline %s: more than four measured stages need more chart colors"
-                         % pipe["name"])
-    return stages, [(s["key"], "%s (%s Hz)" % (s["short"], s["rate"]), i + 1)
-                    for i, s in enumerate(stages)]
+    missing = [s["key"] for s in stages if s["key"] not in STAGE_SLOT]
+    if missing:
+        raise ValueError("pipeline %s: stages %s have no validated chart colour (STAGE_SLOT)"
+                         % (pipe["name"], ", ".join(missing)))
+    return stages, [(s["key"], "%s (%s Hz)" % (s["short"], s["rate"]), STAGE_SLOT[s["key"]])
+                    for s in stages]
+
+
+def _rate_sensitivity(pipe, results):
+    """For a stage with a sensitivity list (detection, issue #98): each encoder's fastest
+    admissible run per machine, in any placement, and what it needs across the stage's
+    rate range. A synthetic encoder is one block as measured; its rates take the
+    full depth, that many times the block, which is an estimate."""
+    lines = []
+    for s in _measured(pipe):
+        if not s.get("sensitivity"):
+            continue
+        rates = s["sensitivity_rates"]
+        try:
+            share = _schema_pipeline(pipe).stage(s["key"]).share
+        except (ValueError, KeyError):
+            share = None
+        rows = []
+        for label, params, blocks in s["sensitivity"]:
+            probe = dict(s, params=params)
+            best = {}
+            for r in _stage_runs(probe, results):
+                if not _timed(r):
+                    continue
+                hw = _machine(r)
+                if hw not in best or r["latency"]["p50_ms"] < best[hw]["latency"]["p50_ms"]:
+                    best[hw] = r
+            for hw, r in best.items():
+                rows.append((machine_name(hw), label, blocks, r))
+        if not rows:
+            continue
+        lo, hi = s["rate_range"]
+        lines += ["## %s across its rate range" % s["name"], "",
+                  "%s runs at %s–%s Hz; the totals above take %s Hz. Per machine, each encoder's "
+                  "fastest run in %s, on the CPU or the GPU (a shared-memory GPU run counts), and "
+                  "the compute time per second it needs at each rate. A rate is held where the "
+                  "p99 fits in the period, and in the stage's share where it fits in %s of it "
+                  "(embodied-ai-schemas' `%s`)." % (
+                      s["name"], _fmt_num(lo), _fmt_num(hi), _fmt_num(s["rate"]),
+                      s["sensitivity_format"], _fmt_pct(share) if share else "its share",
+                      pipe["schema_id"]), "",
+                  "SmolVLM's vision tower is SigLIP-based: a vision-language encoder, not a "
+                  "detection model, so the stage is the cost of a detection-class backbone, "
+                  "without a detection head; how well it detects depends on the downstream task. "
+                  "The synthetic encoders are one block of the ViT-S/16 and ViT-B/16 sizes, as "
+                  "measured; their rate columns take 12 blocks, the depth of both, at 12 times "
+                  "the block's time: an estimate, not a run of the whole encoder.", "",
+                  "| Machine | Encoder | Run | p50 | p99 | %s | Highest rate held | In its share |"
+                  % " | ".join("At %s Hz" % _fmt_num(f) for f in rates),
+                  "|---|---|---|---|---|%s---|---|" % ("---|" * len(rates))]
+        for name, label, blocks, r in sorted(rows, key=lambda t: (t[0], [x[0] for x in s["sensitivity"]].index(t[1]))):
+            lat = r["latency"]
+            mean = (lat.get("mean_ms") or lat["p50_ms"]) * blocks
+            p99 = lat["p99_ms"] * blocks
+            est = " (12 blocks, estimated)" if blocks > 1 else ""
+
+            def held(limit_ms):
+                hz = limit_ms / p99
+                return "%s Hz" % _fmt_num(hz) if hz >= lo else "below %s Hz" % _fmt_num(lo)
+            lines.append("| %s | %s | %s | %s ms | %s ms | %s | %s%s | %s%s |" % (
+                name, label, _stage_run_label(r), _fmt_num(lat["p50_ms"]), _fmt_num(lat["p99_ms"]),
+                " | ".join("%s ms%s" % (_fmt_num(mean * f), " (over 1000)" if mean * f > 1000 else "")
+                           for f in rates),
+                held(1000.0), est, held(1000.0 * share) if share else "—", est if share else ""))
+        lines.append("")
+    return lines
 
 
 def render_pipeline_summary(pipe, results):
@@ -1840,6 +1937,7 @@ def render_pipeline_summary(pipe, results):
                     watts = "—"
                 lines.append("| %s | %s | %s | %s | %s |" % (machine_name(hw), place, duty, missed, watts))
         lines.append("")
+    lines += _rate_sensitivity(pipe, results)
     lines += _partial_notes(pipe, results)
     lines += _power_notes(pipe, results, _seen(pipe, results), low)
     lines.append(MARKER + "\n")
@@ -1875,6 +1973,29 @@ def render_pipeline_latency(pipe, results):
               charts.timeline_chart("%s: compute time per second at the mission rates" % pipe["title"],
                                     phases, groups, axis_max, tick,
                                     axis_label="compute time per second of flight, ms", unit="ms"), ""]
+    # A stage far heavier than the rest (detection, issue #98) hides them: the chart again
+    # without it, on its own axis.
+    heavy = [s for s in stages if s.get("sensitivity")]
+    if heavy and len(stages) > len(heavy):
+        rest = [s for s in stages if s not in heavy]
+        rest_groups = []
+        for hw in sorted(fast, key=lambda h: machine_name(h)):
+            rows = []
+            for place, runs in fast[hw]:
+                missed = [s["short"] for s in rest if _misses(s, runs[s["key"]])]
+                rows.append((place, [(s["key"], _duty_ms(s, runs[s["key"]]), None) for s in rest],
+                             "misses: %s" % ", ".join(missed) if missed else None))
+            rest_groups.append((machine_name(hw), rows))
+        axis_max, tick = _fit_axis(rest_groups, "ms", floor=1000.0)
+        names = _and([s["short"] for s in heavy])
+        lines += ["### Without %s" % names, "",
+                  "The same placements without %s, which takes far more than the rest: the "
+                  "other stages' compute time per second on their own axis, and the deadlines "
+                  "they miss." % names, "",
+                  charts.timeline_chart("%s: compute time per second without %s" % (pipe["title"], names),
+                                        [p for p in phases if p[0] not in {s["key"] for s in heavy}],
+                                        rest_groups, axis_max, tick,
+                                        axis_label="compute time per second of flight, ms", unit="ms"), ""]
     # The stages' latencies against their deadlines, a table per machine.
     lines += ["## Latency per stage", "",
               "The median (p50), the 99th percentile and the worst update (max), in ms, against "
@@ -1991,8 +2112,13 @@ def schema_mismatches(pipe):
             if d.rate_hz is not None or rng != s["rate"]:
                 out.append("%s: rate %s Hz, the catalog's %s Hz"
                            % (s["key"], s["rate"], d.rate_hz if d.rate_hz is not None else rng))
-        elif s["rate"] != d.rate_hz:
-            out.append("%s: rate %s Hz, the catalog's %s Hz" % (s["key"], s["rate"], d.rate_hz))
+        else:
+            if s["rate"] != d.rate_hz:
+                out.append("%s: rate %s Hz, the catalog's %s Hz" % (s["key"], s["rate"], d.rate_hz))
+            rng = tuple(d.rate_range_hz) if d.rate_range_hz else None
+            if (tuple(s["rate_range"]) if s.get("rate_range") else None) != rng:
+                out.append("%s: rate range %s Hz, the catalog's %s Hz"
+                           % (s["key"], s.get("rate_range"), rng))
         measured = d.coverage.value == "measured"
         if bool(s.get("workload")) != measured:
             out.append("%s: %s here, %s in the catalog"
@@ -2050,6 +2176,9 @@ def pipeline_records(pipe, results):
                     "method": "composed", "placement": PLACEMENTS[place], "picked_by": by,
                     "stages": rows,
                     "not_measured": [s["key"] for s in pipe["stages"] if s["key"] not in measured],
+                    # A device placement's stages whose workload has no device run here.
+                    "cpu_fallback": [s["key"] for s in stages if place == "device"
+                                     and _placement(runs[s["key"]]) == "CPU"],
                     # The newest run it is composed from, so an unchanged input writes the same file.
                     "timestamp": max(runs[s["key"]]["timestamp"] for s in stages),
                     "reproducibility": {"script": "scripts/results_page.py", "repository": REPO},
@@ -2059,7 +2188,10 @@ def pipeline_records(pipe, results):
                 bad = rec.check_against(entry)
                 if bad:   # the stages match the catalog (schema_mismatches), so a bug here
                     raise ValueError("%s: %s" % (rec.id, "; ".join(bad)))
-                out.append(rec.model_dump(mode="json", exclude_none=True))
+                d = rec.model_dump(mode="json", exclude_none=True)
+                if not d.get("cpu_fallback"):
+                    d.pop("cpu_fallback", None)   # the records before it stay as they were
+                out.append(d)
     return out
 
 
