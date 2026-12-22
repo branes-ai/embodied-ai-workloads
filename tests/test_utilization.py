@@ -137,6 +137,38 @@ def test_a_device_run_without_a_gpu_reading_drops_the_cpus():
     assert r["utilization"] is None
 
 
+GPU_TIMESTAMPS = {"operator": "fma", "work_per_update": 25165824.0, "server": "gpu",
+                  "server_units": 1, "window_s": 10.0, "busy_s": 6.0, "utilization": 0.6,
+                  "source": "gpu_timestamps",
+                  "busy_by_kernel": {"sgemm_staged": 5.0, "srownorm": 0.5, "sepilogue": 0.5}}
+
+
+def test_a_workloads_own_gpu_timestamps_are_kept_and_the_driver_goes_to_the_notes():
+    # The workload timed its own dispatches (Vulkan, #7): its utilization stays, and
+    # the driver's device-wide reading, which covers more than them, is a note.
+    class Gpu:
+        def busy(self, window_s):
+            return 0.95 * window_s, "kgsl_gpubusy"
+    r = _result("shared")
+    r["utilization"] = dict(GPU_TIMESTAMPS)
+    run.add_gpu_utilization(r, Gpu(), 10.0, DEVICE_LINE)
+    assert r["utilization"] == GPU_TIMESTAMPS
+    assert "the driver's GPU busy time 9.500 s (kgsl_gpubusy)" in r["notes"]
+    assert "host CPU time 9.900 s over 8 cores" in r["notes"]
+    # Without a driver reading, or a device line, it stays too.
+    r = _result("shared")
+    r["utilization"] = dict(GPU_TIMESTAMPS)
+    run.add_gpu_utilization(r, None, 10.0, None)
+    assert r["utilization"] == GPU_TIMESTAMPS and "driver" not in r["notes"]
+
+
+def test_only_gpu_timestamps_survive_a_device_run():
+    # Any other utilization on a device run is the CPU's, and is dropped as before.
+    r = _result("device")
+    run.add_gpu_utilization(r, None, 10.0, DEVICE_LINE)
+    assert r["utilization"] is None
+
+
 def test_run_workload_reads_the_device_line(tmp_path):
     script = tmp_path / "w.py"
     script.write_text(

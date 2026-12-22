@@ -30,6 +30,7 @@
 #include <eaw/runner.hpp>
 #include <eaw/space.hpp>
 #include <functional>
+#include <type_traits>
 #include <random>
 #if defined(MTL5_HAS_DEVICE_BACKEND)
 #include <mtl/mat/dense2D.hpp>
@@ -399,15 +400,19 @@ std::string gpu_nodes_note(const Session& sess, const syn::graph::compute_graph&
 
 /// The GPU's own time in the timed updates, by kernel, from the Vulkan backend's
 /// timestamps (MTL5's profile, #1022): the result's utilization, with the GPU as its
-/// server and source gpu_timestamps. On other backends, and on the host, nothing.
+/// server and source gpu_timestamps, when Vulkan is the runtime the device spaces use.
+/// On other runtimes, and on the host, nothing: power/run.py reads the driver's counters.
+/// Either way a device run's work per update becomes the GPU's alone, which the
+/// "eaw: device work" line reports.
 class gpu_profile {
 public:
     /// gpu_work: the work, in flops per update, of what runs on the GPU.
     gpu_profile(space s, double gpu_work) : work_(gpu_work) {
+        where_ = s;
 #if defined(MTL5_HAS_VULKAN)
-        on_ = s != space::host && mtl::runtime::vulkan_profile::supported();
-#else
-        (void)s;
+        // A build with more than one backend profiles only when Vulkan runs the work.
+        if constexpr (std::is_same_v<rt, mtl::runtime::vulkan>)
+            on_ = s != space::host && mtl::runtime::vulkan_profile::supported();
 #endif
     }
     /// For eaw::run's before_timed: clears the totals and starts the profile.
@@ -417,8 +422,10 @@ public:
 #endif
         return {};
     }
-    /// Stops the profile and records its totals over the timed window in d.utilization.
+    /// Stops the profile and records its totals over the timed window in d.utilization;
+    /// on a device run, sets d.work_per_update to the GPU's work.
     void finish(description& d, const timing& t) const {
+        if (where_ != space::host) d.work_per_update = work_;
 #if defined(MTL5_HAS_VULKAN)
         if (!on_) return;
         using P = mtl::runtime::vulkan_profile;
@@ -456,6 +463,7 @@ public:
     }
 
 private:
+    space where_ = space::host;
     bool on_ = false;
     double work_ = 0.0;
 };

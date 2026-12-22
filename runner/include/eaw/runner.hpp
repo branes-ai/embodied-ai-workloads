@@ -356,6 +356,7 @@ struct description {
     json::value memory;
     /// The result's utilization, when the workload measured it itself (a GPU's own
     /// timestamps); null: from the process's CPU time, for a host run (utilization_of).
+    /// A device run's "eaw: device work" line is printed either way.
     json::value utilization;
     /// Appended to the result's notes: what the timing alone does not say.
     std::string notes;
@@ -431,6 +432,13 @@ inline json::value utilization_of(const description& d, const timing& t) {
     };
 }
 
+/// The workload's own utilization if it has one, else utilization_of's; utilization_of
+/// runs either way, for a device run's "eaw: device work" line (power/run.py reads it).
+inline json::value own_or_measured(const description& d, const timing& t) {
+    json::value measured = utilization_of(d, t);
+    return d.utilization.is_null() ? measured : d.utilization;
+}
+
 inline json::value result(const description& d, const schedule& s, const timing& t,
                           const precision& p) {
     const std::string ts = utc_now();
@@ -491,7 +499,7 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"latency", latency_of(t)},
         {"precision", prec},
         {"memory", d.memory},
-        {"utilization", d.utilization.is_null() ? utilization_of(d, t) : d.utilization},
+        {"utilization", own_or_measured(d, t)},
         {"reproducibility", json::object{
             {"script", d.command},
             {"dependencies", deps},

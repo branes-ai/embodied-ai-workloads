@@ -74,8 +74,8 @@ using eaw::synapse::tensor;
 
 constexpr const char* usage =
     "eaw-decoder --machine ID --model FILE.gguf --context P [--threads T] [--reference FILE.gguf]\n"
-    "            [--space host|shared] [--part blocks|gemms] [--warmup W] [--updates U | --duration S]\n"
-    "            [--rate HZ] [--seed K] [--out FILE]\n";
+    "            [--space host|shared] [--part blocks | --part gemms --space device]\n"
+    "            [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 std::string layer_tensor(std::size_t layer, const char* suffix) {
     return "blk." + std::to_string(layer) + "." + suffix;

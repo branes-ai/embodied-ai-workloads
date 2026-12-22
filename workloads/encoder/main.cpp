@@ -78,8 +78,8 @@ using syn::graph::tensor_id;
 
 constexpr const char* usage =
     "eaw-encoder --machine ID --model FILE.gguf --seq N [--threads T] [--reference FILE.gguf]\n"
-    "            [--space host|shared] [--part blocks|gemms] [--warmup W] [--updates U | --duration S]\n"
-    "            [--rate HZ] [--seed K] [--out FILE]\n";
+    "            [--space host|shared] [--part blocks | --part gemms --space device]\n"
+    "            [--warmup W] [--updates U | --duration S] [--rate HZ] [--seed K] [--out FILE]\n";
 
 constexpr const char* arch = "eaw.encoder";
 
@@ -448,7 +448,10 @@ int main(int argc, char** argv) try {
     const blocks bl = build_blocks(f, s, n);
     d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
     d.input_shape = {n, s.d};
-    if (part == "gemms") return run_gemms(d, bl.products, n, seed, sched, out);
+    if (part == "gemms") {
+        if (!reference.empty()) throw std::invalid_argument("--part gemms takes no --reference");
+        return run_gemms(d, bl.products, n, seed, sched, out);
+    }
     return eaw::synapse::with_session_space(d.where, [&]<typename Space>() {
     syn::graph::session<Space> sess(bl.graph, static_cast<unsigned>(threads));
 
