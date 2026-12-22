@@ -167,6 +167,12 @@ def test_only_gpu_timestamps_survive_a_device_run():
     r = _result("device")
     run.add_gpu_utilization(r, None, 10.0, DEVICE_LINE)
     assert r["utilization"] is None
+    # So is another GPU source: power/run.py builds those from the driver itself.
+    r = _result("device")
+    r["utilization"] = dict(GPU_TIMESTAMPS, source="drm_fdinfo")
+    del r["utilization"]["busy_by_kernel"]
+    run.add_gpu_utilization(r, None, 10.0, DEVICE_LINE)
+    assert r["utilization"] is None
 
 
 def test_run_workload_reads_the_device_line(tmp_path):

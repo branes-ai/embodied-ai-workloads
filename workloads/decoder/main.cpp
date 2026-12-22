@@ -338,6 +338,9 @@ int main(int argc, char** argv) try {
     o.check_all_used();
     if (part == "gemms") {
         if (!reference.empty()) throw std::invalid_argument("--part gemms takes no --reference");
+        if (d.where != eaw::space::device)
+            throw std::invalid_argument("--part gemms runs in device memory: give --space device");
+        if (!eaw::has_device) throw std::invalid_argument("--part gemms: this build has no device backend");
     } else {
         eaw::synapse::check_session_space(d.where);
     }

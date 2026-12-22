@@ -432,8 +432,10 @@ inline json::value utilization_of(const description& d, const timing& t) {
     };
 }
 
-/// The workload's own utilization if it has one, else utilization_of's; utilization_of
-/// runs either way, for a device run's "eaw: device work" line (power/run.py reads it).
+/// The workload's own utilization if it has one, else utilization_of's. utilization_of
+/// runs either way: on a device run it prints the "eaw: device work" line (power/run.py
+/// reads it); on a host run, which sets no utilization of its own, its value is the one
+/// returned.
 inline json::value own_or_measured(const description& d, const timing& t) {
     json::value measured = utilization_of(d, t);
     return d.utilization.is_null() ? measured : d.utilization;

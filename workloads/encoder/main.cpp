@@ -429,6 +429,12 @@ int main(int argc, char** argv) try {
     const auto sched = eaw::schedule::from(o);
     const std::string out = o.str("out", "");
     o.check_all_used();
+    if (part == "gemms") {
+        if (!reference.empty()) throw std::invalid_argument("--part gemms takes no --reference");
+        if (d.where != eaw::space::device)
+            throw std::invalid_argument("--part gemms runs in device memory: give --space device");
+        if (!eaw::has_device) throw std::invalid_argument("--part gemms: this build has no device backend");
+    }
 
     const eaw::synapse::model_file file(model);
     // synapse's session runs on a team of MTL5's process-wide pool, which is one thread
@@ -448,10 +454,7 @@ int main(int argc, char** argv) try {
     const blocks bl = build_blocks(f, s, n);
     d.parameters = {{"d_model", s.d}, {"heads", s.heads}, {"ffn", s.ffn}, {"layers", s.layers}, {"seq", n}};
     d.input_shape = {n, s.d};
-    if (part == "gemms") {
-        if (!reference.empty()) throw std::invalid_argument("--part gemms takes no --reference");
-        return run_gemms(d, bl.products, n, seed, sched, out);
-    }
+    if (part == "gemms") return run_gemms(d, bl.products, n, seed, sched, out);
     return eaw::synapse::with_session_space(d.where, [&]<typename Space>() {
     syn::graph::session<Space> sess(bl.graph, static_cast<unsigned>(threads));
 
