@@ -53,6 +53,16 @@ REPO = "https://github.com/branes-ai/embodied-ai-workloads"
 # The operator classes, in the order the overview lists them: (page name, title,
 # sidebar label, the workloads it holds, what it measures). A workload not listed
 # gets a class of its own, after these.
+# The encoder's and decoder's GPU runs (#7), in both class descriptions.
+TRANSFORMER_GPU = (
+    "On a GPU (shared memory, synapse #100) synapse runs each node MTL5 has a GPU operation "
+    "for on the GPU (the products, the norms, the biases, the activations and the residual "
+    "adds) and the rest on the host (the attention, RoPE, the embedding and the FFN's "
+    "element-wise product), every operation waiting for the GPU before the next. The "
+    "ceiling is the same products alone, in f32 in device memory, in the device's library "
+    "(cuBLAS, MPS, or MTL5's own shader on Vulkan): a bound on the GPU, not a run of the "
+    "workload. On Vulkan the runs time the GPU's own dispatches, kernel by kernel.")
+
 CLASSES = [
     ("gemm", "Matrix product (gemm)", "Matrix product (gemm)", ("gemm",),
      "C = A B for square n × n matrices: the dense kernel under most of the other workloads, "
@@ -103,22 +113,23 @@ CLASSES = [
      "MTL5's factorizations run on one core and its triangular solves on its threads; "
      "CHOLMOD's run on the BLAS, in the blas build, with the BLAS's threads."),
     ("encoder", "Transformer: ViT encoder block", "Transformer: encoder block", ("encoder",),
-     "The transformer stage's encoder on synapse, on the CPU: one run of a ViT encoder block "
+     "The transformer stage's encoder on synapse, on the CPU and on the GPUs: one run of a ViT encoder block "
      "(SigLIP's, as llama.cpp's clip.cpp runs it) over N tokens of d_model floats, with "
      "bidirectional attention over all N, in f32 activations and the weights' scheme. The "
      "shapes are ViT's: d_model 256, 384 and 768 (heads 4, 6, 12; FFN 4 d_model), and N from "
      "64 to 197 (a 224 × 224 image in 16 × 16 patches, plus the class token), on synthetic "
      "weights; and SmolVLM-256M's whole image encoder (12 blocks of d_model 768 over 1024 "
      "patches, and its projector), in each scheme against its F32. The memory is synapse's "
-     "arena and states, plus the weights in their scheme."),
+     "arena and states, plus the weights in their scheme. " + TRANSFORMER_GPU),
     ("decoder", "Transformer: decoder step", "Transformer: decoder step", ("decoder",),
-     "The transformer stage's decoder on synapse, on the CPU: one token through a Llama "
+     "The transformer stage's decoder on synapse, on the CPU and on the GPUs: one token through a Llama "
      "block (RMSNorm, RoPE, attention over a KV cache of P tokens, a SwiGLU FFN) and the "
      "logits, with P from 64 to 512, in f32 activations, an F16 KV cache and the weights' "
      "scheme. The shapes are the encoder's widths, d_model 256, 384 and 768 (heads 4, 6, 12, "
      "as many KV heads; FFN 768, 1024, 2048), with a vocabulary of 1024, on synthetic "
      "weights; and SmolVLM-256M's text model (30 blocks of d_model 576), in each scheme "
-     "against its F32. The memory is synapse's arena and states (the KV cache), plus the weights."),
+     "against its F32. The memory is synapse's arena and states (the KV cache), plus the weights. "
+     + TRANSFORMER_GPU),
 ]
 
 # The pipeline views: a drone autonomy pipeline, stage by stage at its loop rates,
@@ -383,6 +394,21 @@ def _config(r):
     """The CPU build of a CPU result, "" for a device backend's."""
     c = r["conditions"]
     return cpu_build(c)[1] if c.get("backend") == "cpu" else ""
+
+
+def is_ceiling(r):
+    """Whether a result is a workload's vendor ceiling (--part gemms): its products alone,
+    in the device's library. A bound for the pages' charts, not a run of the workload, so
+    no pipeline or summary figure places it."""
+    return ((r["conditions"].get("parameters") or {}).get("part")) == "gemms"
+
+
+def _as_drawn(r):
+    """The result as the class pages draw it: a ceiling's memory space reads "ceiling",
+    so every chart keys and labels it apart from the device runs."""
+    if not is_ceiling(r):
+        return r
+    return dict(r, conditions=dict(r["conditions"], memory_space="ceiling"))
 
 
 def _newest(rows):
@@ -1058,6 +1084,36 @@ def _quote(text):
 CLASS_PAGES = ("README.md", "latency.md", "energy.md")
 
 
+def render_gpu_kernels(workload, groups):
+    """At the nominal size, the GPU's own time by kernel of the runs that timed their
+    dispatches (utilization source gpu_timestamps, embodied-ai-schemas 0.71.0): its busy
+    fraction of the window, and each kernel's share of the busy time. [] if there are none."""
+    key, nominal = _nominal(workload)
+    rows = [(rel, r) for g in groups.values() for rel, r in g
+            if ((r.get("utilization") or {}).get("source") == "gpu_timestamps"
+                and r["utilization"].get("busy_by_kernel")
+                and (not key or r["conditions"]["parameters"].get(key) == nominal))]
+    if not rows:
+        return []
+    at = " at %s = %s" % (key, nominal) if key else ""
+    lines = ["### GPU time by kernel\n",
+             "The GPU's own time in the timed updates%s, from its timestamps around each "
+             "dispatch: busy is that time over the window, and each kernel's share is of the "
+             "busy time. The rest of the window is the host's: its nodes, and its waits for "
+             "each dispatch.\n" % at,
+             "| Machine | Run | Format | Busy | Kernels (share of busy) |",
+             "|---|---|---|---|---|"]
+    for r in _newest(rows):
+        u = r["utilization"]
+        total = sum(u["busy_by_kernel"].values())
+        parts = sorted(u["busy_by_kernel"].items(), key=lambda kv: -kv[1])
+        shares = ", ".join("%s %s" % (k, _fmt_pct(v / total)) for k, v in parts) if total else "—"
+        lines.append("| %s | %s | %s | %s | %s |" % (machine_name(_machine(r)), _run_label(r),
+                                                     r["variant"], _fmt_pct(u["utilization"]),
+                                                     shares))
+    return lines + [""]
+
+
 def _by_workload(cls, results):
     """{workload or slice: {parameters: [(rel, result)]}}. A slice's results carry only
     its swept parameter, so it draws as a workload swept over one."""
@@ -1066,6 +1122,7 @@ def _by_workload(cls, results):
         if r["model_id"] not in cls["workloads"]:
             continue
         params = r["conditions"].get("parameters") or {}
+        r = _as_drawn(r)
         for name, key, _ in _slices(r["model_id"], params):
             if key is None:
                 by[name][_params(r["conditions"])].append((rel, r))
@@ -1126,6 +1183,7 @@ def render_summary(cls, results, data_link="../data/README.md", overview_link=".
             lines.append("## %s\n" % workload)
         lines += render_schemes(workload, by[workload])
         lines += render_xue_summary(workload, by[workload])
+        lines += render_gpu_kernels(workload, by[workload])
     lines += peak_lines
     lines.append(MARKER + "\n")
     return "\n".join(lines)
@@ -1476,7 +1534,7 @@ def _stage_runs(stage, results):
     rows = [(rel, r) for rel, r in results if r["model_id"] == stage["workload"]
             and r["variant"] not in peaks.HALF_FORMATS
             and all((r["conditions"].get("parameters") or {}).get(k) == v for k, v in want.items())
-            and ok(r)]
+            and not is_ceiling(r) and ok(r)]
     return _selected({"": rows})
 
 
