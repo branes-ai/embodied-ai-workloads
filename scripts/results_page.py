@@ -1579,6 +1579,8 @@ def _composed(pipe, results, by):
     only where every measured stage has a run in it."""
     stages = _measured(pipe)
     picks = {s["key"]: _stage_picks(s, results, by) for s in stages}
+    on_device = {(_machine(r), s["key"]) for s in stages for r in _stage_runs(s, results)
+                 if _placement(r) == "device"}
 
     def value(r):
         return _energy(r) if by == "energy" else r["latency"]["p50_ms"]
@@ -1588,9 +1590,11 @@ def _composed(pipe, results, by):
         if all((hw, "CPU") in picks[s["key"]] for s in stages):
             rows.append(("CPU", {s["key"]: picks[s["key"]][(hw, "CPU")] for s in stages}))
         # device: each stage on its device run, or on the CPU where its workload has no
-        # device run on the machine (the pose graph is CPU only); listed where some
-        # stage has a device run.
-        on = {s["key"]: picks[s["key"]].get((hw, "device")) or picks[s["key"]].get((hw, "CPU"))
+        # device run on the machine at all (the pose graph is CPU only); listed where some
+        # stage has a device run. A stage with a device run the view cannot pick (no
+        # energy reading, no p99) has no device placement here, not a CPU fallback.
+        on = {s["key"]: (picks[s["key"]].get((hw, "device")) if (hw, s["key"]) in on_device
+                         else picks[s["key"]].get((hw, "CPU")))
               for s in stages}
         if (any((hw, "device") in picks[s["key"]] for s in stages)
                 and all(on[s["key"]] is not None for s in stages)):

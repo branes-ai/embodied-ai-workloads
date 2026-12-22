@@ -1580,6 +1580,27 @@ def test_the_device_placement_keeps_a_cpu_only_stage_on_the_cpu_and_says_so(tmp_
     assert places == ["CPU"]
 
 
+def test_a_device_run_without_energy_is_no_cpu_fallback_in_the_energy_view(tmp_path):
+    # The energy view picks only runs with a reading: a stage whose device run has none
+    # has no device energy placement, rather than one with that stage on the CPU.
+    jet = "nvidia_jetson_orin_nano_8gb"
+    runs = [_imu(0.3, mj=1.0), _imu(0.4, backend="cuda", space="device", mj=0.5),
+            _vio(3.0, mj=2.0), _vio(2.0, backend="cuda", space="device", mj=3.0),
+            _detect(2000.0, mj=900.0), _detect(400.0, backend="cuda", space="shared"),  # no reading
+            _track(1.0, mj=1.0), _track(0.5, backend="cuda", space="device", mj=1.0),
+            _map(50.0, mj=40.0),
+            _control(0.5, mj=1.0), _control(0.4, backend="cuda", space="device", mj=1.0)]
+    for i, r in enumerate(runs):
+        r["id"] = "run%d" % i
+        _write(tmp_path, jet, "s1", r)
+    results = results_page.load(str(tmp_path))
+    assert "device" not in dict(results_page._composed(ISR, results, "energy")[jet])
+    dev = dict(results_page._composed(ISR, results, "latency")[jet])["device"]
+    assert dev["detect"]["conditions"]["memory_space"] == "shared" and dev["map"]["id"] == "run8"
+    recs = {(r["placement"], r["picked_by"]) for r in results_page.pipeline_records(ISR, results)}
+    assert ("device", "latency") in recs and ("device", "energy") not in recs
+
+
 def test_detection_flies_f32_only_and_never_a_ceiling(tmp_path):
     jet = "nvidia_jetson_orin_nano_8gb"
     _six_stages(tmp_path)
