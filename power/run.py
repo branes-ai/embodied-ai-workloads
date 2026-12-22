@@ -215,7 +215,11 @@ def add_gpu_utilization(result, gpu, window_s, device=None):
     be measured against the wrong server."""
     if (result.get("conditions") or {}).get("memory_space") in (None, "host"):
         return
-    result["utilization"] = None
+    # A workload that timed the GPU itself (gpu_timestamps: its own dispatches, by
+    # kernel) keeps that utilization; the driver's device-wide reading goes to the notes.
+    own = result.get("utilization")
+    own = own if isinstance(own, dict) and own.get("source") == "gpu_timestamps" else None
+    result["utilization"] = own
     if not device:
         return
     host = "host CPU time %.3f s" % device["cpu_s"] + (
@@ -225,6 +229,10 @@ def add_gpu_utilization(result, gpu, window_s, device=None):
     if reading is None:
         return
     busy_s, source = reading
+    if own is not None:
+        driver = "the driver's GPU busy time %.3f s (%s)" % (busy_s, source)
+        result["notes"] = "; ".join(x for x in (result.get("notes"), driver) if x)
+        return
     result["utilization"] = {"operator": "fma", "work_per_update": device["work"],
                              "server": "gpu", "server_units": 1, "window_s": window_s,
                              "busy_s": busy_s, "utilization": busy_s / window_s,

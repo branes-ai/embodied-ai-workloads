@@ -26,7 +26,16 @@
 #include <branes/synapse/gguf/tensor_type.hpp>
 #include <branes/synapse/gguf/tensor_view.hpp>
 
+#include <branes/synapse/graph/session.hpp>
 #include <eaw/runner.hpp>
+#include <eaw/space.hpp>
+#include <functional>
+#include <type_traits>
+#include <random>
+#if defined(MTL5_HAS_DEVICE_BACKEND)
+#include <mtl/mat/dense2D.hpp>
+#include <mtl/operation/mult.hpp>
+#endif
 
 #ifndef EAW_SYNAPSE_COMMIT
 #define EAW_SYNAPSE_COMMIT "unknown"
@@ -334,5 +343,226 @@ inline double kl_divergence(std::span<const float> y, std::span<const double> re
     if (!std::isfinite(kl)) throw std::runtime_error("the KL divergence is not finite");
     return std::max(kl, 0.0);
 }
+
+// ---- where a session runs (#7) -------------------------------------------------------
+
+/// Throws unless a transformer session can run in s: host, or a backend's shared memory,
+/// where synapse runs each node MTL5 has a GPU operation for on the GPU and the rest on
+/// the host (synapse #100). The transformer graphs' attention, RoPE, embedding and
+/// element-wise product have no GPU operation yet, and a device-memory session needs one
+/// for every node, so device and copy are not offered.
+inline void check_session_space(space s) {
+    if (s == space::device || s == space::copy)
+        throw std::invalid_argument(std::string("--space ") + to_string(s) +
+                                    ": not offered for the transformer graphs: synapse runs them on a GPU only "
+                                    "in shared memory, since their attention, RoPE, embedding and element-wise "
+                                    "product have no GPU operation in MTL5 yet (stillwater-sc/mtl5#1137)");
+    if (s == space::shared && !has_device)
+        throw std::invalid_argument("--space shared: this build has no device backend (MTL5_WITH_CUDA, "
+                                    "MTL5_WITH_METAL, MTL5_WITH_VULKAN or MTL5_WITH_HIP)");
+}
+
+/// f.template operator()<Space>() for the session's memory space in s (checked first).
+template <typename F>
+int with_session_space(space s, F&& f) {
+    check_session_space(s);
+#if defined(MTL5_HAS_DEVICE_BACKEND)
+    if (s == space::shared) return f.template operator()<shr_space>();
+#endif
+    return f.template operator()<mtl::memory_space::host>();
+}
+
+/// The FMA work, in flops, of the matmuls a session runs on the GPU in a run of n rows:
+/// a GPU's utilization counts only the work its server does, not the host nodes'.
+template <typename Session>
+double gpu_matmul_work(const Session& sess, const syn::graph::compute_graph& g, std::size_t n) {
+    double work = 0.0;
+    const auto nodes = g.nodes();
+    for (std::size_t i = 0; i < nodes.size(); ++i) {
+        const auto* m = std::get_if<syn::graph::op_matmul>(&nodes[i]);
+        if (m == nullptr || !sess.on_gpu(i)) continue;
+        const auto& in = g.tensors()[m->in];
+        const std::size_t rows = in.batched ? n / in.row_div : 1;
+        work += 2.0 * static_cast<double>(syn::graph::rows(m->w)) * static_cast<double>(syn::graph::cols(m->w)) *
+                static_cast<double>(rows);
+    }
+    return work;
+}
+
+/// How many of a session's nodes run on the GPU, for the result's notes.
+template <typename Session>
+std::string gpu_nodes_note(const Session& sess, const syn::graph::compute_graph& g) {
+    std::size_t on = 0;
+    for (std::size_t i = 0; i < g.nodes().size(); ++i) on += sess.on_gpu(i) ? 1 : 0;
+    return "GPU nodes " + std::to_string(on) + " of " + std::to_string(g.nodes().size()) +
+           " (the rest on the host, in shared memory)";
+}
+
+/// The GPU's own time in the timed updates, by kernel, from the Vulkan backend's
+/// timestamps (MTL5's profile, #1022): the result's utilization, with the GPU as its
+/// server and source gpu_timestamps, when Vulkan is the runtime the device spaces use.
+/// On other runtimes, and on the host, nothing: power/run.py reads the driver's counters.
+/// Either way a device run's work per update becomes the GPU's alone, which the
+/// "eaw: device work" line reports.
+class gpu_profile {
+public:
+    /// gpu_work: the work, in flops per update, of what runs on the GPU.
+    gpu_profile(space s, double gpu_work) : work_(gpu_work) {
+        where_ = s;
+#if defined(MTL5_HAS_VULKAN)
+        // A build with more than one backend profiles only when Vulkan runs the work.
+        if constexpr (std::is_same_v<rt, mtl::runtime::vulkan>)
+            on_ = s != space::host && mtl::runtime::vulkan_profile::supported();
+#endif
+    }
+    /// For eaw::run's before_timed: clears the totals and starts the profile.
+    std::function<void()> starter() const {
+#if defined(MTL5_HAS_VULKAN)
+        if (on_) return [] { mtl::runtime::vulkan_profile::start(); };
+#endif
+        return {};
+    }
+    /// Stops the profile and records its totals over the timed window in d.utilization;
+    /// on a device run, sets d.work_per_update to the GPU's work.
+    void finish(description& d, const timing& t) const {
+        if (where_ != space::host) d.work_per_update = work_;
+#if defined(MTL5_HAS_VULKAN)
+        if (!on_) return;
+        using P = mtl::runtime::vulkan_profile;
+        const P p = P::read();
+        P::stop();
+        static constexpr const char* names[] = {"sgemm",       "sgemm_staged", "sgemv",     "saxpy2d",
+                                                "srowperm",    "strsm",        "srowreduce", "srowsoftmax",
+                                                "srownorm",    "sepilogue",    "sblockgemv", "sblockgemm"};
+        static_assert(std::size(names) == static_cast<std::size_t>(P::kernels), "a name for every shader");
+        json::object by_kernel;
+        double busy = 0.0;
+        for (int k = 0; k < P::kernels; ++k) {
+            double ms = 0.0;
+            for (int ph = 0; ph < P::phases; ++ph) ms += p.gpu_ms[ph][k];
+            if (ms <= 0.0) continue;
+            by_kernel.emplace_back(names[k], ms / 1000.0);
+            busy += ms / 1000.0;
+        }
+        if (t.wall_s <= 0.0) return;
+        d.utilization = json::object{
+            {"operator", "fma"},
+            {"work_per_update", work_},
+            {"server", "gpu"},
+            {"server_units", 1},
+            {"window_s", t.wall_s},
+            {"busy_s", busy},
+            {"utilization", busy / t.wall_s},
+            {"source", "gpu_timestamps"},
+            {"busy_by_kernel", by_kernel},
+        };
+#else
+        (void)d;
+        (void)t;
+#endif
+    }
+
+private:
+    space where_ = space::host;
+    bool on_ = false;
+    double work_ = 0.0;
+};
+
+// ---- the vendor BLAS ceiling (#7) -----------------------------------------------------
+
+#if defined(MTL5_HAS_DEVICE_BACKEND)
+/// The library MTL5's backend hands an f32 gemm to.
+inline std::string gemm_library() {
+    const std::string_view r = rt::name;
+    if (r == "cuda") return "cuBLAS";
+    if (r == "hip") return "rocBLAS";
+    if (r == "metal") return "MPS";
+    if (r == "vulkan") return "MTL5's own Vulkan shader (no vendor BLAS)";
+    return std::string(r);
+}
+
+/// A model's matmuls, each as an f32 gemm in device memory through MTL5's backend: cuBLAS
+/// on CUDA, rocBLAS on HIP, MPS on Metal, and MTL5's own shader on Vulkan. Each W (out x
+/// in) times n columns of activations, laid out as synapse's GPU matmul lays them out (W
+/// row-major, the activations and the output column-major). The block's time with
+/// nothing but its products, in the vendor's library: a lower bound for the block, the
+/// machine's ceiling, not a competitor. The weights and activations are random: a gemm's
+/// time does not depend on the values.
+class gemm_ceiling {
+public:
+    using row = mtl::mat::dense2D<float, mtl::mat::parameters<mtl::tag::row_major, mtl::detail::c_index,
+                                                              mtl::mat::non_fixed::dimensions, mtl::tag::on_heap,
+                                                              std::size_t, dev_space>>;
+    using col = mtl::mat::dense2D<float, mtl::mat::parameters<mtl::tag::col_major, mtl::detail::c_index,
+                                                              mtl::mat::non_fixed::dimensions, mtl::tag::on_heap,
+                                                              std::size_t, dev_space>>;
+    static_assert(mtl::interface::device::gemm_dispatches_v<void, row, col, col>,
+                  "the ceiling's gemms must run on the device");
+
+    /// shapes: each matmul's (out, in); n: the activations' columns (tokens).
+    gemm_ceiling(const std::vector<std::pair<std::size_t, std::size_t>>& shapes, std::size_t n, std::uint64_t seed)
+        : n_(n) {
+        if (shapes.empty()) throw std::logic_error("gemm_ceiling: no products");
+        std::mt19937_64 gen(seed);
+        std::normal_distribution<float> normal(0.0f, 1.0f);
+        for (const auto& [out, in] : shapes) {
+            mtl::mat::dense2D<float> w(out, in);
+            mtl::mat::dense2D<float, mtl::mat::parameters<mtl::tag::col_major>> x(in, n);
+            const float scale = 1.0f / std::sqrt(static_cast<float>(in));
+            for (std::size_t i = 0; i < out; ++i)
+                for (std::size_t j = 0; j < in; ++j) w(i, j) = normal(gen) * scale;
+            for (std::size_t j = 0; j < n; ++j)
+                for (std::size_t i = 0; i < in; ++i) x(i, j) = normal(gen);
+            op o{row(out, in), col(in, n), col(out, n)};
+            mtl::copy(w, o.w);
+            mtl::copy(x, o.x);
+            ops_.push_back(std::move(o));
+            work_ += 2.0 * static_cast<double>(out) * static_cast<double>(in) * static_cast<double>(n);
+            last_w_ = std::move(w);
+            last_x_ = std::move(x);
+        }
+    }
+
+    void update() {
+        for (op& o : ops_) mtl::mult(o.w, o.x, o.y);
+    }
+
+    /// The flops of one update.
+    double work() const noexcept { return work_; }
+
+    /// The last product's error against the same product in double on the host.
+    precision check() const {
+        const op& o = ops_.back();
+        mtl::mat::dense2D<float, mtl::mat::parameters<mtl::tag::col_major>> y(o.y.num_rows(), o.y.num_cols());
+        mtl::copy(o.y, y);
+        const std::size_t out = last_w_.num_rows(), in = last_w_.num_cols();
+        std::vector<float> got(out * n_);
+        std::vector<double> ref(out * n_);
+        for (std::size_t j = 0; j < n_; ++j)
+            for (std::size_t i = 0; i < out; ++i) {
+                double acc = 0.0;
+                for (std::size_t k = 0; k < in; ++k)
+                    acc += static_cast<double>(last_w_(i, k)) * static_cast<double>(last_x_(k, j));
+                ref[j * out + i] = acc;
+                got[j * out + i] = y(i, j);
+            }
+        return compare(got, ref, "f32",
+                       "normwise (Frobenius) over the last product's out x n output, against the same "
+                       "product in double on the host; max_abs_error elementwise");
+    }
+
+private:
+    struct op {
+        row w;
+        col x;
+        col y;
+    };
+    std::vector<op> ops_;
+    mtl::mat::dense2D<float> last_w_;
+    mtl::mat::dense2D<float, mtl::mat::parameters<mtl::tag::col_major>> last_x_;
+    std::size_t n_;
+    double work_ = 0.0;
+};
+#endif
 
 }  // namespace eaw::synapse

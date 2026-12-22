@@ -160,9 +160,13 @@ inline void sync_with_parent() {
 
 /// Warm up, then time updates per `s`. `update` runs one update, and returns
 /// only when its result is complete (device work included).
-inline timing run(const schedule& s, const std::function<void()>& update) {
+/// before_timed, if given, runs after the warmup and before the timed window opens, as a
+/// GPU profile's start does, so it counts the timed updates only.
+inline timing run(const schedule& s, const std::function<void()>& update,
+                  const std::function<void()>& before_timed = {}) {
     using clock = std::chrono::steady_clock;
     for (long long i = 0; i < s.warmup; ++i) update();
+    if (before_timed) before_timed();
 
     timing t;
     if (s.duration_s <= 0) t.ms.reserve(static_cast<std::size_t>(s.updates));
@@ -350,6 +354,10 @@ struct description {
     json::object dependencies;
     /// BenchmarkResult.memory (model_mb, allocated_mb), or null for none.
     json::value memory;
+    /// The result's utilization, when the workload measured it itself (a GPU's own
+    /// timestamps); null: from the process's CPU time, for a host run (utilization_of).
+    /// A device run's "eaw: device work" line is printed either way.
+    json::value utilization;
     /// Appended to the result's notes: what the timing alone does not say.
     std::string notes;
 };
@@ -424,6 +432,15 @@ inline json::value utilization_of(const description& d, const timing& t) {
     };
 }
 
+/// The workload's own utilization if it has one, else utilization_of's. utilization_of
+/// runs either way: on a device run it prints the "eaw: device work" line (power/run.py
+/// reads it); on a host run, which sets no utilization of its own, its value is the one
+/// returned.
+inline json::value own_or_measured(const description& d, const timing& t) {
+    json::value measured = utilization_of(d, t);
+    return d.utilization.is_null() ? measured : d.utilization;
+}
+
 inline json::value result(const description& d, const schedule& s, const timing& t,
                           const precision& p) {
     const std::string ts = utc_now();
@@ -484,7 +501,7 @@ inline json::value result(const description& d, const schedule& s, const timing&
         {"latency", latency_of(t)},
         {"precision", prec},
         {"memory", d.memory},
-        {"utilization", utilization_of(d, t)},
+        {"utilization", own_or_measured(d, t)},
         {"reproducibility", json::object{
             {"script", d.command},
             {"dependencies", deps},

@@ -1,10 +1,11 @@
-# The result format: embodied-ai-schemas 0.68.0 (BenchmarkResult with backend,
+# The result format: embodied-ai-schemas 0.71.0 (BenchmarkResult with backend,
 # memory space, precision, power source and the utilization an XUE analysis
-# needs, with the matrix server; the pipeline catalog and PipelineResult, with its runs'
-# power mode and clocks, the ISR pipeline's control stage measured, and each stage's
-# share of the machine).
-# Pinned to its merge commit until the v0.68.0 tag is on PyPI.
-embodied-ai-schemas @ git+https://github.com/branes-ai/embodied-ai-schemas@d626e374dfd9dae14084c2d32fd99429757b927f
+# needs, with the matrix server, and a GPU's busy time from its own timestamps split
+# by kernel; the pipeline catalog and PipelineResult, with its runs' power mode and
+# clocks, the ISR pipeline's control stage measured, and each stage's share of the
+# machine).
+# Pinned to its merge commit until the v0.71.0 tag is on PyPI.
+embodied-ai-schemas @ git+https://github.com/branes-ai/embodied-ai-schemas@6ecfd7f323e1d2b8498036e552b3ed2c8e177d6d
 # GGUF's own writer (llama.cpp's gguf-py), for the transformer's synthetic models
 # (models/synthetic.py); pinned, since a file records the version that wrote it.
 gguf==0.19.0
