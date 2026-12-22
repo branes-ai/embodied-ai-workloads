@@ -1882,7 +1882,7 @@ def _rate_sensitivity(pipe, results):
             lat = r["latency"]
             mean = (lat.get("mean_ms") or lat["p50_ms"]) * blocks
             p99 = lat["p99_ms"] * blocks
-            est = " (12 blocks)" if blocks > 1 else ""
+            est = " (12 blocks, estimated)" if blocks > 1 else ""
 
             def held(limit_ms):
                 hz = limit_ms / p99

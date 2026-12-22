@@ -1628,7 +1628,7 @@ def test_the_summary_shows_detection_across_its_rate_range(tmp_path):
     vit_s = next(l for l in summary.splitlines() if "ViT-S/16 size, the baseline" in l)
     # One block measured: 2 ms; 12 blocks at 10 Hz need 240 ms a second, and a p99 of
     # 2.2 x 12 = 26.4 ms holds 37.9 Hz, 11.4 Hz in the 30% share.
-    assert "| 2 ms | 2.2 ms | 240 ms | 480 ms | 720 ms | 37.9 Hz (12 blocks) | 11.4 Hz (12 blocks) |" in vit_s
+    assert "| 2 ms | 2.2 ms | 240 ms | 480 ms | 720 ms | 37.9 Hz (12 blocks, estimated) | 11.4 Hz (12 blocks, estimated) |" in vit_s
     assert "the scaling experiment" not in summary    # no run at that size: no row
 
 
