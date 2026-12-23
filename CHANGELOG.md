@@ -7,6 +7,10 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The results overview links graphs' estimates** (issue #9): a section "Estimates" on
+  `docs/results/README.md` links graphs' comparison report (branes-ai/graphs#438), which puts
+  graphs' estimate beside each gemm, encoder and decoder run on the i7-12700K's CPU and the
+  Jetson Orin Nano's GPU. graphs is private, so the report opens only for its members.
 - **The ISR pipeline measures all six stages** (issue #98):
   - **Detection** is SmolVLM-256M's image encoder in f32, at a 30 Hz target. It takes the faster of the host run and the shared-memory GPU run. A section shows it across its 10–30 Hz range, beside the synthetic ViT-S/16-size encoder (the baseline) and the ViT-B/16 size (the scaling experiment); their rate columns take 12 blocks, an estimate. The pages give the caveat: SmolVLM's vision tower is SigLIP-based, so the stage is the cost of a detection-class backbone, with no detection head.
   - **Mapping** is the pose graph at 5000 poses, at 1 Hz.
