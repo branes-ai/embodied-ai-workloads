@@ -2128,3 +2128,14 @@ def test_the_pose_graph_is_drawn_in_one_slice_per_factorization_against_a_10_hz_
         for factor in ("supernodal", "simplicial", "cholmod"):
             assert "\n## posegraph, %s\n" % factor in pages[name], (name, factor)
     assert "dashed: the 100 ms budget of a back end&#x27;s 10 Hz loop" in pages["latency.md"]
+
+
+def test_the_overview_links_graphs_estimates_when_there_are_runs_graphs_estimates(tmp_path):
+    # An ESKF result only: graphs estimates gemm, encoder and decoder runs, not ESKF's.
+    _write(tmp_path / "r", "intel_core_i7_12700k", "s1", _stage("eskf", {"landmarks": 8}, 0.1, hw="intel_core_i7_12700k", units=12))
+    assert "## Estimates" not in results_page.render_overview(results_page.load(str(tmp_path / "r")))
+    _write(tmp_path / "r", "intel_core_i7_12700k", "s1", RESULT)          # a gemm
+    overview = results_page.render_overview(results_page.load(str(tmp_path / "r")))
+    assert "## Estimates" in overview
+    assert "(%s)" % results_page.GRAPHS_REPORT in overview
+    assert overview.index("## Estimates") < overview.index(results_page.MARKER)

@@ -185,6 +185,11 @@ PIPELINES = [
           "size": "MPC step, 12 states and 4 inputs, horizon 20, condensed QP or Riccati recursion"},
      ]},
 ]
+# graphs' comparison of its estimates with these results (issue 9, graphs#438).
+# graphs is a private repository: the page opens for its members.
+GRAPHS_REPORT = "https://github.com/branes-ai/graphs/blob/main/docs/validation/eaw-comparison.md"
+ESTIMATED = ("gemm", "encoder", "decoder")
+
 RESERVED = {"readme", "data", "index"} | {p["name"] for p in PIPELINES}   # names other pages use
 
 OVERVIEW_HEADER = """# Results
@@ -1279,6 +1284,14 @@ def render_overview(results, data_link="data/README.md"):
         lines.append("- **[%s](%s/README.md)**: the latency and the energy of each stage, at its "
                      "loop rate, composed per machine from the stages' own results. Measured so "
                      "far: %s.\n" % (p["title"], p["name"], so_far))
+    if any(r["model_id"] in ESTIMATED for _, r in results):
+        lines.append("## Estimates\n")
+        lines.append("- **[graphs' estimates beside the measurements](%s)**: for each gemm, encoder "
+                     "and decoder run on a machine graphs models (the i7-12700K's CPU, the Jetson "
+                     "Orin Nano's GPU), graphs' estimate of its latency and energy, the ratio of "
+                     "the measurement to it, and the estimate's confidence; the runs it has no "
+                     "estimate for are counted with the reason. graphs is a private repository, "
+                     "so the page opens for its members.\n" % GRAPHS_REPORT)
     lines.append(MARKER + "\n")
     return "\n".join(lines)
 
