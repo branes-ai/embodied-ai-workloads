@@ -390,16 +390,25 @@ def _sorted_params(groups):
 # The kinds of CPU build a host result can come from, by runtime_version and threads:
 # kind: (legend label, color class), in the sweep chart's order. A line is one build
 # (its vendor and thread count); its kind gives only its color and legend entry.
+# "blas" is the machine's system BLAS (OpenBLAS, the engine every machine runs, or
+# Accelerate on a Mac); "vendor" is its CPU vendor's own library, MKL on Intel and AOCL
+# on AMD (stillwater-sc/mtl5#1113). The vendor's violet (s7) after the BLAS's amber
+# (s4): OKLab dE x100 of 43.9 normal, 39.5 protan, 44.5 deutan, 32.0 tritan in light
+# mode; 28.4, 28.0, 28.6, 16.8 in dark.
 CPU_KINDS = {"generic": ("MTL5 generic", "s1"), "generic-mt": ("MTL5 generic", "s1"),
              "simd": ("MTL5 SIMD, 1 core", "s2"), "simd-mt": ("MTL5 SIMD, several cores", "s3"),
-             "blas": ("BLAS", "s4")}
+             "blas": ("BLAS", "s4"), "vendor": ("the CPU vendor's BLAS", "s7")}
+
+# The CPU vendors' own libraries, as MTL5's blas_vendor() names them.
+VENDOR_BLAS = ("mkl", "aocl")
 
 
 def cpu_build(c):
     """(kind, label) of a CPU result's build: generic, simd or a BLAS, and its threads."""
     rt, t = c.get("runtime_version") or "", c.get("threads") or 1
     if rt.startswith("MTL5 over "):
-        kind, name = "blas", rt[len("MTL5 over "):]
+        name = rt[len("MTL5 over "):]
+        kind = "vendor" if name in VENDOR_BLAS else "blas"
     elif rt == "MTL5 native SIMD":
         kind, name = ("simd-mt" if t > 1 else "simd"), "simd"
     else:

@@ -698,6 +698,12 @@ def test_cpu_builds_are_told_apart_by_runtime_and_threads():
     assert k({"runtime_version": "MTL5 native SIMD", "threads": 8}) == ("simd-mt", "simd ×8")
     assert k({"runtime_version": "MTL5 over openblas", "threads": 6}) == ("blas", "openblas ×6")
     assert k({"runtime_version": "MTL5 over Accelerate"}) == ("blas", "Accelerate")
+    # The CPU vendor's own library is its own kind (stillwater-sc/mtl5#1113).
+    assert k({"runtime_version": "MTL5 over mkl", "threads": 12}) == ("vendor", "mkl ×12")
+    assert k({"runtime_version": "MTL5 over aocl", "threads": 8}) == ("vendor", "aocl ×8")
+    assert k({"runtime_version": "MTL5 over blis", "threads": 8}) == ("blas", "blis ×8")
+    kinds = list(results_page.CPU_KINDS)
+    assert kinds.index("vendor") == kinds.index("blas") + 1   # drawn after the system BLAS
 
 
 def test_several_cpu_builds_get_their_own_chart_and_the_fastest_meets_the_device(tmp_path):
