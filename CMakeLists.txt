@@ -57,6 +57,19 @@ FetchContent_Declare(mtl5
     GIT_SHALLOW FALSE)
 FetchContent_MakeAvailable(mtl5)
 
+# A result names its BLAS by MTL5's blas_vendor(). An MTL5 that predates its "aocl"
+# (stillwater-sc/mtl5#1198) names AMD's AOCL-BLAS "blis", and the pages would draw an
+# AOCL run as the system BLAS, so the aocl build refuses such a pin.
+if(MTL5_WITH_BLAS AND BLA_VENDOR MATCHES "^AOCL")
+    file(READ "${mtl5_SOURCE_DIR}/include/mtl/interface/vendor_threads.hpp" _eaw_vendor_threads)
+    string(FIND "${_eaw_vendor_threads}" "return \"aocl\";" _eaw_names_aocl)
+    if(_eaw_names_aocl EQUAL -1)
+        message(FATAL_ERROR "BLA_VENDOR=${BLA_VENDOR}: MTL5 ${EAW_MTL5_COMMIT} names AOCL-BLAS \"blis\", "
+                            "so its results would read as the system BLAS. Use an MTL5 whose "
+                            "blas_vendor() returns \"aocl\" (stillwater-sc/mtl5#1198).")
+    endif()
+endif()
+
 # synapse, the transformer stage (eaw-encoder), at a pinned commit, declared after MTL5 so
 # the MTL5 above is the one both build on. synapse is header-only: only its sources are
 # fetched (SOURCE_SUBDIR names no CMakeLists.txt), and the target below carries its
