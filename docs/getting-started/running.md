@@ -20,11 +20,11 @@ The `host` space has four kinds of CPU build, each a preset:
 | `gcc` / `clang` | MTL5's generic kernels | one |
 | `simd` | MTL5's native SIMD kernels over Highway (`MTL5_WITH_HIGHWAY`, `MTL5_NATIVE_FAST_GEMM`, `MTL5_NATIVE_ARCH`) | `MTL5_NUM_THREADS`, default one |
 | `blas` | the system BLAS and LAPACK (`MTL5_WITH_BLAS`, `MTL5_WITH_LAPACK`) | the BLAS's own setting, such as `OPENBLAS_NUM_THREADS` |
-| `mkl` / `aocl` | the CPU vendor's own BLAS and LAPACK: Intel's MKL (`BLA_VENDOR=Intel10_64lp`), AMD's AOCL (`BLA_VENDOR=AOCL_mt`) | `MKL_NUM_THREADS`, `BLIS_NUM_THREADS` |
+| `mkl` / `aocl` | the CPU vendor's own BLAS and LAPACK: Intel's MKL (`BLA_VENDOR=Intel10_64lp`), AMD's AOCL (`BLA_VENDOR=AOCL_mt`, CMake 3.27 or newer) | `MKL_NUM_THREADS`, `BLIS_NUM_THREADS` |
 
 A result records which one ran in `conditions.runtime_version` ("MTL5 generic", "MTL5 native SIMD", "MTL5 over openblas", "MTL5 over mkl") and its host threads in `conditions.threads`, and the results pages draw a line for each. On Apple clang, pass `-DMTL5_NATIVE_ARCH_FLAGS=-mcpu=native` to the `simd` configure; on a core GCC does not recognise for `-march=native`, give its flags the same way (the Arduino Ventuno Q: `-march=armv8.2-a+dotprod+fp16+rcpc -mtune=cortex-a78c`). Accelerate reports no thread count, so a Mac's BLAS results have none.
 
-The vendor build is each CPU vendor's own library, beside OpenBLAS, which every machine runs as its `blas` build (stillwater-sc/mtl5#1113): MKL on Intel, AOCL on AMD, and the pages draw it as its own kind. Source MKL's environment before configuring `mkl` (`source /opt/intel/oneapi/setvars.sh`); configure `aocl` with `-DCMAKE_PREFIX_PATH=<AOCL install>` and run with `LD_LIBRARY_PATH=<AOCL install>/lib` (MTL5's `tools/build_aocl.sh` builds AOCL from AMD's sources).
+The vendor build is each CPU vendor's own library, beside OpenBLAS, which every machine runs as its `blas` build (stillwater-sc/mtl5#1113): MKL on Intel, AOCL on AMD, and the pages draw it as its own kind. Source MKL's environment before configuring `mkl` (`source /opt/intel/oneapi/setvars.sh`); configure `aocl` with CMake 3.27 or newer, whose FindBLAS is the first to know AOCL (the other presets keep the 3.22 minimum), and `-DCMAKE_PREFIX_PATH=<AOCL install>` and run with `LD_LIBRARY_PATH=<AOCL install>/lib` (MTL5's `tools/build_aocl.sh` builds AOCL from AMD's sources).
 
 The Python side (power sampling, validation and the results page) needs Python 3.10 or newer and the result format:
 
