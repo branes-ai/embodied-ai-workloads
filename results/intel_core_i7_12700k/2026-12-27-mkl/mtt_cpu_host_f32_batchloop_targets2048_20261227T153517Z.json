@@ -1,0 +1,78 @@
+{
+  "id": "mtt/intel_core_i7_12700k/cpu/host/f32/targets=2048/batch=loop/2026-12-27T15:35:17Z",
+  "model_id": "mtt",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f32",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      12288,
+      2355
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 1135,
+    "runtime_version": "MTL5 over mkl",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "targets": 2048,
+      "batch": "loop"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 12,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-56-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 8.817789648458142,
+    "std_ms": 0.1302445920049197,
+    "min_ms": 8.640022,
+    "max_ms": 11.115367,
+    "p50_ms": 8.791415,
+    "p90_ms": 8.9461912,
+    "p95_ms": 9.0384137,
+    "p99_ms": 9.218123980000001
+  },
+  "precision": {
+    "number_format": "f32",
+    "reference_format": "f64",
+    "max_abs_error": 0.0007855104595364537,
+    "max_rel_error": 4.887247285948717e-07,
+    "norm": "after 20 frames: max |P - P_ref| / max |P_ref| over the tracks; abs: max position difference over those frames, m (0 of 40960 track-frames associated differently)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 92021900.82819383,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.008264827,
+    "busy_s": 10.007423000000001,
+    "utilization": 0.08332632390150749,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/mkl/workloads/mtt/eaw-mtt --targets 2048 --batch loop --format f32 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "e8851f8a44a14e426d1d21d8dd9b66c3d5c45872"
+    },
+    "commit": "2a7981fd2119c6370d21bed2195a247709bed1fd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-27T15:35:17Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 1135 updates in 10.008265 s; power: 500 samples of rapl (package-0) over 10.008 s",
+  "power": {
+    "mean_watts": 39.31742399999006,
+    "peak_watts": 54.38411220144161,
+    "idle_watts": 4.494035631045657,
+    "energy_per_inference_mj": 307.06865005542403,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

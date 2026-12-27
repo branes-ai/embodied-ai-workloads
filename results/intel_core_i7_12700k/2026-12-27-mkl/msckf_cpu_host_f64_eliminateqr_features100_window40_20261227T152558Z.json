@@ -1,0 +1,79 @@
+{
+  "id": "msckf/intel_core_i7_12700k/cpu/host/f64/features=100/window=40/eliminate=qr/2026-12-27T15:25:58Z",
+  "model_id": "msckf",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      255,
+      8000
+    ],
+    "warmup_iterations": 10,
+    "test_iterations": 209,
+    "runtime_version": "MTL5 over mkl",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "features": 100,
+      "window": 40,
+      "eliminate": "qr"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 12,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-56-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 47.886285535885186,
+    "std_ms": 0.1355779402468797,
+    "min_ms": 47.639315,
+    "max_ms": 48.615428,
+    "p50_ms": 47.864215,
+    "p90_ms": 48.0574152,
+    "p95_ms": 48.1085392,
+    "p99_ms": 48.21027092
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f80",
+    "max_abs_error": 4.610904756965906e-13,
+    "max_rel_error": 1.490322078527394e-14,
+    "norm": "after 10 frames: max |P - P_ref| / max |P_ref|; abs: max position difference over those frames, m"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 289769400,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.00825638,
+    "busy_s": 120.09541300000001,
+    "utilization": 0.999969495518992,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/mkl/workloads/msckf/eaw-msckf --features 100 --window 40 --eliminate qr --format f64 --space host --warmup 10 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "e8851f8a44a14e426d1d21d8dd9b66c3d5c45872"
+    },
+    "commit": "2a7981fd2119c6370d21bed2195a247709bed1fd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-27T15:25:58Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 209 updates in 10.008256 s; power: 501 samples of rapl (package-0) over 10.008 s",
+  "power": {
+    "mean_watts": 93.86954833236585,
+    "peak_watts": 108.20530080731334,
+    "idle_watts": 4.214739480547738,
+    "energy_per_inference_mj": 4293.2642269457,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

@@ -2685,7 +2685,7 @@
  },
  {
   "compute_ms_per_s": {
-   "cpu": 41959.15861624893
+   "cpu": 41958.94651060849
   },
   "hardware_id": "intel_core_i7_12700k",
   "id": "isr_quadrotor/intel_core_i7_12700k/composed/cpu/latency",
@@ -2696,7 +2696,7 @@
   "picked_by": "latency",
   "pipeline_id": "isr_quadrotor",
   "placement": "cpu",
-  "power_w": 5790.923332230453,
+  "power_w": 5790.917337765078,
   "reproducibility": {
    "repository": "https://github.com/branes-ai/embodied-ai-workloads",
    "script": "scripts/results_page.py"
@@ -2808,19 +2808,19 @@
    },
    {
     "backend": "cpu",
-    "compute_ms_per_s": 0.36699422187660063,
+    "compute_ms_per_s": 0.3252927117016671,
     "deadline_ms": 50.0,
-    "energy_per_update_mj": 0.6450166977373707,
+    "energy_per_update_mj": 0.5692011140630193,
     "key": "track",
     "latency": {
-     "max_ms": 1.829392,
-     "mean_ms": 0.018349711093830032,
-     "min_ms": 0.016975,
-     "p50_ms": 0.018223,
-     "p90_ms": 0.018569,
-     "p95_ms": 0.018861,
-     "p99_ms": 0.020125,
-     "std_ms": 0.0027580921002063356
+     "max_ms": 0.142717,
+     "mean_ms": 0.016264635585083356,
+     "min_ms": 0.015071,
+     "p50_ms": 0.016198,
+     "p90_ms": 0.016551,
+     "p95_ms": 0.016651,
+     "p99_ms": 0.017677,
+     "std_ms": 0.0006471254249914071
     },
     "meets_deadline": true,
     "parameters": {
@@ -2830,12 +2830,12 @@
     "placement": "cpu",
     "power_scope": "package",
     "power_source": "rapl",
-    "power_w": 0.012900333954747413,
+    "power_w": 0.011384022281260385,
     "rate_hz": 20.0,
     "result_ids": [
-     "mtt/intel_core_i7_12700k/cpu/host/f64/targets=32/batch=stacked/2026-12-15T18:36:28Z"
+     "mtt/intel_core_i7_12700k/cpu/host/f32/targets=32/batch=stacked/2026-12-27T15:41:40Z"
     ],
-    "variant": "f64",
+    "variant": "f32",
     "workload": "mtt"
    },
    {
@@ -2872,19 +2872,19 @@
    },
    {
     "backend": "cpu",
-    "compute_ms_per_s": 1.9580668194539428,
+    "compute_ms_per_s": 1.7876626891871985,
     "deadline_ms": 10.0,
-    "energy_per_update_mj": 0.6745645252083262,
+    "energy_per_update_mj": 0.6297829881914692,
     "key": "control",
     "latency": {
-     "max_ms": 0.163101,
-     "mean_ms": 0.01958066819453943,
-     "min_ms": 0.01837,
-     "p50_ms": 0.019432,
-     "p90_ms": 0.019959,
-     "p95_ms": 0.020331,
-     "p99_ms": 0.021355,
-     "std_ms": 0.001226576489082432
+     "max_ms": 0.162052,
+     "mean_ms": 0.017876626891871986,
+     "min_ms": 0.017248,
+     "p50_ms": 0.017764,
+     "p90_ms": 0.018151,
+     "p95_ms": 0.018255,
+     "p99_ms": 0.019295,
+     "std_ms": 0.0008225496076574187
     },
     "meets_deadline": true,
     "parameters": {
@@ -2894,20 +2894,20 @@
     "placement": "cpu",
     "power_scope": "package",
     "power_source": "rapl",
-    "power_w": 0.06745645252083263,
+    "power_w": 0.06297829881914692,
     "rate_hz": 100.0,
     "result_ids": [
-     "mpc/intel_core_i7_12700k/cpu/host/f32/horizon=20/method=riccati/2026-12-18T02:55:15Z"
+     "mpc/intel_core_i7_12700k/cpu/host/f32/horizon=20/method=riccati/2026-12-27T14:49:48Z"
     ],
     "variant": "f32",
     "workload": "mpc"
    }
   ],
-  "timestamp": "2026-12-22T05:52:06Z"
+  "timestamp": "2026-12-27T15:41:40Z"
  },
  {
   "compute_ms_per_s": {
-   "cpu": 41959.15861624893
+   "cpu": 41958.94651060849
   },
   "hardware_id": "intel_core_i7_12700k",
   "id": "isr_quadrotor/intel_core_i7_12700k/composed/cpu/energy",
@@ -2918,7 +2918,7 @@
   "picked_by": "energy",
   "pipeline_id": "isr_quadrotor",
   "placement": "cpu",
-  "power_w": 5790.923332230453,
+  "power_w": 5790.917337765078,
   "reproducibility": {
    "repository": "https://github.com/branes-ai/embodied-ai-workloads",
    "script": "scripts/results_page.py"
@@ -3030,19 +3030,19 @@
    },
    {
     "backend": "cpu",
-    "compute_ms_per_s": 0.36699422187660063,
+    "compute_ms_per_s": 0.3252927117016671,
     "deadline_ms": 50.0,
-    "energy_per_update_mj": 0.6450166977373707,
+    "energy_per_update_mj": 0.5692011140630193,
     "key": "track",
     "latency": {
-     "max_ms": 1.829392,
-     "mean_ms": 0.018349711093830032,
-     "min_ms": 0.016975,
-     "p50_ms": 0.018223,
-     "p90_ms": 0.018569,
-     "p95_ms": 0.018861,
-     "p99_ms": 0.020125,
-     "std_ms": 0.0027580921002063356
+     "max_ms": 0.142717,
+     "mean_ms": 0.016264635585083356,
+     "min_ms": 0.015071,
+     "p50_ms": 0.016198,
+     "p90_ms": 0.016551,
+     "p95_ms": 0.016651,
+     "p99_ms": 0.017677,
+     "std_ms": 0.0006471254249914071
     },
     "meets_deadline": true,
     "parameters": {
@@ -3052,12 +3052,12 @@
     "placement": "cpu",
     "power_scope": "package",
     "power_source": "rapl",
-    "power_w": 0.012900333954747413,
+    "power_w": 0.011384022281260385,
     "rate_hz": 20.0,
     "result_ids": [
-     "mtt/intel_core_i7_12700k/cpu/host/f64/targets=32/batch=stacked/2026-12-15T18:36:28Z"
+     "mtt/intel_core_i7_12700k/cpu/host/f32/targets=32/batch=stacked/2026-12-27T15:41:40Z"
     ],
-    "variant": "f64",
+    "variant": "f32",
     "workload": "mtt"
    },
    {
@@ -3094,19 +3094,19 @@
    },
    {
     "backend": "cpu",
-    "compute_ms_per_s": 1.9580668194539428,
+    "compute_ms_per_s": 1.7876626891871985,
     "deadline_ms": 10.0,
-    "energy_per_update_mj": 0.6745645252083262,
+    "energy_per_update_mj": 0.6297829881914692,
     "key": "control",
     "latency": {
-     "max_ms": 0.163101,
-     "mean_ms": 0.01958066819453943,
-     "min_ms": 0.01837,
-     "p50_ms": 0.019432,
-     "p90_ms": 0.019959,
-     "p95_ms": 0.020331,
-     "p99_ms": 0.021355,
-     "std_ms": 0.001226576489082432
+     "max_ms": 0.162052,
+     "mean_ms": 0.017876626891871986,
+     "min_ms": 0.017248,
+     "p50_ms": 0.017764,
+     "p90_ms": 0.018151,
+     "p95_ms": 0.018255,
+     "p99_ms": 0.019295,
+     "std_ms": 0.0008225496076574187
     },
     "meets_deadline": true,
     "parameters": {
@@ -3116,16 +3116,16 @@
     "placement": "cpu",
     "power_scope": "package",
     "power_source": "rapl",
-    "power_w": 0.06745645252083263,
+    "power_w": 0.06297829881914692,
     "rate_hz": 100.0,
     "result_ids": [
-     "mpc/intel_core_i7_12700k/cpu/host/f32/horizon=20/method=riccati/2026-12-18T02:55:15Z"
+     "mpc/intel_core_i7_12700k/cpu/host/f32/horizon=20/method=riccati/2026-12-27T14:49:48Z"
     ],
     "variant": "f32",
     "workload": "mpc"
    }
   ],
-  "timestamp": "2026-12-22T05:52:06Z"
+  "timestamp": "2026-12-27T15:41:40Z"
  },
  {
   "clocks": "dvfs",
