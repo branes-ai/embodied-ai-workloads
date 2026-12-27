@@ -1,0 +1,78 @@
+{
+  "id": "posegraph/intel_core_i7_12700k/cpu/host/f64/poses=10000/factor=supernodal/2026-12-27T15:57:01Z",
+  "model_id": "posegraph",
+  "hardware_id": "intel_core_i7_12700k",
+  "variant": "f64",
+  "conditions": {
+    "batch_size": 1,
+    "input_shape": [
+      59994,
+      59994
+    ],
+    "warmup_iterations": 2,
+    "test_iterations": 10,
+    "runtime_version": "MTL5 over mkl",
+    "backend": "cpu",
+    "memory_space": "host",
+    "parameters": {
+      "poses": 10000,
+      "factor": "supernodal"
+    },
+    "compiler": "GNU 15.2.0",
+    "compiler_flags": "-O3 -DNDEBUG [MTL5_WITH_BLAS] [MTL5_WITH_LAPACK]",
+    "threads": 12,
+    "os_version": "Ubuntu 26.04.1 LTS, Linux 7.0.0-56-generic",
+    "cpu_governor": "powersave",
+    "power_mode": null,
+    "clocks": "dvfs"
+  },
+  "latency": {
+    "mean_ms": 1053.7888747000002,
+    "std_ms": 49.894057778378155,
+    "min_ms": 992.165071,
+    "max_ms": 1099.804271,
+    "p50_ms": 1089.382126,
+    "p90_ms": 1092.7399639999999,
+    "p95_ms": 1096.2721175,
+    "p99_ms": 1099.0978403
+  },
+  "precision": {
+    "number_format": "f64",
+    "reference_format": "f80",
+    "max_abs_error": 2.1641819412943075e-11,
+    "max_rel_error": 2.1290702296663303e-12,
+    "norm": "one Gauss-Newton step from the odometry's estimate: max |dx - dx_ref| / max |dx_ref| over every pose's update; abs: max difference of a translation's update, m (the cost per edge goes from 2.343e+04 to 2.852 in 3 steps)"
+  },
+  "memory": null,
+  "utilization": {
+    "operator": "fma",
+    "work_per_update": 4949421576,
+    "server": "cpu",
+    "server_units": 12,
+    "window_s": 10.537894819,
+    "busy_s": 10.770116,
+    "utilization": 0.08516973096452261,
+    "source": "process_cpu_time"
+  },
+  "reproducibility": {
+    "script": "build/mkl/workloads/posegraph/eaw-posegraph --poses 10000 --factor supernodal --format f64 --warmup 2 --duration 10 --machine intel_core_i7_12700k",
+    "dependencies": {
+      "mtl5": "e8851f8a44a14e426d1d21d8dd9b66c3d5c45872"
+    },
+    "commit": "2a7981fd2119c6370d21bed2195a247709bed1fd",
+    "repository": "https://github.com/branes-ai/embodied-ai-workloads"
+  },
+  "timestamp": "2026-12-27T15:57:01Z",
+  "benchmark_version": "0.1.0",
+  "notes": "timed 10 updates in 10.537895 s; 59994 unknowns, 18978 edges (8979 loop closures), nnz(H) 1726236, nnz(L) 8616129 at nested dissection's ordering (less work than the other of AMD and nested dissection); the ordering and the symbolic analysis once, before the timed steps; power: 527 samples of rapl (package-0) over 10.538 s",
+  "power": {
+    "mean_watts": 38.245150355164256,
+    "peak_watts": 51.63741165691637,
+    "idle_watts": 5.491548523315091,
+    "energy_per_inference_mj": 34515.41807438434,
+    "source": "rapl",
+    "scope": "package",
+    "rail": null,
+    "idle_subtracted": true
+  }
+}

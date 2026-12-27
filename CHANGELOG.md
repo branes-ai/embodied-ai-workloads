@@ -7,6 +7,17 @@ their pages, and micro-benchmarks. Entries cite the pull request that made them.
 
 ### Added
 
+- **The vendor build** (#101, stillwater-sc/mtl5#1113): the `mkl` and `aocl` presets, each CPU
+  vendor's own BLAS and LAPACK beside OpenBLAS, the `blas` build every machine runs. The pages draw
+  a result over `mkl` or `aocl` as its own CPU kind, "the CPU vendor's BLAS", in violet. The `aocl`
+  build refuses an MTL5 pin that names AOCL-BLAS `blis`, and needs CMake 3.27.
+- **MTL5 pinned at e8851f8a** (#102), whose `blas_vendor()` names AOCL-BLAS `aocl`.
+- **Data session `2026-12-27-mkl`**: 145 results on the i7-12700K, MKL 2026.1 on every configuration
+  its OpenBLAS build has published, 12 threads each. Most are 1.1 to 1.2 times faster on MKL, and the
+  MSCKF's QR elimination up to 4.6 times; a band of mid-sized problems is about 2 times slower,
+  because 12 threads include the 4 E-cores. Two f32 MSCKF configurations lost positive definiteness
+  on MKL. The ISR pipeline now composes MKL for the i7's Track and Control stages. Session log:
+  `docs/sessions/2026-12-27-mkl.md`.
 - **The results overview links graphs' estimates** (issue #9): a section "Estimates" on
   `docs/results/README.md` links graphs' comparison report (branes-ai/graphs#438), which puts
   graphs' estimate beside each gemm, encoder and decoder run on the i7-12700K's CPU and the
