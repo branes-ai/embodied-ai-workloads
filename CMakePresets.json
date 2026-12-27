@@ -41,6 +41,30 @@
         "MTL5_WITH_BLAS": "ON",
         "MTL5_WITH_LAPACK": "ON"
       }
+    },
+    {
+      "name": "mkl",
+      "displayName": "Release, GCC, the host path on Intel's MKL (the vendor build on Intel; source MKL's setvars.sh first)",
+      "binaryDir": "${sourceDir}/build/mkl",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++",
+        "MTL5_WITH_BLAS": "ON",
+        "MTL5_WITH_LAPACK": "ON",
+        "BLA_VENDOR": "Intel10_64lp"
+      }
+    },
+    {
+      "name": "aocl",
+      "displayName": "Release, GCC, the host path on AMD's AOCL (the vendor build on AMD; CMAKE_PREFIX_PATH at its install)",
+      "binaryDir": "${sourceDir}/build/aocl",
+      "cacheVariables": {
+        "CMAKE_BUILD_TYPE": "Release",
+        "CMAKE_CXX_COMPILER": "g++",
+        "MTL5_WITH_BLAS": "ON",
+        "MTL5_WITH_LAPACK": "ON",
+        "BLA_VENDOR": "AOCL_mt"
+      }
     }
   ],
   "buildPresets": [
@@ -59,6 +83,14 @@
     {
       "name": "blas",
       "configurePreset": "blas"
+    },
+    {
+      "name": "mkl",
+      "configurePreset": "mkl"
+    },
+    {
+      "name": "aocl",
+      "configurePreset": "aocl"
     }
   ]
 }

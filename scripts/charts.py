@@ -283,6 +283,7 @@ SWEEP_STYLE = (
     ".eaw-chart .s6{fill:var(--c6)}.eaw-chart .s7{fill:var(--c7)}"
     ".eaw-chart .l1{stroke:var(--c1)}.eaw-chart .l2{stroke:var(--c2)}"
     ".eaw-chart .l3{stroke:var(--c3)}.eaw-chart .l4{stroke:var(--c4)}"
+    ".eaw-chart .l7{stroke:var(--c7)}"
     ".eaw-chart .line{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}"
     ".eaw-chart .dot{stroke:var(--surface);stroke-width:2}"
     ".eaw-chart .budget{stroke:var(--ink2);stroke-width:1.5;stroke-dasharray:6 4}"
