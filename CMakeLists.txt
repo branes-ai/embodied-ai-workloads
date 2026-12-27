@@ -40,7 +40,7 @@ endif()
 # MTL5 at a pinned commit, so a result names exactly the library it measured.
 # Move the pin in its own PR; every result records it (Reproducibility.dependencies).
 set(EAW_MTL5_REPOSITORY "https://github.com/stillwater-sc/mtl5.git" CACHE STRING "MTL5 repository")
-set(EAW_MTL5_COMMIT "06e75c97ace2bd7af33ffbb67f537ef98c0fb361" CACHE STRING "MTL5 commit")
+set(EAW_MTL5_COMMIT "e8851f8a44a14e426d1d21d8dd9b66c3d5c45872" CACHE STRING "MTL5 commit")
 
 # The backends are MTL5's own options; set them on the command line
 # (-DMTL5_WITH_CUDA=ON, MTL5_WITH_METAL, MTL5_WITH_VULKAN, MTL5_WITH_HIP),
